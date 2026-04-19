@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useEndCall } from "@workspace/api-client-react";
 import AgoraRTC, { IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack } from "agora-rtc-sdk-ng";
 import { Button } from "@/components/ui/button";
-import { PhoneOff, Video, VideoOff, Mic, MicOff } from "lucide-react";
+import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2 } from "lucide-react";
 import { ENV } from "@/lib/env";
 
 export default function Call() {

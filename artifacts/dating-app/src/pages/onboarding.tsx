@@ -3,30 +3,50 @@ import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { useUpsertProfile } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, Flame, AlertCircle, ChevronRight, ChevronLeft } from "lucide-react";
 import { UpsertProfileBodyGender } from "@workspace/api-client-react/src/generated/api.schemas";
+
+const INTEREST_OPTIONS = [
+  "Music", "Travel", "Fitness", "Art", "Photography",
+  "Cooking", "Reading", "Movies", "Gaming", "Dance",
+  "Tech", "Fashion", "Nature", "Yoga", "Sports",
+];
+
+function calculateAge(dob: string): number {
+  if (!dob) return 0;
+  const today = new Date();
+  const birth = new Date(dob);
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+  return age;
+}
 
 export default function Onboarding() {
   const { user, loading } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const upsertProfile = useUpsertProfile();
+  const [step, setStep] = useState(1);
+  const totalSteps = 3;
 
   const [formData, setFormData] = useState({
     displayName: user?.displayName || "",
     gender: "female" as UpsertProfileBodyGender,
-    age: "",
+    dob: "",
     bio: "",
     photoUrl: user?.photoURL || "",
     location: "",
     callRatePerMinute: "50",
+    interests: [] as string[],
   });
+
+  const [ageError, setAgeError] = useState("");
 
   if (loading) return null;
   if (!user) {
@@ -34,10 +54,47 @@ export default function Onboarding() {
     return null;
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.displayName || !formData.age) {
+  const computedAge = calculateAge(formData.dob);
+
+  const validateStep1 = () => {
+    if (!formData.displayName.trim()) {
+      toast({ title: "Please enter your display name", variant: "destructive" });
+      return false;
+    }
+    if (!formData.dob) {
+      toast({ title: "Please enter your date of birth", variant: "destructive" });
+      return false;
+    }
+    if (computedAge < 18) {
+      setAgeError("You must be 18 or older to use Flink Arora.");
+      return false;
+    }
+    setAgeError("");
+    return true;
+  };
+
+  const handleNext = () => {
+    if (step === 1 && !validateStep1()) return;
+    setStep((s) => Math.min(s + 1, totalSteps));
+  };
+
+  const toggleInterest = (interest: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      interests: prev.interests.includes(interest)
+        ? prev.interests.filter((i) => i !== interest)
+        : [...prev.interests, interest],
+    }));
+  };
+
+  const handleSubmit = async () => {
+    if (!formData.displayName || !formData.dob) {
       toast({ title: "Please fill all required fields", variant: "destructive" });
+      return;
+    }
+    if (computedAge < 18) {
+      setAgeError("You must be 18 or older to use Flink Arora.");
+      setStep(1);
       return;
     }
 
@@ -48,13 +105,13 @@ export default function Onboarding() {
           email: user.email || "",
           displayName: formData.displayName,
           gender: formData.gender,
-          age: parseInt(formData.age),
+          age: computedAge,
           bio: formData.bio,
           photoUrl: formData.photoUrl,
           location: formData.location,
           callRatePerMinute: formData.gender === "female" ? parseInt(formData.callRatePerMinute) : null,
-          interests: [],
-        }
+          interests: formData.interests,
+        },
       });
       setLocation("/discover");
     } catch (error) {
@@ -63,110 +120,212 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="min-h-screen bg-background py-12 px-4 flex justify-center">
-      <Card className="w-full max-w-xl glass-card border-none">
-        <CardHeader>
-          <CardTitle className="text-3xl font-serif">Complete your profile</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            
+    <div className="min-h-screen bg-background flex flex-col">
+      {/* Header */}
+      <div className="flex items-center gap-3 px-6 py-5 border-b border-border bg-card/60 backdrop-blur-sm">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-violet-600 flex items-center justify-center">
+          <Flame className="w-4 h-4 text-white" />
+        </div>
+        <span className="text-xl font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>
+          Flink Arora
+        </span>
+      </div>
+
+      {/* Progress */}
+      <div className="px-6 pt-6">
+        <div className="flex gap-1.5 mb-6">
+          {Array.from({ length: totalSteps }).map((_, i) => (
+            <div
+              key={i}
+              className={`flex-1 h-1 rounded-full transition-all duration-300 ${
+                i < step ? "bg-primary" : "bg-muted"
+              }`}
+            />
+          ))}
+        </div>
+        <p className="text-sm text-muted-foreground mb-1">Step {step} of {totalSteps}</p>
+        <h1 className="text-2xl font-bold mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
+          {step === 1 ? "Who are you?" : step === 2 ? "Tell us more" : "Your interests"}
+        </h1>
+      </div>
+
+      <div className="flex-1 px-6 pb-6 overflow-y-auto">
+        {/* Step 1 */}
+        {step === 1 && (
+          <div className="space-y-5 max-w-lg">
             <div className="space-y-2">
-              <Label>I am a...</Label>
-              <RadioGroup 
-                value={formData.gender} 
-                onValueChange={(val: UpsertProfileBodyGender) => setFormData({...formData, gender: val})}
-                className="flex gap-4"
-              >
-                <div className="flex items-center space-x-2 border rounded-xl p-4 flex-1 cursor-pointer hover:bg-muted/50 transition-colors">
-                  <RadioGroupItem value="female" id="female" />
-                  <Label htmlFor="female" className="cursor-pointer w-full">Woman</Label>
-                </div>
-                <div className="flex items-center space-x-2 border rounded-xl p-4 flex-1 cursor-pointer hover:bg-muted/50 transition-colors">
-                  <RadioGroupItem value="male" id="male" />
-                  <Label htmlFor="male" className="cursor-pointer w-full">Man</Label>
-                </div>
-              </RadioGroup>
+              <Label className="text-sm font-medium">I am a...</Label>
+              <div className="grid grid-cols-2 gap-3">
+                {(["female", "male"] as UpsertProfileBodyGender[]).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setFormData({ ...formData, gender: g })}
+                    className={`h-14 rounded-xl border-2 font-semibold transition-all ${
+                      formData.gender === g
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border hover:border-border/80 text-foreground"
+                    }`}
+                  >
+                    {g === "female" ? "Woman" : "Man"}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Display Name</Label>
-                <Input 
-                  id="name" 
-                  value={formData.displayName} 
-                  onChange={(e) => setFormData({...formData, displayName: e.target.value})} 
-                  placeholder="Your name" 
-                  className="h-12 bg-background"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="age">Age</Label>
-                <Input 
-                  id="age" 
-                  type="number" 
-                  value={formData.age} 
-                  onChange={(e) => setFormData({...formData, age: e.target.value})} 
-                  placeholder="24" 
-                  className="h-12 bg-background"
-                />
-              </div>
-            </div>
-
             <div className="space-y-2">
-              <Label htmlFor="photo">Photo URL</Label>
-              <Input 
-                id="photo" 
-                value={formData.photoUrl} 
-                onChange={(e) => setFormData({...formData, photoUrl: e.target.value})} 
-                placeholder="https://..." 
-                className="h-12 bg-background"
+              <Label htmlFor="name">Display Name *</Label>
+              <Input
+                id="name"
+                value={formData.displayName}
+                onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
+                placeholder="Your name"
+                className="h-12 rounded-xl bg-muted/40"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="location">Location</Label>
-              <Input 
-                id="location" 
-                value={formData.location} 
-                onChange={(e) => setFormData({...formData, location: e.target.value})} 
-                placeholder="New York, NY" 
-                className="h-12 bg-background"
+              <Label htmlFor="dob">Date of Birth * <span className="text-muted-foreground text-xs">(must be 18+)</span></Label>
+              <Input
+                id="dob"
+                type="date"
+                value={formData.dob}
+                onChange={(e) => {
+                  setFormData({ ...formData, dob: e.target.value });
+                  setAgeError("");
+                }}
+                max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split("T")[0]}
+                className="h-12 rounded-xl bg-muted/40"
               />
+              {formData.dob && computedAge >= 18 && (
+                <p className="text-xs text-green-500 font-medium">Age: {computedAge} years ✓</p>
+              )}
+              {ageError && (
+                <div className="flex items-center gap-2 text-destructive text-sm bg-destructive/10 px-3 py-2 rounded-lg">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {ageError}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="location">City / Location</Label>
+              <Input
+                id="location"
+                value={formData.location}
+                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                placeholder="Mumbai, India"
+                className="h-12 rounded-xl bg-muted/40"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Step 2 */}
+        {step === 2 && (
+          <div className="space-y-5 max-w-lg">
+            <div className="space-y-2">
+              <Label htmlFor="photo">Profile Photo URL</Label>
+              <Input
+                id="photo"
+                value={formData.photoUrl}
+                onChange={(e) => setFormData({ ...formData, photoUrl: e.target.value })}
+                placeholder="https://..."
+                className="h-12 rounded-xl bg-muted/40"
+              />
+              {formData.photoUrl && (
+                <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-primary/20">
+                  <img src={formData.photoUrl} alt="preview" className="w-full h-full object-cover" />
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="bio">About You</Label>
-              <Textarea 
-                id="bio" 
-                value={formData.bio} 
-                onChange={(e) => setFormData({...formData, bio: e.target.value})} 
-                placeholder="What makes you interesting?" 
-                className="resize-none h-24 bg-background"
+              <Textarea
+                id="bio"
+                value={formData.bio}
+                onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                placeholder="What makes you interesting? Share your vibe..."
+                className="resize-none h-28 rounded-xl bg-muted/40"
               />
             </div>
 
             {formData.gender === "female" && (
               <div className="space-y-2 p-4 bg-primary/5 rounded-xl border border-primary/20">
-                <Label htmlFor="rate" className="text-primary font-medium">Video Call Rate (Coins per minute)</Label>
-                <Input 
-                  id="rate" 
-                  type="number" 
-                  value={formData.callRatePerMinute} 
-                  onChange={(e) => setFormData({...formData, callRatePerMinute: e.target.value})} 
-                  className="h-12 bg-background"
+                <Label htmlFor="rate" className="text-primary font-semibold">Video Call Rate (Coins/min)</Label>
+                <Input
+                  id="rate"
+                  type="number"
+                  value={formData.callRatePerMinute}
+                  onChange={(e) => setFormData({ ...formData, callRatePerMinute: e.target.value })}
+                  className="h-12 rounded-xl bg-background"
+                  min="1"
                 />
-                <p className="text-xs text-muted-foreground mt-1">Set the amount you want to earn per minute of video calling.</p>
+                <p className="text-xs text-muted-foreground">You earn 80% of coins spent per minute.</p>
               </div>
             )}
+          </div>
+        )}
 
-            <Button type="submit" className="w-full h-12 rounded-full mt-8" disabled={upsertProfile.isPending}>
-              {upsertProfile.isPending ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : null}
-              Start Connecting
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+        {/* Step 3 */}
+        {step === 3 && (
+          <div className="space-y-4 max-w-lg">
+            <p className="text-muted-foreground text-sm">Select up to 8 interests that match your vibe.</p>
+            <div className="flex flex-wrap gap-2">
+              {INTEREST_OPTIONS.map((interest) => {
+                const selected = formData.interests.includes(interest);
+                return (
+                  <button
+                    key={interest}
+                    type="button"
+                    onClick={() => toggleInterest(interest)}
+                    disabled={!selected && formData.interests.length >= 8}
+                    className={`px-4 py-2 rounded-full text-sm font-medium border-2 transition-all ${
+                      selected
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border hover:border-primary/50 text-muted-foreground disabled:opacity-40"
+                    }`}
+                  >
+                    {interest}
+                  </button>
+                );
+              })}
+            </div>
+            {formData.interests.length > 0 && (
+              <p className="text-xs text-muted-foreground">{formData.interests.length}/8 selected</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Footer Buttons */}
+      <div className="px-6 pb-8 pt-4 border-t border-border bg-card/60 flex gap-3">
+        {step > 1 && (
+          <Button
+            variant="outline"
+            className="h-12 rounded-xl flex-none px-5"
+            onClick={() => setStep((s) => s - 1)}
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Back
+          </Button>
+        )}
+        {step < totalSteps ? (
+          <Button className="flex-1 h-12 rounded-xl font-semibold gap-2 bg-gradient-to-r from-orange-400 to-violet-600 border-0" onClick={handleNext}>
+            Continue <ChevronRight className="w-4 h-4" />
+          </Button>
+        ) : (
+          <Button
+            className="flex-1 h-12 rounded-xl font-semibold bg-gradient-to-r from-orange-400 to-violet-600 border-0 shadow-lg shadow-orange-500/25"
+            onClick={handleSubmit}
+            disabled={upsertProfile.isPending}
+          >
+            {upsertProfile.isPending ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : null}
+            Start Connecting 🔥
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

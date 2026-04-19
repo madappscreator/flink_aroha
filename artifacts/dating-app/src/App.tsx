@@ -3,20 +3,22 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth-context";
-
-import NotFound from "@/pages/not-found";
 import { ThemeProvider } from "@/components/theme-provider";
 
 // Pages
+import Splash from "@/pages/splash";
 import Login from "@/pages/auth/login";
 import Onboarding from "@/pages/onboarding";
 import Discover from "@/pages/discover";
-import Profile from "@/pages/profile";
+import ProfileView from "@/pages/profile";
+import EditProfile from "@/pages/edit-profile";
+import MyProfile from "@/pages/my-profile";
 import Wallet from "@/pages/wallet";
 import Earnings from "@/pages/earnings";
 import Messages from "@/pages/messages";
 import Call from "@/pages/call";
 import History from "@/pages/history";
+import NotFound from "@/pages/not-found";
 import Layout from "@/components/layout";
 
 const queryClient = new QueryClient();
@@ -24,16 +26,19 @@ const queryClient = new QueryClient();
 function Router() {
   return (
     <Switch>
+      <Route path="/" component={Splash} />
       <Route path="/auth/login" component={Login} />
       <Route path="/onboarding" component={Onboarding} />
       <Route path="/call/:channelName" component={Call} />
-      
-      <Route path="/">
+
+      {/* All layout pages — catch-all */}
+      <Route>
         <Layout>
           <Switch>
-            <Route path="/" component={Discover} />
             <Route path="/discover" component={Discover} />
-            <Route path="/profile/:userId" component={Profile} />
+            <Route path="/profile/me" component={MyProfile} />
+            <Route path="/profile/edit" component={EditProfile} />
+            <Route path="/profile/:userId" component={ProfileView} />
             <Route path="/wallet" component={Wallet} />
             <Route path="/earnings" component={Earnings} />
             <Route path="/messages" component={Messages} />
@@ -42,8 +47,6 @@ function Router() {
           </Switch>
         </Layout>
       </Route>
-      
-      <Route component={NotFound} />
     </Switch>
   );
 }

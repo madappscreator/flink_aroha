@@ -27,6 +27,16 @@ if (!basePath) {
 }
 
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_FIREBASE_API_KEY': JSON.stringify(process.env.FIREBASE_API_KEY || ''),
+    'import.meta.env.VITE_FIREBASE_AUTH_DOMAIN': JSON.stringify(process.env.FIREBASE_AUTH_DOMAIN || ''),
+    'import.meta.env.VITE_FIREBASE_PROJECT_ID': JSON.stringify(process.env.FIREBASE_PROJECT_ID || ''),
+    'import.meta.env.VITE_FIREBASE_APP_ID': JSON.stringify(process.env.FIREBASE_APP_ID || ''),
+    'import.meta.env.VITE_AGORA_APP_ID': JSON.stringify(process.env.AGORA_APP_ID || ''),
+    'import.meta.env.VITE_RAZORPAY_KEY_ID': JSON.stringify(process.env.RAZORPAY_KEY_ID || ''),
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(process.env.SUPABASE_URL || ''),
+    'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(process.env.SUPABASE_ANON_KEY || ''),
+  },
   base: basePath,
   plugins: [
     react(),

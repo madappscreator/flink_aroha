@@ -1,27 +1,96 @@
-# Workspace
+# SoulCall — Dating + Video Calling App
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+A full-stack dating and video calling app where men purchase coins and spend them on video calls with women, who earn coins and can withdraw as cash.
+
+## Features
+
+- **Firebase Authentication**: Google Sign-In, Email/Password
+- **Profile Setup**: Gender, age, bio, photo, interests. Women set per-minute call rates.
+- **Discover**: Browse women's profiles (men), see online users
+- **Video Calling**: Agora RTC powered video calls, coin-based billing (per minute)
+- **Coin Wallet**: Men purchase coins via Razorpay; transaction history
+- **Earnings Dashboard**: Women track earnings, total call minutes, request withdrawals
+- **Messaging**: Real-time chat via Supabase subscriptions
+- **Call History**: Both genders view past calls
 
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
 - **Node.js version**: 24
 - **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
+- **Frontend**: React + Vite (artifacts/dating-app) — dark premium theme
+- **API framework**: Express 5 (artifacts/api-server)
+- **Database**: PostgreSQL + Drizzle ORM (Replit's built-in DB)
+- **Messages DB**: Supabase (real-time messaging)
+- **Auth**: Firebase Authentication
+- **Video**: Agora RTC SDK
+- **Payments**: Razorpay (coin purchases)
+- **Validation**: Zod (zod/v4), drizzle-zod
 - **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+
+## Required Environment Secrets
+
+- `FIREBASE_API_KEY` — Firebase project API key
+- `FIREBASE_AUTH_DOMAIN` — Firebase auth domain
+- `FIREBASE_PROJECT_ID` — Firebase project ID
+- `FIREBASE_APP_ID` — Firebase app ID
+- `SUPABASE_URL` — Supabase project URL
+- `SUPABASE_ANON_KEY` — Supabase anonymous key
+- `SUPABASE_SERVICE_ROLE_KEY` — Supabase service role key
+- `RAZORPAY_KEY_ID` — Razorpay key ID
+- `RAZORPAY_KEY_SECRET` — Razorpay secret
+- `AGORA_APP_ID` — Agora application ID
+- `AGORA_APP_CERTIFICATE` — Agora app certificate
+
+## Supabase Setup Required
+
+Run this SQL in Supabase Dashboard > SQL Editor:
+
+```sql
+CREATE TABLE IF NOT EXISTS messages (
+  id BIGSERIAL PRIMARY KEY,
+  sender_uid TEXT NOT NULL,
+  receiver_uid TEXT NOT NULL,
+  sender_name TEXT,
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_uid);
+CREATE INDEX IF NOT EXISTS idx_messages_receiver ON messages(receiver_uid);
+
+-- Enable Row Level Security
+ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
+
+-- Allow all operations (use service role key on backend)
+CREATE POLICY "Service role can do everything" ON messages
+  FOR ALL USING (true) WITH CHECK (true);
+
+-- Enable real-time
+ALTER PUBLICATION supabase_realtime ADD TABLE messages;
+```
+
+## Firebase Setup Required
+
+In Firebase Console:
+1. Enable Authentication → Google Sign-In provider
+2. Add your app domain to Authorized Domains
 
 ## Key Commands
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+## Economics
+
+- Men purchase coins via Razorpay
+- Per-minute coin deduction during video calls (rate set by women)
+- Women earn 80% of coins charged; platform takes 20%
+- Coin → INR conversion: 1 coin = ₹0.10
+
+## Architecture
+
+- `/api/*` — Express API server
+- `/` — React Vite frontend (SoulCall UI)

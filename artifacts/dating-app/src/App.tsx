@@ -2,25 +2,47 @@ import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider } from "@/lib/auth-context";
+
 import NotFound from "@/pages/not-found";
+import { ThemeProvider } from "@/components/theme-provider";
+
+// Pages
+import Login from "@/pages/auth/login";
+import Onboarding from "@/pages/onboarding";
+import Discover from "@/pages/discover";
+import Profile from "@/pages/profile";
+import Wallet from "@/pages/wallet";
+import Earnings from "@/pages/earnings";
+import Messages from "@/pages/messages";
+import Call from "@/pages/call";
+import History from "@/pages/history";
+import Layout from "@/components/layout";
 
 const queryClient = new QueryClient();
-
-function Home() {
-  return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-gray-900">Replit Agent is building...</h1>
-        <p className="mt-2 text-sm text-gray-600">Your app will appear here once it's ready.</p>
-      </div>
-    </div>
-  );
-}
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/auth/login" component={Login} />
+      <Route path="/onboarding" component={Onboarding} />
+      <Route path="/call/:channelName" component={Call} />
+      
+      <Route path="/">
+        <Layout>
+          <Switch>
+            <Route path="/" component={Discover} />
+            <Route path="/discover" component={Discover} />
+            <Route path="/profile/:userId" component={Profile} />
+            <Route path="/wallet" component={Wallet} />
+            <Route path="/earnings" component={Earnings} />
+            <Route path="/messages" component={Messages} />
+            <Route path="/history" component={History} />
+            <Route component={NotFound} />
+          </Switch>
+        </Layout>
+      </Route>
+      
       <Route component={NotFound} />
     </Switch>
   );
@@ -28,14 +50,18 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <TooltipProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

@@ -3,20 +3,32 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Dating + Video Calling API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User profile operations
+  - name: coins
+    description: Coin wallet and purchase operations
+  - name: calls
+    description: Video call operations
+  - name: messages
+    description: Messaging operations
+  - name: earnings
+    description: Earnings for women
+  - name: discover
+    description: User discovery
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +36,359 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users/profile:
+    get:
+      operationId: getMyProfile
+      tags: [users]
+      summary: Get current user's profile
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: upsertProfile
+      tags: [users]
+      summary: Create or update user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertProfileBody"
+      responses:
+        "200":
+          description: Profile saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/{userId}:
+    get:
+      operationId: getUserById
+      tags: [users]
+      summary: Get a user's public profile
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /discover:
+    get:
+      operationId: discoverUsers
+      tags: [discover]
+      summary: Browse profiles to connect with
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserProfile"
+
+  /coins/wallet:
+    get:
+      operationId: getCoinWallet
+      tags: [coins]
+      summary: Get coin balance and transaction history
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Wallet info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinWallet"
+
+  /coins/packages:
+    get:
+      operationId: getCoinPackages
+      tags: [coins]
+      summary: Get available coin packages to purchase
+      responses:
+        "200":
+          description: Coin packages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CoinPackage"
+
+  /coins/order:
+    post:
+      operationId: createCoinOrder
+      tags: [coins]
+      summary: Create a Razorpay order for coin purchase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCoinOrderBody"
+      responses:
+        "200":
+          description: Razorpay order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RazorpayOrder"
+
+  /coins/verify:
+    post:
+      operationId: verifyCoinPayment
+      tags: [coins]
+      summary: Verify Razorpay payment and credit coins
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyPaymentBody"
+      responses:
+        "200":
+          description: Payment verified and coins credited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinWallet"
+
+  /calls/token:
+    post:
+      operationId: getCallToken
+      tags: [calls]
+      summary: Generate Agora RTC token for a video call
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CallTokenBody"
+      responses:
+        "200":
+          description: Agora token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallTokenResponse"
+        "402":
+          description: Insufficient coins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /calls/history:
+    get:
+      operationId: getCallHistory
+      tags: [calls]
+      summary: Get call history for a user
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Call history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CallRecord"
+
+  /calls/end:
+    post:
+      operationId: endCall
+      tags: [calls]
+      summary: End a call, deduct coins from man, credit to woman
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndCallBody"
+      responses:
+        "200":
+          description: Call ended, coins settled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallRecord"
+
+  /earnings/summary:
+    get:
+      operationId: getEarningsSummary
+      tags: [earnings]
+      summary: Get earnings summary for a woman user
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Earnings summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EarningsSummary"
+
+  /earnings/withdraw:
+    post:
+      operationId: requestWithdrawal
+      tags: [earnings]
+      summary: Request a withdrawal of earnings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawalRequestBody"
+      responses:
+        "200":
+          description: Withdrawal request submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithdrawalRequest"
+
+  /messages/conversations:
+    get:
+      operationId: getConversations
+      tags: [messages]
+      summary: Get all conversations for a user
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Conversations list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Conversation"
+
+  /messages/{conversationId}:
+    get:
+      operationId: getMessages
+      tags: [messages]
+      summary: Get messages in a conversation
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+
+  /messages/send:
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      summary: Send a message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageBody"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /stats/dashboard:
+    get:
+      operationId: getDashboardStats
+      tags: [users]
+      summary: Get platform stats for dashboard
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +399,450 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        firebaseUid:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        gender:
+          type: string
+          enum: [male, female, other]
+        age:
+          type: ["integer", "null"]
+        bio:
+          type: ["string", "null"]
+        photoUrl:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        interests:
+          type: array
+          items:
+            type: string
+        isOnline:
+          type: boolean
+        coinBalance:
+          type: integer
+        callRatePerMinute:
+          type: integer
+        totalCalls:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - firebaseUid
+        - displayName
+        - email
+        - gender
+        - isOnline
+        - coinBalance
+        - callRatePerMinute
+        - totalCalls
+        - createdAt
+        - interests
+
+    UpsertProfileBody:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        gender:
+          type: string
+          enum: [male, female, other]
+        age:
+          type: ["integer", "null"]
+        bio:
+          type: ["string", "null"]
+        photoUrl:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        interests:
+          type: array
+          items:
+            type: string
+        callRatePerMinute:
+          type: ["integer", "null"]
+      required:
+        - firebaseUid
+        - displayName
+        - email
+        - gender
+
+    CoinPackage:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        coins:
+          type: integer
+        priceInr:
+          type: number
+        bonusCoins:
+          type: integer
+        popular:
+          type: boolean
+      required:
+        - id
+        - name
+        - coins
+        - priceInr
+        - bonusCoins
+        - popular
+
+    CoinWallet:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        balance:
+          type: integer
+        transactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoinTransaction"
+      required:
+        - firebaseUid
+        - balance
+        - transactions
+
+    CoinTransaction:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [purchase, debit, credit, refund]
+        amount:
+          type: integer
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - type
+        - amount
+        - description
+        - createdAt
+
+    CreateCoinOrderBody:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        packageId:
+          type: string
+      required:
+        - firebaseUid
+        - packageId
+
+    RazorpayOrder:
+      type: object
+      properties:
+        orderId:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        keyId:
+          type: string
+        packageId:
+          type: string
+        coins:
+          type: integer
+      required:
+        - orderId
+        - amount
+        - currency
+        - keyId
+        - packageId
+        - coins
+
+    VerifyPaymentBody:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        razorpayOrderId:
+          type: string
+        razorpayPaymentId:
+          type: string
+        razorpaySignature:
+          type: string
+        packageId:
+          type: string
+      required:
+        - firebaseUid
+        - razorpayOrderId
+        - razorpayPaymentId
+        - razorpaySignature
+        - packageId
+
+    CallTokenBody:
+      type: object
+      properties:
+        callerFirebaseUid:
+          type: string
+        calleeFirebaseUid:
+          type: string
+        channelName:
+          type: string
+      required:
+        - callerFirebaseUid
+        - calleeFirebaseUid
+        - channelName
+
+    CallTokenResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        channelName:
+          type: string
+        appId:
+          type: string
+        callId:
+          type: string
+      required:
+        - token
+        - channelName
+        - appId
+        - callId
+
+    CallRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        callerUid:
+          type: string
+        calleeUid:
+          type: string
+        callerName:
+          type: string
+        calleeName:
+          type: string
+        callerPhoto:
+          type: ["string", "null"]
+        calleePhoto:
+          type: ["string", "null"]
+        channelName:
+          type: string
+        durationSeconds:
+          type: integer
+        coinsSpent:
+          type: integer
+        coinsEarned:
+          type: integer
+        status:
+          type: string
+          enum: [active, ended, missed]
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: ["string", "null"]
+      required:
+        - id
+        - callerUid
+        - calleeUid
+        - callerName
+        - calleeName
+        - channelName
+        - durationSeconds
+        - coinsSpent
+        - coinsEarned
+        - status
+        - startedAt
+
+    EndCallBody:
+      type: object
+      properties:
+        callId:
+          type: string
+        durationSeconds:
+          type: integer
+      required:
+        - callId
+        - durationSeconds
+
+    EarningsSummary:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        totalCoinsEarned:
+          type: integer
+        availableCoins:
+          type: integer
+        totalCallMinutes:
+          type: integer
+        totalCalls:
+          type: integer
+        weeklyEarnings:
+          type: integer
+        pendingWithdrawal:
+          type: integer
+        withdrawalHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/WithdrawalRequest"
+      required:
+        - firebaseUid
+        - totalCoinsEarned
+        - availableCoins
+        - totalCallMinutes
+        - totalCalls
+        - weeklyEarnings
+        - pendingWithdrawal
+        - withdrawalHistory
+
+    WithdrawalRequestBody:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        coins:
+          type: integer
+        upiId:
+          type: ["string", "null"]
+        bankAccount:
+          type: ["string", "null"]
+      required:
+        - firebaseUid
+        - coins
+
+    WithdrawalRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        firebaseUid:
+          type: string
+        coins:
+          type: integer
+        amountInr:
+          type: number
+        status:
+          type: string
+          enum: [pending, processing, completed, rejected]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - firebaseUid
+        - coins
+        - amountInr
+        - status
+        - createdAt
+
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+        otherUserId:
+          type: string
+        otherUserName:
+          type: string
+        otherUserPhoto:
+          type: ["string", "null"]
+        lastMessage:
+          type: ["string", "null"]
+        lastMessageAt:
+          type: ["string", "null"]
+        unreadCount:
+          type: integer
+      required:
+        - id
+        - otherUserId
+        - otherUserName
+        - unreadCount
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        conversationId:
+          type: string
+        senderUid:
+          type: string
+        senderName:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - conversationId
+        - senderUid
+        - senderName
+        - content
+        - createdAt
+
+    SendMessageBody:
+      type: object
+      properties:
+        senderUid:
+          type: string
+        receiverUid:
+          type: string
+        content:
+          type: string
+      required:
+        - senderUid
+        - receiverUid
+        - content
+
+    DashboardStats:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        totalWomen:
+          type: integer
+        totalMen:
+          type: integer
+        onlineNow:
+          type: integer
+        callsToday:
+          type: integer
+        coinsCirculating:
+          type: integer
+      required:
+        - totalUsers
+        - totalWomen
+        - totalMen
+        - onlineNow
+        - callsToday
+        - coinsCirculating

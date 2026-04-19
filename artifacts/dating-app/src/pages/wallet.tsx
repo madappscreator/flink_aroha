@@ -1,0 +1,146 @@
+import { useAuth } from "@/lib/auth-context";
+import { useGetCoinWallet, useGetCoinPackages, useCreateCoinOrder } from "@workspace/api-client-react";
+import { useRazorpay } from "@/hooks/use-razorpay";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { HeartPulse, History, ChevronRight, Loader2 } from "lucide-react";
+import { format } from "date-fns";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+
+export default function Wallet() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const { openCheckout } = useRazorpay();
+  const [processingId, setProcessingId] = useState<string | null>(null);
+
+  const { data: wallet, isLoading: walletLoading, refetch } = useGetCoinWallet(
+    { firebaseUid: user?.uid || "" },
+    { query: { enabled: !!user?.uid } }
+  );
+
+  const { data: packages, isLoading: packagesLoading } = useGetCoinPackages();
+
+  const createOrder = useCreateCoinOrder();
+
+  const handlePurchase = async (packageId: string) => {
+    if (!user) return;
+    setProcessingId(packageId);
+    try {
+      const order = await createOrder.mutateAsync({
+        data: { firebaseUid: user.uid, packageId }
+      });
+      
+      await openCheckout({
+        ...order,
+        firebaseUid: user.uid
+      }, () => {
+        refetch();
+      });
+    } catch (error) {
+      toast({ title: "Order creation failed", variant: "destructive" });
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  if (walletLoading || packagesLoading) {
+    return (
+      <div className="p-6 space-y-6">
+        <Skeleton className="w-full h-40 rounded-3xl" />
+        <Skeleton className="w-full h-64 rounded-3xl" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 sm:p-6 space-y-8">
+      <div>
+        <h1 className="text-3xl font-serif mb-2">Wallet</h1>
+        <p className="text-muted-foreground">Manage your coins for video calls.</p>
+      </div>
+
+      {/* Balance Card */}
+      <Card className="bg-gradient-to-br from-primary to-accent text-white border-none shadow-lg overflow-hidden relative">
+        <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
+          <HeartPulse className="w-32 h-32" />
+        </div>
+        <CardContent className="p-8 relative z-10">
+          <p className="text-white/80 text-sm font-medium mb-1 uppercase tracking-wider">Available Balance</p>
+          <div className="flex items-end gap-3">
+            <span className="text-6xl font-serif font-bold">{wallet?.balance || 0}</span>
+            <span className="text-xl mb-2 font-medium">coins</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Packages */}
+      <div>
+        <h2 className="text-xl font-serif font-semibold mb-4">Buy Coins</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {packages?.map((pkg) => (
+            <Card key={pkg.id} className={`relative overflow-hidden transition-all hover:shadow-md ${pkg.popular ? 'border-primary shadow-primary/10' : ''}`}>
+              {pkg.popular && (
+                <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] font-bold px-3 py-1 rounded-bl-lg uppercase tracking-wider">
+                  Popular
+                </div>
+              )}
+              <CardContent className="p-6">
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <h3 className="font-bold text-2xl">{pkg.coins}</h3>
+                    <p className="text-sm text-muted-foreground">Coins</p>
+                  </div>
+                  {pkg.bonusCoins > 0 && (
+                    <span className="bg-accent/10 text-accent px-2 py-1 rounded text-xs font-bold">
+                      +{pkg.bonusCoins} Bonus
+                    </span>
+                  )}
+                </div>
+                <Button 
+                  className="w-full rounded-full" 
+                  variant={pkg.popular ? "default" : "outline"}
+                  onClick={() => handlePurchase(pkg.id)}
+                  disabled={processingId === pkg.id}
+                >
+                  {processingId === pkg.id ? <Loader2 className="w-4 h-4 animate-spin" /> : `₹${pkg.priceInr}`}
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      {/* Transaction History */}
+      <div>
+        <h2 className="text-xl font-serif font-semibold mb-4 flex items-center gap-2">
+          <History className="w-5 h-5" /> Recent Transactions
+        </h2>
+        <Card className="border-none shadow-sm bg-card/50">
+          <CardContent className="p-0">
+            {wallet?.transactions && wallet.transactions.length > 0 ? (
+              <div className="divide-y divide-border">
+                {wallet.transactions.map((tx) => (
+                  <div key={tx.id} className="flex items-center justify-between p-4">
+                    <div>
+                      <p className="font-medium">{tx.description}</p>
+                      <p className="text-xs text-muted-foreground">{format(new Date(tx.createdAt), 'MMM d, yyyy h:mm a')}</p>
+                    </div>
+                    <span className={`font-bold ${tx.type === 'credit' || tx.type === 'purchase' ? 'text-green-500' : 'text-foreground'}`}>
+                      {tx.type === 'credit' || tx.type === 'purchase' ? '+' : '-'}{tx.amount}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-8 text-center text-muted-foreground">
+                No transactions yet
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,160 @@
+import { Router, type IRouter } from "express";
+import { createClient } from "@supabase/supabase-js";
+import {
+  GetConversationsQueryParams,
+  GetMessagesParams,
+  GetMessagesQueryParams,
+  SendMessageBody,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+const getSupabase = () => {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("Supabase not configured");
+  return createClient(url, key);
+};
+
+router.get("/messages/conversations", async (req, res): Promise<void> => {
+  const parsed = GetConversationsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const supabase = getSupabase();
+  const uid = parsed.data.firebaseUid;
+
+  const { data: messages, error } = await supabase
+    .from("messages")
+    .select("*")
+    .or(`sender_uid.eq.${uid},receiver_uid.eq.${uid}`)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    req.log.error({ error }, "Failed to fetch conversations");
+    res.status(500).json({ error: "Failed to fetch conversations" });
+    return;
+  }
+
+  // Group into conversations
+  const convMap = new Map<string, {
+    id: string;
+    otherUserId: string;
+    otherUserName: string;
+    otherUserPhoto: string | null;
+    lastMessage: string | null;
+    lastMessageAt: string | null;
+    unreadCount: number;
+  }>();
+
+  for (const msg of messages ?? []) {
+    const otherUid = msg.sender_uid === uid ? msg.receiver_uid : msg.sender_uid;
+    const convId = [uid, otherUid].sort().join("_");
+
+    if (!convMap.has(convId)) {
+      convMap.set(convId, {
+        id: convId,
+        otherUserId: otherUid,
+        otherUserName: msg.sender_uid === uid ? (msg.receiver_name ?? otherUid) : (msg.sender_name ?? otherUid),
+        otherUserPhoto: null,
+        lastMessage: msg.content,
+        lastMessageAt: msg.created_at,
+        unreadCount: 0,
+      });
+    }
+  }
+
+  res.json(Array.from(convMap.values()));
+});
+
+router.get("/messages/:conversationId", async (req, res): Promise<void> => {
+  const rawId = Array.isArray(req.params.conversationId)
+    ? req.params.conversationId[0]
+    : req.params.conversationId;
+
+  const paramsParsed = GetMessagesParams.safeParse({ conversationId: rawId });
+  if (!paramsParsed.success) {
+    res.status(400).json({ error: paramsParsed.error.message });
+    return;
+  }
+
+  const queryParsed = GetMessagesQueryParams.safeParse(req.query);
+  const limit = queryParsed.success ? (queryParsed.data.limit ?? 50) : 50;
+
+  const supabase = getSupabase();
+  const parts = rawId.split("_");
+  if (parts.length !== 2) {
+    res.status(400).json({ error: "Invalid conversation ID" });
+    return;
+  }
+  const [uid1, uid2] = parts;
+
+  const { data: messages, error } = await supabase
+    .from("messages")
+    .select("*")
+    .or(
+      `and(sender_uid.eq.${uid1},receiver_uid.eq.${uid2}),and(sender_uid.eq.${uid2},receiver_uid.eq.${uid1})`
+    )
+    .order("created_at", { ascending: true })
+    .limit(limit);
+
+  if (error) {
+    req.log.error({ error }, "Failed to fetch messages");
+    res.status(500).json({ error: "Failed to fetch messages" });
+    return;
+  }
+
+  res.json(
+    (messages ?? []).map((m) => ({
+      id: String(m.id),
+      conversationId: rawId,
+      senderUid: m.sender_uid,
+      senderName: m.sender_name ?? m.sender_uid,
+      content: m.content,
+      createdAt: m.created_at,
+    }))
+  );
+});
+
+router.post("/messages/send", async (req, res): Promise<void> => {
+  const parsed = SendMessageBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const { senderUid, receiverUid, content } = parsed.data;
+  const supabase = getSupabase();
+
+  const { data, error } = await supabase
+    .from("messages")
+    .insert({
+      sender_uid: senderUid,
+      receiver_uid: receiverUid,
+      content,
+      created_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+
+  if (error) {
+    req.log.error({ error }, "Failed to send message");
+    res.status(500).json({ error: "Failed to send message" });
+    return;
+  }
+
+  const convId = [senderUid, receiverUid].sort().join("_");
+
+  res.status(201).json({
+    id: String(data.id),
+    conversationId: convId,
+    senderUid,
+    senderName: data.sender_name ?? senderUid,
+    content,
+    createdAt: data.created_at,
+  });
+});
+
+export default router;

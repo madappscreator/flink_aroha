@@ -51,7 +51,8 @@ export default function Profile() {
         data: {
           callerFirebaseUid: user.uid,
           calleeFirebaseUid: profile.firebaseUid,
-          channelName: `call_${user.uid}_${profile.firebaseUid}_${Date.now()}`,
+          // Agora channel name must be ≤64 bytes — shorten UIDs to 10 chars + base36 timestamp
+          channelName: `${user.uid.slice(0, 10)}_${profile.firebaseUid.slice(0, 10)}_${Date.now().toString(36)}`,
         },
       });
       setLocation(`/call/${res.channelName}?token=${res.token}&callId=${res.callId}`);

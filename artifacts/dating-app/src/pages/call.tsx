@@ -24,6 +24,7 @@ export default function Call() {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [duration, setDuration] = useState(0);
+  const [hasJoined, setHasJoined] = useState(false);
 
   const localVideoRef = useRef<HTMLDivElement>(null);
   const remoteVideoRef = useRef<HTMLDivElement>(null);
@@ -65,6 +66,7 @@ export default function Call() {
 
       try {
         await agoraClient.join(ENV.AGORA_APP_ID || "", channelName, token, user.uid);
+        setHasJoined(true);
         
         const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
         const videoTrack = await AgoraRTC.createCameraVideoTrack();
@@ -85,6 +87,7 @@ export default function Call() {
 
       } catch (error) {
         console.error("Agora init error", error);
+        setLocation("/discover");
       }
     };
 
@@ -99,9 +102,13 @@ export default function Call() {
     if (timerRef.current) clearInterval(timerRef.current);
     localAudioTrack?.close();
     localVideoTrack?.close();
-    if (client) {
-      await client.unpublish();
-      await client.leave();
+    if (client && hasJoined) {
+      try {
+        await client.unpublish();
+        await client.leave();
+      } catch (e) {
+        // ignore cleanup errors
+      }
     }
   };
 

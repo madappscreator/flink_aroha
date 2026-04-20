@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import {
   GetMyProfileQueryParams,
@@ -147,10 +147,20 @@ router.get("/discover", async (req, res): Promise<void> => {
   const limitNum = parseInt(limit, 10);
   const offset = (pageNum - 1) * limitNum;
 
+  // Determine the requesting user's gender so we can show opposite gender
+  const [me] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.firebaseUid, firebaseUid));
+
+  // Default: males see females, females see males, unknown sees females
+  const myGender = me?.gender ?? "male";
+  const showGender = myGender === "female" ? "male" : "female";
+
   const users = await db
     .select()
     .from(usersTable)
-    .where(eq(usersTable.gender, "female"))
+    .where(and(eq(usersTable.gender, showGender), ne(usersTable.firebaseUid, firebaseUid)))
     .limit(limitNum)
     .offset(offset);
 

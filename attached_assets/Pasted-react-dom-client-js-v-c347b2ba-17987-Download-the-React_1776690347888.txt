@@ -1,0 +1,255 @@
+react-dom_client.js?v=c347b2ba:17987 Download the React DevTools for a better development experience: https://react.dev/link/react-devtools
+agora-rtc-sdk-ng.js?v=c347b2ba:7220 18:33:18:67 Agora-SDK [DEBUG]: browser ua:  Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36
+agora-rtc-sdk-ng.js?v=c347b2ba:7223 18:33:18:67 Agora-SDK [INFO]: browser info:  {name: 'Chrome', version: '147', os: 'Windows 10', osVersion: '10', browserVersion: '147.0.0.0', …}
+agora-rtc-sdk-ng.js?v=c347b2ba:7223 18:33:18:67 Agora-SDK [INFO]: browser compatibility:  {getDisplayMedia: true, getStreamFromExtension: true, supportUnifiedPlan: true, supportMinBitrate: true, supportSetRtpSenderParameters: true, …}
+agora-rtc-sdk-ng.js?v=c347b2ba:7220 18:34:12:818 Agora-SDK [DEBUG]: current web page is visible
+@supabase_supabase-js.js?v=c347b2ba:7210 WebSocket connection to 'wss://bfiarysuvqntbroslkxh.supabase.co/realtime/v1/websocket?apikey=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJmaWFyeXN1dnFudGJyb3Nsa3hoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1ODI4NDQsImV4cCI6MjA5MjE1ODg0NH0.Omf-X6uq384Qvk9d_AbckZAsLlxaz5bIeFV2-ajWhm0&vsn=2.0.0' failed: WebSocket is closed before the connection is established.
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7210
+waitForBufferDone @ @supabase_supabase-js.js?v=c347b2ba:7230
+teardown @ @supabase_supabase-js.js?v=c347b2ba:7206
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:6889
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:5879
+setTimeout
+scheduleTimeout @ @supabase_supabase-js.js?v=c347b2ba:5877
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7190
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7224
+waitForSocketClosed @ @supabase_supabase-js.js?v=c347b2ba:7239
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7243
+setTimeout
+waitForSocketClosed @ @supabase_supabase-js.js?v=c347b2ba:7242
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7243
+setTimeout
+waitForSocketClosed @ @supabase_supabase-js.js?v=c347b2ba:7242
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7243
+setTimeout
+waitForSocketClosed @ @supabase_supabase-js.js?v=c347b2ba:7242
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7243
+setTimeout
+waitForSocketClosed @ @supabase_supabase-js.js?v=c347b2ba:7242
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7212
+waitForBufferDone @ @supabase_supabase-js.js?v=c347b2ba:7230
+teardown @ @supabase_supabase-js.js?v=c347b2ba:7206
+heartbeatTimeout @ @supabase_supabase-js.js?v=c347b2ba:7190
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7385
+setTimeout
+sendHeartbeat @ @supabase_supabase-js.js?v=c347b2ba:7385
+(anonymous) @ @supabase_supabase-js.js?v=c347b2ba:7199
+setTimeout
+resetHeartbeat @ @supabase_supabase-js.js?v=c347b2ba:7199
+onConnOpen @ @supabase_supabase-js.js?v=c347b2ba:7169
+conn.onopen @ @supabase_supabase-js.js?v=c347b2ba:7100
+call.tsx:44 18:34:29:840 Agora-SDK [INFO]: [apiInvoke-1][client-70679][createClient] start [{…}]
+call.tsx:44 18:34:29:842 Agora-SDK [DEBUG]: [client-70679][lock-client-leave-2] is created.
+call.tsx:44 18:34:29:842 Agora-SDK [DEBUG]: [client-70679][lock-client-publish-3] is created.
+call.tsx:44 18:34:29:842 Agora-SDK [DEBUG]: [client-70679][lock-client-renewtoken-4] is created.
+call.tsx:44 18:34:29:842 Agora-SDK [DEBUG]: [client-70679][lock-client-subscribe-5] is created.
+call.tsx:44 18:34:29:843 Agora-SDK [INFO]: [client-70679] Initializing AgoraRTC client v4.24.3 build: v4.24.3-0-g6cc16b0bb-dirty(3/16/2026, 4:35:55 PM), mode: rtc, codec: vp8
+call.tsx:44 18:34:29:843 Agora-SDK [DEBUG]: [client-70679][lock-websocket-6] is created.
+call.tsx:44 18:34:29:844 Agora-SDK [DEBUG]: [client-70679][lock-config-distribute-7] is created.
+call.tsx:44 18:34:29:845 Agora-SDK [DEBUG]: [client-70679][lock-P2PChannel-mutex-8] is created.
+call.tsx:44 18:34:29:846 Agora-SDK [INFO]: [apiInvoke-1][client-70679][createClient] onSuccess 
+call.tsx:67 18:34:29:847 Agora-SDK [ERROR]: Invalid Channel Name call_0tG5skNZoPWo4ySFN4zdkvJ9TPQ2_KsKw9qGsxRUcOA4NpJF5TMHVIGs1_1776690269106
+log @ agora-rtc-sdk-ng.js?v=c347b2ba:7229
+error @ agora-rtc-sdk-ng.js?v=c347b2ba:7161
+jV @ agora-rtc-sdk-ng.js?v=c347b2ba:11097
+join @ agora-rtc-sdk-ng.js?v=c347b2ba:23121
+(anonymous) @ call.tsx:67
+(anonymous) @ call.tsx:91
+react-stack-bottom-frame @ react-dom_client.js?v=c347b2ba:17478
+runWithFiberInDEV @ react-dom_client.js?v=c347b2ba:1485
+commitHookEffectListMount @ react-dom_client.js?v=c347b2ba:8460
+commitHookPassiveMountEffects @ react-dom_client.js?v=c347b2ba:8518
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9887
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9899
+flushPassiveEffects @ react-dom_client.js?v=c347b2ba:11302
+(anonymous) @ react-dom_client.js?v=c347b2ba:11060
+performWorkUntilDeadline @ react-dom_client.js?v=c347b2ba:36
+<Call>
+exports.createElement @ chunk-KC53NVYV.js?v=c347b2ba:773
+h_route @ wouter.js?v=c347b2ba:277
+Route @ wouter.js?v=c347b2ba:309
+react-stack-bottom-frame @ react-dom_client.js?v=c347b2ba:17424
+renderWithHooks @ react-dom_client.js?v=c347b2ba:4206
+updateFunctionComponent @ react-dom_client.js?v=c347b2ba:6619
+beginWork @ react-dom_client.js?v=c347b2ba:7654
+runWithFiberInDEV @ react-dom_client.js?v=c347b2ba:1485
+performUnitOfWork @ react-dom_client.js?v=c347b2ba:10868
+workLoopSync @ react-dom_client.js?v=c347b2ba:10728
+renderRootSync @ react-dom_client.js?v=c347b2ba:10711
+performWorkOnRoot @ react-dom_client.js?v=c347b2ba:10330
+performSyncWorkOnRoot @ react-dom_client.js?v=c347b2ba:11635
+flushSyncWorkAcrossRoots_impl @ react-dom_client.js?v=c347b2ba:11536
+processRootScheduleInMicrotask @ react-dom_client.js?v=c347b2ba:11558
+(anonymous) @ react-dom_client.js?v=c347b2ba:11649
+<Route>
+exports.jsxDEV @ react_jsx-dev-runtime.js?v=c347b2ba:250
+Router @ App.tsx:35
+react-stack-bottom-frame @ react-dom_client.js?v=c347b2ba:17424
+renderWithHooks @ react-dom_client.js?v=c347b2ba:4206
+updateFunctionComponent @ react-dom_client.js?v=c347b2ba:6619
+beginWork @ react-dom_client.js?v=c347b2ba:7654
+runWithFiberInDEV @ react-dom_client.js?v=c347b2ba:1485
+performUnitOfWork @ react-dom_client.js?v=c347b2ba:10868
+workLoopSync @ react-dom_client.js?v=c347b2ba:10728
+renderRootSync @ react-dom_client.js?v=c347b2ba:10711
+performWorkOnRoot @ react-dom_client.js?v=c347b2ba:10330
+performWorkOnRootViaSchedulerTask @ react-dom_client.js?v=c347b2ba:11623
+performWorkUntilDeadline @ react-dom_client.js?v=c347b2ba:36
+<Router>
+exports.jsxDEV @ react_jsx-dev-runtime.js?v=c347b2ba:250
+App @ App.tsx:61
+react-stack-bottom-frame @ react-dom_client.js?v=c347b2ba:17424
+renderWithHooks @ react-dom_client.js?v=c347b2ba:4206
+updateFunctionComponent @ react-dom_client.js?v=c347b2ba:6619
+beginWork @ react-dom_client.js?v=c347b2ba:7654
+runWithFiberInDEV @ react-dom_client.js?v=c347b2ba:1485
+performUnitOfWork @ react-dom_client.js?v=c347b2ba:10868
+workLoopSync @ react-dom_client.js?v=c347b2ba:10728
+renderRootSync @ react-dom_client.js?v=c347b2ba:10711
+performWorkOnRoot @ react-dom_client.js?v=c347b2ba:10330
+performWorkOnRootViaSchedulerTask @ react-dom_client.js?v=c347b2ba:11623
+performWorkUntilDeadline @ react-dom_client.js?v=c347b2ba:36
+<App>
+exports.jsxDEV @ react_jsx-dev-runtime.js?v=c347b2ba:250
+(anonymous) @ main.tsx:5
+call.tsx:87 Agora init error AgoraRTCException: AgoraRTCError INVALID_PARAMS: The length must be within 64 bytes. The supported characters: a-z,A-Z,0-9,space,!, #, $, %, &, (, ), +, -, :, ;, <, =, ., >, ?, @, [, ], ^, _,  {, }, |, ~, ,
+    at jV (agora-rtc-sdk-ng.js?v=c347b2ba:11097:179)
+    at p8.join (agora-rtc-sdk-ng.js?v=c347b2ba:23121:78)
+    at initAgora (call.tsx:67:27)
+    at call.tsx:91:5
+    at react-stack-bottom-frame (react-dom_client.js?v=c347b2ba:17478:20)
+    at runWithFiberInDEV (react-dom_client.js?v=c347b2ba:1485:72)
+    at commitHookEffectListMount (react-dom_client.js?v=c347b2ba:8460:122)
+    at commitHookPassiveMountEffects (react-dom_client.js?v=c347b2ba:8518:60)
+    at commitPassiveMountOnFiber (react-dom_client.js?v=c347b2ba:9887:29)
+    at recursivelyTraversePassiveMountEffects (react-dom_client.js?v=c347b2ba:9868:13)
+(anonymous) @ call.tsx:87
+await in (anonymous)
+(anonymous) @ call.tsx:91
+react-stack-bottom-frame @ react-dom_client.js?v=c347b2ba:17478
+runWithFiberInDEV @ react-dom_client.js?v=c347b2ba:1485
+commitHookEffectListMount @ react-dom_client.js?v=c347b2ba:8460
+commitHookPassiveMountEffects @ react-dom_client.js?v=c347b2ba:8518
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9887
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9984
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9881
+recursivelyTraversePassiveMountEffects @ react-dom_client.js?v=c347b2ba:9868
+commitPassiveMountOnFiber @ react-dom_client.js?v=c347b2ba:9899
+flushPassiveEffects @ react-dom_client.js?v=c347b2ba:11302
+(anonymous) @ react-dom_client.js?v=c347b2ba:11060
+performWorkUntilDeadline @ react-dom_client.js?v=c347b2ba:36
+<Call>
+exports.createElement @ chunk-KC53NVYV.js?v=c347b2ba:773
+h_route @ wouter.js?v=c347b2ba:277
+Route @ wouter.js?v=c347b2ba:309
+react-stack-bottom-frame @ react-dom_client.js?v=c347b2ba:17424
+renderWithHooks @ react-dom_client.js?v=c347b2ba:4206
+updateFunctionComponent @ react-dom_client.js?v=c347b2ba:6619
+beginWork @ react-dom_client.js?v=c347b2ba:7654
+runWithFiberInDEV @ react-dom_client.js?v=c347b2ba:1485
+performUnitOfWork @ react-dom_client.js?v=c347b2ba:10868
+workLoopSync @ react-dom_client.js?v=c347b2ba:10728
+renderRootSync @ react-dom_client.js?v=c347b2ba:10711
+performWorkOnRoot @ react-dom_client.js?v=c347b2ba:10330
+performSyncWorkOnRoot @ react-dom_client.js?v=c347b2ba:11635
+flushSyncWorkAcrossRoots_impl @ react-dom_client.js?v=c347b2ba:11536
+processRootScheduleInMicrotask @ react-dom_client.js?v=c347b2ba:11558
+(anonymous) @ react-dom_client.js?v=c347b2ba:11649
+<Route>
+exports.jsxDEV @ react_jsx-dev-runtime.js?v=c347b2ba:250
+Router @ App.tsx:35
+react-stack-bottom-frame @ react-dom_client.js?v=c347b2ba:17424
+renderWithHooks @ react-dom_client.js?v=c347b2ba:4206
+updateFunctionComponent @ react-dom_client.js?v=c347b2ba:6619
+beginWork @ react-dom_client.js?v=c347b2ba:7654
+runWithFiberInDEV @ react-dom_client.js?v=c347b2ba:1485
+performUnitOfWork @ react-dom_client.js?v=c347b2ba:10868
+workLoopSync @ react-dom_client.js?v=c347b2ba:10728
+renderRootSync @ react-dom_client.js?v=c347b2ba:10711
+performWorkOnRoot @ react-dom_client.js?v=c347b2ba:10330
+performWorkOnRootViaSchedulerTask @ react-dom_client.js?v=c347b2ba:11623
+performWorkUntilDeadline @ react-dom_client.js?v=c347b2ba:36
+<Router>
+exports.jsxDEV @ react_jsx-dev-runtime.js?v=c347b2ba:250
+App @ App.tsx:61
+react-stack-bottom-frame @ react-dom_client.js?v=c347b2ba:17424
+renderWithHooks @ react-dom_client.js?v=c347b2ba:4206
+updateFunctionComponent @ react-dom_client.js?v=c347b2ba:6619
+beginWork @ react-dom_client.js?v=c347b2ba:7654
+runWithFiberInDEV @ react-dom_client.js?v=c347b2ba:1485
+performUnitOfWork @ react-dom_client.js?v=c347b2ba:10868
+workLoopSync @ react-dom_client.js?v=c347b2ba:10728
+renderRootSync @ react-dom_client.js?v=c347b2ba:10711
+performWorkOnRoot @ react-dom_client.js?v=c347b2ba:10330
+performWorkOnRootViaSchedulerTask @ react-dom_client.js?v=c347b2ba:11623
+performWorkUntilDeadline @ react-dom_client.js?v=c347b2ba:36
+<App>
+exports.jsxDEV @ react_jsx-dev-runtime.js?v=c347b2ba:250
+(anonymous) @ main.tsx:5
+agora-rtc-sdk-ng.js?v=c347b2ba:7220 18:34:35:232 Agora-SDK [DEBUG]: current web page is hidden
+agora-rtc-sdk-ng.js?v=c347b2ba:7220 18:34:43:254 Agora-SDK [DEBUG]: current web page is visible
+agora-rtc-sdk-ng.js?v=c347b2ba:7220 18:34:53:653 Agora-SDK [DEBUG]: current web page is hidden
+agora-rtc-sdk-ng.js?v=c347b2ba:7220 18:35:04:876 Agora-SDK [DEBUG]: current web page is visible

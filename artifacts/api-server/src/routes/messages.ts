@@ -1,5 +1,7 @@
 import { Router, type IRouter } from "express";
 import { createClient } from "@supabase/supabase-js";
+import { eq } from "drizzle-orm";
+import { db, usersTable } from "@workspace/db";
 import {
   GetConversationsQueryParams,
   GetMessagesParams,
@@ -38,12 +40,10 @@ router.get("/messages/conversations", async (req, res): Promise<void> => {
     return;
   }
 
-  // Group into conversations
+  // Group into unique conversations keyed by convId
   const convMap = new Map<string, {
     id: string;
     otherUserId: string;
-    otherUserName: string;
-    otherUserPhoto: string | null;
     lastMessage: string | null;
     lastMessageAt: string | null;
     unreadCount: number;
@@ -52,13 +52,10 @@ router.get("/messages/conversations", async (req, res): Promise<void> => {
   for (const msg of messages ?? []) {
     const otherUid = msg.sender_uid === uid ? msg.receiver_uid : msg.sender_uid;
     const convId = [uid, otherUid].sort().join("_");
-
     if (!convMap.has(convId)) {
       convMap.set(convId, {
         id: convId,
         otherUserId: otherUid,
-        otherUserName: msg.sender_uid === uid ? (msg.receiver_name ?? otherUid) : (msg.sender_name ?? otherUid),
-        otherUserPhoto: null,
         lastMessage: msg.content,
         lastMessageAt: msg.created_at,
         unreadCount: 0,
@@ -66,7 +63,34 @@ router.get("/messages/conversations", async (req, res): Promise<void> => {
     }
   }
 
-  res.json(Array.from(convMap.values()));
+  // Bulk-resolve display names + photos from Postgres
+  const otherUids = Array.from(convMap.values()).map((c) => c.otherUserId);
+  const userRows = otherUids.length > 0
+    ? await Promise.all(
+        otherUids.map((id) =>
+          db.select().from(usersTable).where(eq(usersTable.firebaseUid, id)).limit(1)
+        )
+      )
+    : [];
+
+  const userMap = new Map<string, { displayName: string; photoUrl: string | null }>();
+  for (let i = 0; i < otherUids.length; i++) {
+    const row = userRows[i]?.[0];
+    if (row) {
+      userMap.set(otherUids[i], { displayName: row.displayName, photoUrl: row.photoUrl ?? null });
+    }
+  }
+
+  const result = Array.from(convMap.values()).map((conv) => {
+    const info = userMap.get(conv.otherUserId);
+    return {
+      ...conv,
+      otherUserName: info?.displayName ?? conv.otherUserId,
+      otherUserPhoto: info?.photoUrl ?? null,
+    };
+  });
+
+  res.json(result);
 });
 
 router.get("/messages/:conversationId", async (req, res): Promise<void> => {
@@ -106,12 +130,25 @@ router.get("/messages/:conversationId", async (req, res): Promise<void> => {
     return;
   }
 
+  // Resolve sender display names
+  const senderUids = [...new Set((messages ?? []).map((m) => m.sender_uid))];
+  const senderRows = await Promise.all(
+    senderUids.map((id) =>
+      db.select().from(usersTable).where(eq(usersTable.firebaseUid, id)).limit(1)
+    )
+  );
+  const senderMap = new Map<string, string>();
+  for (let i = 0; i < senderUids.length; i++) {
+    const row = senderRows[i]?.[0];
+    if (row) senderMap.set(senderUids[i], row.displayName);
+  }
+
   res.json(
     (messages ?? []).map((m) => ({
       id: String(m.id),
       conversationId: rawId,
       senderUid: m.sender_uid,
-      senderName: m.sender_name ?? m.sender_uid,
+      senderName: senderMap.get(m.sender_uid) ?? m.sender_uid,
       content: m.content,
       createdAt: m.created_at,
     }))
@@ -127,6 +164,13 @@ router.post("/messages/send", async (req, res): Promise<void> => {
 
   const { senderUid, receiverUid, content } = parsed.data;
   const supabase = getSupabase();
+
+  // Resolve sender name for storage
+  const [senderRow] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.firebaseUid, senderUid))
+    .limit(1);
 
   const { data, error } = await supabase
     .from("messages")
@@ -151,7 +195,7 @@ router.post("/messages/send", async (req, res): Promise<void> => {
     id: String(data.id),
     conversationId: convId,
     senderUid,
-    senderName: data.sender_name ?? senderUid,
+    senderName: senderRow?.displayName ?? senderUid,
     content,
     createdAt: data.created_at,
   });

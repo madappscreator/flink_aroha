@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
-import { HeartPulse, IndianRupee, Clock, Video, ArrowUpRight, Loader2 } from "lucide-react";
+import { Flame, IndianRupee, Clock, Video, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -78,7 +78,7 @@ export default function Earnings() {
 
       <Card className="bg-gradient-to-br from-accent to-primary text-white border-none shadow-lg overflow-hidden relative">
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-          <HeartPulse className="w-32 h-32" />
+          <Flame className="w-32 h-32" />
         </div>
         <CardContent className="p-8 relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>

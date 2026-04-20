@@ -4,7 +4,7 @@ import { useRazorpay } from "@/hooks/use-razorpay";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HeartPulse, History, ChevronRight, Loader2 } from "lucide-react";
+import { Flame, History, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -64,7 +64,7 @@ export default function Wallet() {
       {/* Balance Card */}
       <Card className="bg-gradient-to-br from-primary to-accent text-white border-none shadow-lg overflow-hidden relative">
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-          <HeartPulse className="w-32 h-32" />
+          <Flame className="w-32 h-32" />
         </div>
         <CardContent className="p-8 relative z-10">
           <p className="text-white/80 text-sm font-medium mb-1 uppercase tracking-wider">Available Balance</p>

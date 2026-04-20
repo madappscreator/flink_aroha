@@ -2,12 +2,27 @@ import { useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useVerifyCoinPayment } from "@workspace/api-client-react";
 
+declare global {
+  interface Window {
+    Razorpay: any;
+  }
+}
+
+interface OrderData {
+  orderId: string;   // field name from API response
+  amount: number;    // in rupees (INR) — will be multiplied by 100 for paise
+  currency: string;
+  keyId: string;
+  packageId: string;
+  firebaseUid: string;
+}
+
 export const useRazorpay = () => {
   const { toast } = useToast();
   const verifyPayment = useVerifyCoinPayment();
 
   const loadRazorpay = useCallback(() => {
-    return new Promise((resolve) => {
+    return new Promise<boolean>((resolve) => {
       if (window.Razorpay) {
         resolve(true);
         return;
@@ -21,24 +36,26 @@ export const useRazorpay = () => {
   }, []);
 
   const openCheckout = useCallback(
-    async (
-      orderData: { id: string; amount: number; currency: string; keyId: string; packageId: string; firebaseUid: string },
-      onSuccess?: () => void
-    ) => {
-      const res = await loadRazorpay();
-      if (!res) {
+    async (orderData: OrderData, onSuccess?: () => void) => {
+      const loaded = await loadRazorpay();
+      if (!loaded) {
         toast({ title: "Failed to load payment gateway", variant: "destructive" });
         return;
       }
 
       const options = {
         key: orderData.keyId,
-        amount: orderData.amount,
+        amount: orderData.amount * 100,   // convert rupees → paise
         currency: orderData.currency,
-        name: "SoulCall",
+        name: "Flink Arora",              // updated app name
         description: "Coin Purchase",
-        order_id: orderData.id,
-        handler: async (response: any) => {
+        image: "",
+        order_id: orderData.orderId,      // use correct field name from API
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
           try {
             await verifyPayment.mutateAsync({
               data: {
@@ -49,22 +66,39 @@ export const useRazorpay = () => {
                 razorpaySignature: response.razorpay_signature,
               },
             });
-            toast({ title: "Payment Successful", description: "Coins have been added to your wallet." });
+            toast({
+              title: "Payment Successful! 🎉",
+              description: "Coins have been added to your wallet.",
+            });
             if (onSuccess) onSuccess();
           } catch (error) {
-            toast({ title: "Payment Verification Failed", variant: "destructive" });
+            toast({
+              title: "Payment Verification Failed",
+              description: "Your payment was received but could not be verified. Contact support.",
+              variant: "destructive",
+            });
           }
         },
+        prefill: {},
         theme: {
-          color: "#f59e0b",
+          color: "#f97316",
+        },
+        modal: {
+          ondismiss: () => {
+            // user closed modal — no action needed
+          },
         },
       };
 
-      const paymentObject = new (window as any).Razorpay(options);
-      paymentObject.on("payment.failed", function (response: any) {
-        toast({ title: "Payment Failed", description: response.error.description, variant: "destructive" });
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", (response: { error: { description: string } }) => {
+        toast({
+          title: "Payment Failed",
+          description: response.error.description || "Please try again.",
+          variant: "destructive",
+        });
       });
-      paymentObject.open();
+      rzp.open();
     },
     [loadRazorpay, verifyPayment, toast]
   );

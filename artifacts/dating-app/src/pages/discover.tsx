@@ -56,7 +56,7 @@ export default function Discover() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {users?.map((u) => (
-          <Link key={u.id} href={`/profile/${u.id}`}>
+          <Link key={u.id} href={`/profile/${u.firebaseUid}`}>
             <Card className="group overflow-hidden rounded-3xl border-none shadow-sm hover:shadow-xl transition-all cursor-pointer relative aspect-[3/4] bg-muted block">
               {u.photoUrl ? (
                 <img 

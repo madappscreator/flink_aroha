@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MapPin, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { resolvePhotoUrl } from "@/lib/photo-url";
 
 export default function Discover() {
   const { user } = useAuth();
@@ -60,7 +61,7 @@ export default function Discover() {
             <Card className="group overflow-hidden rounded-3xl border-none shadow-sm hover:shadow-xl transition-all cursor-pointer relative aspect-[3/4] bg-muted block">
               {u.photoUrl ? (
                 <img 
-                  src={u.photoUrl} 
+                  src={resolvePhotoUrl(u.photoUrl)} 
                   alt={u.displayName} 
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
                 />

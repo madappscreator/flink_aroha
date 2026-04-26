@@ -4,6 +4,7 @@ import { Link, useLocation } from "wouter";
 import { Compass, Wallet, Flame, MessageSquare, History as HistoryIcon, User, TrendingUp } from "lucide-react";
 import { useGetMyProfile } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { resolvePhotoUrl } from "@/lib/photo-url";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -86,7 +87,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Link href="/profile/me" className="mt-auto pt-4 border-t border-border flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-muted/50 transition-colors group">
             <div className="w-10 h-10 rounded-full bg-muted overflow-hidden flex-shrink-0 ring-2 ring-transparent group-hover:ring-primary/30 transition-all">
               {profile.photoUrl ? (
-                <img src={profile.photoUrl} alt={profile.displayName} className="w-full h-full object-cover" />
+                <img src={resolvePhotoUrl(profile.photoUrl)} alt={profile.displayName} className="w-full h-full object-cover" />
               ) : (
                 <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-bold">
                   {profile.displayName?.charAt(0)}

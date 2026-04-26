@@ -10,6 +10,7 @@ import {
   ChevronRight, Shield, Bell, HelpCircle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { resolvePhotoUrl } from "@/lib/photo-url";
 
 export default function MyProfile() {
   const { user, signOut } = useAuth();
@@ -96,7 +97,7 @@ export default function MyProfile() {
         <div className="absolute top-24 left-1/2 -translate-x-1/2">
           <div className="w-24 h-24 rounded-full ring-4 ring-background shadow-2xl overflow-hidden">
             {profile.photoUrl ? (
-              <img src={profile.photoUrl} alt={profile.displayName} className="w-full h-full object-cover" />
+              <img src={resolvePhotoUrl(profile.photoUrl)} alt={profile.displayName} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-orange-400 to-violet-600 flex items-center justify-center">
                 <span className="text-4xl font-bold text-white">{profile.displayName?.charAt(0)}</span>

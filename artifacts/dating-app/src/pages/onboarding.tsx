@@ -8,8 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Flame, AlertCircle, ChevronRight, ChevronLeft } from "lucide-react";
+import { Loader2, Flame, AlertCircle, ChevronRight, ChevronLeft, Camera, Upload } from "lucide-react";
 import { UpsertProfileBodyGender } from "@workspace/api-client-react/src/generated/api.schemas";
+import { useUpload } from "@workspace/object-storage-web";
+import { useRef } from "react";
 
 const INTEREST_OPTIONS = [
   "Music", "Travel", "Fitness", "Art", "Photography",
@@ -47,6 +49,36 @@ export default function Onboarding() {
   });
 
   const [ageError, setAgeError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile, isUploading, progress } = useUpload({
+    onSuccess: (response) => {
+      setFormData((prev) => ({ ...prev, photoUrl: response.objectPath }));
+      toast({ title: "Photo uploaded!" });
+    },
+    onError: (err) => {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const handleFilePick = () => fileInputRef.current?.click();
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Please select an image file", variant: "destructive" });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "Image must be smaller than 10MB", variant: "destructive" });
+      return;
+    }
+    await uploadFile(file);
+    e.target.value = "";
+  };
+
+  const photoSrc = formData.photoUrl?.startsWith("/objects/")
+    ? `/api/storage${formData.photoUrl}`
+    : formData.photoUrl;
 
   if (loading) return null;
   if (!user) {
@@ -224,20 +256,55 @@ export default function Onboarding() {
         {/* Step 2 */}
         {step === 2 && (
           <div className="space-y-5 max-w-lg">
-            <div className="space-y-2">
-              <Label htmlFor="photo">Profile Photo URL</Label>
-              <Input
-                id="photo"
-                value={formData.photoUrl}
-                onChange={(e) => setFormData({ ...formData, photoUrl: e.target.value })}
-                placeholder="https://..."
-                className="h-12 rounded-xl bg-muted/40"
-              />
-              {formData.photoUrl && (
-                <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-primary/20">
-                  <img src={formData.photoUrl} alt="preview" className="w-full h-full object-cover" />
+            <div className="space-y-3">
+              <Label>Profile Photo</Label>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={handleFilePick}
+                  disabled={isUploading}
+                  className="relative w-24 h-24 rounded-full overflow-hidden bg-muted/40 border-2 border-dashed border-primary/40 hover:border-primary transition-colors flex items-center justify-center group"
+                  data-testid="button-pick-photo"
+                >
+                  {photoSrc ? (
+                    <img src={photoSrc} alt="preview" className="w-full h-full object-cover" />
+                  ) : (
+                    <Camera className="w-8 h-8 text-muted-foreground group-hover:text-primary transition-colors" />
+                  )}
+                  {isUploading && (
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                      <Loader2 className="w-6 h-6 text-white animate-spin" />
+                    </div>
+                  )}
+                </button>
+                <div className="flex-1 space-y-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleFilePick}
+                    disabled={isUploading}
+                    className="rounded-xl gap-2"
+                    data-testid="button-upload-photo"
+                  >
+                    <Upload className="w-4 h-4" />
+                    {photoSrc ? "Change photo" : "Upload photo"}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">JPG, PNG or WebP. Max 10MB.</p>
+                  {isUploading && (
+                    <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-orange-400 to-violet-600 transition-all" style={{ width: `${progress}%` }} />
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+                data-testid="input-photo-file"
+              />
             </div>
 
             <div className="space-y-2">

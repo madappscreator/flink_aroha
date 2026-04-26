@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
+import { resolvePhotoUrl } from "@/lib/photo-url";
 
 export default function Profile() {
   const { userId } = useParams<{ userId: string }>();
@@ -131,7 +132,7 @@ export default function Profile() {
         {profile.photoUrl ? (
           <div className="w-full h-[55vh] md:h-[65vh] overflow-hidden">
             <img
-              src={profile.photoUrl}
+              src={resolvePhotoUrl(profile.photoUrl)}
               alt={profile.displayName}
               className="w-full h-full object-cover"
             />

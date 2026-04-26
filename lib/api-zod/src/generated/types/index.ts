@@ -31,6 +31,8 @@ export * from "./healthStatus";
 export * from "./message";
 export * from "./razorpayOrder";
 export * from "./sendMessageBody";
+export * from "./uploadUrlRequest";
+export * from "./uploadUrlResponse";
 export * from "./upsertProfileBody";
 export * from "./upsertProfileBodyGender";
 export * from "./userProfile";

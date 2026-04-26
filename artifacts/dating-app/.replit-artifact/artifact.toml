@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Dating & Video Call App"
+title = "Flink Arora"
 version = "1.0.0"
 id = "artifacts/dating-app"
 router = "path"

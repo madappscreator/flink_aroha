@@ -6,6 +6,10 @@ import callsRouter from "./calls";
 import earningsRouter from "./earnings";
 import messagesRouter from "./messages";
 import storageRouter from "./storage";
+import rewardsRouter from "./rewards";
+import giftsRouter from "./gifts";
+import referralRouter from "./referral";
+import randomCallRouter from "./random_call";
 
 const router: IRouter = Router();
 
@@ -16,5 +20,9 @@ router.use(callsRouter);
 router.use(earningsRouter);
 router.use(messagesRouter);
 router.use(storageRouter);
+router.use(rewardsRouter);
+router.use(giftsRouter);
+router.use(referralRouter);
+router.use(randomCallRouter);
 
 export default router;

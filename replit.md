@@ -1,4 +1,4 @@
-# SoulCall — Dating + Video Calling App
+# Flink Arora — Dating + Video Calling App
 
 ## Overview
 
@@ -7,11 +7,16 @@ A full-stack dating and video calling app where men purchase coins and spend the
 ## Features
 
 - **Firebase Authentication**: Google Sign-In, Email/Password
-- **Profile Setup**: Gender, age, bio, photo, interests. Women set per-minute call rates.
-- **Discover**: Browse women's profiles (men), see online users
-- **Video Calling**: Agora RTC powered video calls, coin-based billing (per minute)
-- **Coin Wallet**: Men purchase coins via Razorpay; transaction history
-- **Earnings Dashboard**: Women track earnings, total call minutes, request withdrawals
+- **Profile Setup**: Gender, age, bio, photo, interests. Women's call rate is derived from level.
+- **Discover**: Browse women's profiles (men), see online users, daily reward banner, random call CTA
+- **Video Calling**: Agora RTC powered video calls, level-based billing (45 + 10×level coins/min)
+- **Coin Wallet**: Men purchase coins via Razorpay; calling cards display (random + video)
+- **Earnings Dashboard**: Women earn 40% of coins; conversion ₹0.78/coin; payout threshold 50,000 coins
+- **Daily Login Streak**: 7-day reward cycle (Day 1–6 = 1–3 coins; Day 7 = 5 coins + 3 video cards)
+- **Calling Cards**: Random call cards (1 free/day) and video call cards (bonus tickets)
+- **Gift System**: Send virtual gifts in chats/calls; receiver earns 40% of coins
+- **Referral Program**: Unique code per user; 50 coins to inviter / 20 coins to invitee on first activity
+- **Random Call**: 30-second video call match with a random online woman
 - **Messaging**: Real-time chat via Supabase subscriptions
 - **Call History**: Both genders view past calls
 
@@ -93,4 +98,4 @@ In Firebase Console:
 ## Architecture
 
 - `/api/*` — Express API server
-- `/` — React Vite frontend (SoulCall UI)
+- `/` — React Vite frontend (Flink Arora UI)

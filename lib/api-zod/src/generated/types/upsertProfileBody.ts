@@ -23,4 +23,6 @@ export interface UpsertProfileBody {
   interests?: string[];
   /** @nullable */
   callRatePerMinute?: number | null;
+  /** @nullable */
+  applyReferralCode?: string | null;
 }

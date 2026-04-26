@@ -40,7 +40,18 @@ export interface UserProfile {
   isOnline: boolean;
   coinBalance: number;
   callRatePerMinute: number;
+  level: number;
+  effectiveCallRate: number;
   totalCalls: number;
+  loginStreak: number;
+  /** @nullable */
+  lastClaimDate?: string | null;
+  randomCallCards: number;
+  videoCallCards: number;
+  /** @nullable */
+  referralCode?: string | null;
+  /** @nullable */
+  referredBy?: string | null;
   createdAt: string;
 }
 
@@ -69,6 +80,8 @@ export interface UpsertProfileBody {
   interests?: string[];
   /** @nullable */
   callRatePerMinute?: number | null;
+  /** @nullable */
+  applyReferralCode?: string | null;
 }
 
 export interface CoinPackage {
@@ -264,6 +277,119 @@ export interface UploadUrlResponse {
   metadata?: UploadUrlRequest;
 }
 
+export interface DailyRewardStatus {
+  canClaim: boolean;
+  currentStreak: number;
+  nextStreakDay: number;
+  nextRewardCoins: number;
+  nextRewardVideoCards: number;
+  /** @nullable */
+  lastClaimDate?: string | null;
+}
+
+export interface ClaimDailyRewardBody {
+  firebaseUid: string;
+}
+
+export interface DailyClaimResponse {
+  coinsAwarded: number;
+  videoCardsAwarded: number;
+  newStreakDay: number;
+  newCoinBalance: number;
+  newVideoCardCount: number;
+}
+
+export type GiftCatalogItemTier =
+  (typeof GiftCatalogItemTier)[keyof typeof GiftCatalogItemTier];
+
+export const GiftCatalogItemTier = {
+  basic: "basic",
+  premium: "premium",
+} as const;
+
+export interface GiftCatalogItem {
+  key: string;
+  name: string;
+  coinCost: number;
+  emoji: string;
+  tier: GiftCatalogItemTier;
+}
+
+export type SendGiftBodyContext =
+  (typeof SendGiftBodyContext)[keyof typeof SendGiftBodyContext];
+
+export const SendGiftBodyContext = {
+  chat: "chat",
+  call: "call",
+} as const;
+
+export interface SendGiftBody {
+  senderFirebaseUid: string;
+  receiverFirebaseUid: string;
+  giftKey: string;
+  context: SendGiftBodyContext;
+  /** @nullable */
+  callId?: string | null;
+}
+
+export interface SendGiftResponse {
+  giftKey: string;
+  coinCost: number;
+  coinsCredited: number;
+  newSenderBalance: number;
+}
+
+export type GiftHistoryItemDirection =
+  (typeof GiftHistoryItemDirection)[keyof typeof GiftHistoryItemDirection];
+
+export const GiftHistoryItemDirection = {
+  sent: "sent",
+  received: "received",
+} as const;
+
+export interface GiftHistoryItem {
+  id: string;
+  direction: GiftHistoryItemDirection;
+  otherUserUid: string;
+  giftKey: string;
+  giftName: string;
+  coinAmount: number;
+  context: string;
+  createdAt: string;
+}
+
+export interface ReferralInfo {
+  referralCode: string;
+  totalReferred: number;
+  totalRewardEarned: number;
+  pendingReward: number;
+}
+
+export interface RandomMatchBody {
+  firebaseUid: string;
+}
+
+export type RandomMatchResponseCardUsed =
+  (typeof RandomMatchResponseCardUsed)[keyof typeof RandomMatchResponseCardUsed];
+
+export const RandomMatchResponseCardUsed = {
+  randomCallCard: "randomCallCard",
+  videoCallCard: "videoCallCard",
+} as const;
+
+export interface RandomMatchResponse {
+  token: string;
+  channelName: string;
+  appId: string;
+  callId: string;
+  peerUid: string;
+  peerName: string;
+  /** @nullable */
+  peerPhoto?: string | null;
+  durationSeconds: number;
+  cardUsed: RandomMatchResponseCardUsed;
+}
+
 export type GetMyProfileParams = {
   firebaseUid: string;
 };
@@ -292,4 +418,16 @@ export type GetConversationsParams = {
 
 export type GetMessagesParams = {
   limit?: number;
+};
+
+export type GetDailyRewardStatusParams = {
+  firebaseUid: string;
+};
+
+export type GetGiftHistoryParams = {
+  firebaseUid: string;
+};
+
+export type GetReferralInfoParams = {
+  firebaseUid: string;
 };

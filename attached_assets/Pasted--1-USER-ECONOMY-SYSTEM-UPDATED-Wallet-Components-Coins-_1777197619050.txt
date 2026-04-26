@@ -1,0 +1,167 @@
+🧩 1. USER ECONOMY SYSTEM (UPDATED)
+Wallet Components
+ Coins (primary currency)
+ Bonus coins (optional expiry)
+ Calling Cards:
+ Free random call tickets
+ Video calling cards
+🎁 2. DAILY REWARD SYSTEM (NEW)
+Daily Login Rewards
+ Day 1–6:
+Reward: 1–3 coins (randomized or fixed logic)
+ Day 7:
+Reward:
+ Coins bonus (optional)
+ 3 Video Calling Cards
+Reward Logic
+ Track login streak
+ Reset streak if missed day
+ Prevent multiple claims per day
+ Store reward history
+🎟️ 3. CALLING CARDS SYSTEM (NEW)
+Types
+A. Random Call Card
+ Used for free random calls
+ Limit: 1 per day (or configurable)
+ Duration: 20–30 seconds
+B. Video Calling Card
+ Given on 7th day login
+ Used for:
+Random video calls
+ Limited usage (e.g., 3 calls)
+Card Rules
+ Auto-deduct card on usage
+ Expiry (optional, recommended)
+ Cannot be converted to coins
+📞 4. RANDOM CALL SYSTEM (UPDATED)
+Features
+ Match opposite gender only (X ↔ Y)
+ Duration: 20–30 seconds fixed
+ Uses:
+Free daily limit OR
+Calling card
+Restrictions
+ No coin deduction
+ No earnings for Y (or minimal reward optional)
+ Auto disconnect after time
+Matching Logic
+ Only online users
+ Avoid repeat matching
+ Skip/block users respected
+💎 5. PRIVATE CALL SYSTEM (CORE REVENUE)
+Rules
+ Direct calling = paid only
+ Price defined by Y (host)
+Pricing Logic
+Base price: 45 coins/min
+Level-based increase:
+Level 1 → 45 coins
+Level 2 → 55 coins
+Level 3 → 65 coins
+etc.
+Dynamic Factors
+ Availability (online/offline)
+ Engagement (high-demand users charge more)
+ Optional surge pricing
+🎁 6. GIFT SYSTEM (NEW REVENUE STREAM)
+Features
+ Send gifts during:
+Chat
+Call
+Gift Types
+Gift	Coins
+Like	5
+Heart	10
+Rose	25
+Premium Gift	50–500
+Logic
+ Deduct coins from X
+ Credit % to Y (e.g., 40%)
+ Platform keeps margin
+UI Requirements
+ Gift popup during call
+ Animated effects (optional)
+🎁 7. REFERRAL SYSTEM (NEW)
+Features
+ Unique referral code per user
+ Apply referral on signup
+Rewards
+Referrer (X/Y)
+ Gets coins (e.g., 50)
+New User
+ Gets signup bonus (e.g., 20 coins)
+Anti-Abuse
+ One device = limited accounts
+ Referral valid only after:
+First purchase OR
+First call
+🏆 8. LEVEL SYSTEM (UPDATED IMPACT)
+For Y (Hosts)
+
+Level affects:
+
+ Call rate (+10 coins/level)
+ Profile visibility
+ Priority in random matching
+For X (Users)
+
+Level affects:
+
+ Bonus rewards
+ Discounts (optional)
+ Access to premium hosts
+💸 9. FULL REVENUE FLOW (UPDATED)
+Money Sources
+ Coin purchases
+ Private calls
+ Gifts
+ Breakage (unused coins)
+Free Features (Controlled)
+ Random calls (limited)
+ Daily coins (very small)
+ Calling cards (restricted)
+🛡️ 10. SECURITY (UPDATED)
+Abuse Prevention
+ Multi-account detection
+ Device fingerprinting
+ IP tracking
+Call Abuse
+ Prevent same-user farming
+ Detect repeated short calls
+ Limit random call spam
+Payment Safety
+ Prevent duplicate credits
+ Secure verification
+📊 11. WHAT TO CHECK IN YOUR CURRENT APP
+HIGH PRIORITY GAPS
+
+Check if you have:
+
+ Calling cards system ❗
+ Referral system ❗
+ Gift monetization ❗
+ Level-based pricing ❗
+ Random call restriction logic ❗
+MEDIUM PRIORITY
+ Daily streak rewards
+ Free call tracking
+ Wallet ledger correctness
+LOW PRIORITY (but important later)
+ Analytics dashboard
+ Fraud detection AI
+ Advanced matchmaking
+🎯 FINAL STRUCTURE (Your App Now Has)
+
+You now have 5 revenue engines:
+
+Coin purchases
+Private calls
+Gifts
+Premium pricing (levels)
+Breakage (unused coins)
+
+And 3 growth engines:
+
+Daily rewards
+Referral system
+Free random calls

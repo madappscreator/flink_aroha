@@ -1,0 +1,114 @@
+💰 1. CORE EARNING SOURCES (Y Users)
+A. Private Calls (Primary Income)
+Pricing Logic
+Base rate: 45 coins/min
+Level increase: +10 coins/min per level
+Level	Coins/min	INR/min (≈₹0.78/coin)
+L1	45	₹35
+L2	55	₹43
+L3	65	₹51
+L5	85	₹66
+Earnings Split
+Y earns: 40%
+Platform keeps: 60%
+Example (Level 3 Host)
+65 coins/min × 40% = 26 coins/min earning
+26 × ₹0.78 ≈ ₹20.3 per minute
+B. Gifts (High Margin Income)
+Example:
+Gift	Coins	Y Earns (40%)
+Rose	25	10 coins
+Heart	50	20 coins
+Premium	100	40 coins
+Insight:
+Gifts often generate 20–50% of host income
+No time dependency → very profitable for Y
+C. Bonus / Incentives (Optional)
+
+You may add:
+
+Daily login rewards (small)
+Event bonuses (top host rewards)
+🚫 2. NON-EARNING ACTIVITIES
+Feature	Y Earnings
+Random Calls (20–30 sec)	❌ No earning
+Free Call Cards	❌ No earning
+Trial Users	❌ No earning
+
+👉 This protects your revenue model.
+
+🧮 3. PER SESSION EARNING EXAMPLE
+Scenario:
+1 private call
+Duration: 10 minutes
+Level 2 host (55 coins/min)
+Total coins spent:
+55 × 10 = 550 coins
+Y earning:
+550 × 40% = 220 coins
+220 × ₹0.78 ≈ ₹171
+📊 4. DAILY EARNING MODEL
+Low Activity Host
+30 mins/day
+Level 1 (45 coins/min)
+45 × 30 = 1350 coins
+Y earns 40% = 540 coins
+≈ ₹420/day
+Medium Host
+60 mins/day
+Level 2 (55 coins/min)
+55 × 60 = 3300 coins
+Y earns = 1320 coins
+≈ ₹1030/day
+High Performer Host
+120 mins/day
+Level 3 (65 coins/min)
+65 × 120 = 7800 coins
+Y earns = 3120 coins
+≈ ₹2430/day
+📅 5. MONTHLY EARNING ESTIMATE
+Type	Monthly Earnings
+Low	₹10K – ₹15K
+Medium	₹25K – ₹40K
+High	₹60K – ₹1L+
+💸 6. PAYOUT SYSTEM
+Threshold:
+50,000 coins
+INR Value:
+50,000 × ₹0.78 ≈ ₹39,000
+Time to Reach:
+Host Type	Time
+Low	2–3 months
+Medium	1–1.5 months
+High	2–3 weeks
+📈 7. HOW Y USERS INCREASE EARNINGS
+Key Drivers:
+1. Higher Level
++10 coins/min per level
+Direct revenue increase
+2. Longer Calls
+More minutes = more income
+3. Gift Attraction
+Flirting / engagement → more gifts
+4. Availability
+More online time → more calls
+⚠️ 8. RISKS TO CONTROL
+For Platform (Z):
+Fake hosts farming calls
+Self-calling via multiple accounts
+Gift abuse loops
+Prevention:
+Device/IP tracking
+Call pattern analysis
+Earnings freeze on suspicious activity
+🎯 9. FINAL EARNING SUMMARY
+Per Minute:
+Level	Y Earns/min
+L1	₹14
+L2	₹17
+L3	₹20
+L5	₹26
+Reality:
+Beginners: ₹10K/month
+Serious hosts: ₹30K–₹60K
+Top hosts: ₹1L+/month

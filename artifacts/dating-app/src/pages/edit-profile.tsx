@@ -240,18 +240,15 @@ export default function EditProfile() {
           <p className="text-xs text-muted-foreground text-right">{form.bio.length}/300</p>
         </div>
 
-        {/* Call Rate (female only) */}
+        {/* Call Rate (female only) — derived from level */}
         {profile?.gender === "female" && (
           <div className="p-4 bg-primary/5 rounded-xl border border-primary/20 space-y-2">
-            <Label className="text-primary font-semibold">Video Call Rate (Coins/min)</Label>
-            <Input
-              type="number"
-              value={form.callRatePerMinute}
-              onChange={(e) => setForm({ ...form, callRatePerMinute: e.target.value })}
-              className="h-11 rounded-xl bg-background"
-              min="1"
-            />
-            <p className="text-xs text-muted-foreground">You keep 80% of all coins earned per minute.</p>
+            <Label className="text-primary font-semibold">Your call rate</Label>
+            <div className="flex items-end gap-3">
+              <p className="text-2xl font-bold">{profile.effectiveCallRate ?? 45} coins/min</p>
+              <span className="text-sm text-muted-foreground mb-1">Level {profile.level ?? 1}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">You earn 40% of coins spent per minute. Your rate is +10 coins/min for each level you reach.</p>
           </div>
         )}
 

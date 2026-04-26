@@ -22,8 +22,18 @@ export const usersTable = pgTable("users", {
   interests: text("interests").array().notNull().default([]),
   isOnline: boolean("is_online").notNull().default(false),
   coinBalance: integer("coin_balance").notNull().default(0),
-  callRatePerMinute: integer("call_rate_per_minute").notNull().default(10),
+  callRatePerMinute: integer("call_rate_per_minute").notNull().default(45),
+  level: integer("level").notNull().default(1),
   totalCalls: integer("total_calls").notNull().default(0),
+  loginStreak: integer("login_streak").notNull().default(0),
+  lastClaimDate: text("last_claim_date"),
+  randomCallCards: integer("random_call_cards").notNull().default(0),
+  videoCallCards: integer("video_call_cards").notNull().default(0),
+  referralCode: text("referral_code"),
+  referredBy: text("referred_by"),
+  hasCompletedFirstAction: boolean("has_completed_first_action")
+    .notNull()
+    .default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -40,3 +50,7 @@ export const insertUserSchema = createInsertSchema(usersTable).omit({
 });
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof usersTable.$inferSelect;
+
+export function effectiveCallRate(level: number): number {
+  return 35 + Math.max(1, level) * 10;
+}

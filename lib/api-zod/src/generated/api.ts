@@ -35,7 +35,15 @@ export const GetMyProfileResponse = zod.object({
   isOnline: zod.boolean(),
   coinBalance: zod.number(),
   callRatePerMinute: zod.number(),
+  level: zod.number(),
+  effectiveCallRate: zod.number(),
   totalCalls: zod.number(),
+  loginStreak: zod.number(),
+  lastClaimDate: zod.string().nullish(),
+  randomCallCards: zod.number(),
+  videoCallCards: zod.number(),
+  referralCode: zod.string().nullish(),
+  referredBy: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -53,6 +61,7 @@ export const UpsertProfileBody = zod.object({
   location: zod.string().nullish(),
   interests: zod.array(zod.string()).optional(),
   callRatePerMinute: zod.number().nullish(),
+  applyReferralCode: zod.string().nullish(),
 });
 
 export const UpsertProfileResponse = zod.object({
@@ -69,7 +78,15 @@ export const UpsertProfileResponse = zod.object({
   isOnline: zod.boolean(),
   coinBalance: zod.number(),
   callRatePerMinute: zod.number(),
+  level: zod.number(),
+  effectiveCallRate: zod.number(),
   totalCalls: zod.number(),
+  loginStreak: zod.number(),
+  lastClaimDate: zod.string().nullish(),
+  randomCallCards: zod.number(),
+  videoCallCards: zod.number(),
+  referralCode: zod.string().nullish(),
+  referredBy: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -94,7 +111,15 @@ export const GetUserByIdResponse = zod.object({
   isOnline: zod.boolean(),
   coinBalance: zod.number(),
   callRatePerMinute: zod.number(),
+  level: zod.number(),
+  effectiveCallRate: zod.number(),
   totalCalls: zod.number(),
+  loginStreak: zod.number(),
+  lastClaimDate: zod.string().nullish(),
+  randomCallCards: zod.number(),
+  videoCallCards: zod.number(),
+  referralCode: zod.string().nullish(),
+  referredBy: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -124,7 +149,15 @@ export const DiscoverUsersResponseItem = zod.object({
   isOnline: zod.boolean(),
   coinBalance: zod.number(),
   callRatePerMinute: zod.number(),
+  level: zod.number(),
+  effectiveCallRate: zod.number(),
   totalCalls: zod.number(),
+  loginStreak: zod.number(),
+  lastClaimDate: zod.string().nullish(),
+  randomCallCards: zod.number(),
+  videoCallCards: zod.number(),
+  referralCode: zod.string().nullish(),
+  referredBy: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 export const DiscoverUsersResponse = zod.array(DiscoverUsersResponseItem);
@@ -413,4 +446,117 @@ export const GetStorageObjectParams = zod.object({
  */
 export const GetPublicObjectParams = zod.object({
   filePath: zod.coerce.string(),
+});
+
+/**
+ * @summary Check today's daily reward status
+ */
+export const GetDailyRewardStatusQueryParams = zod.object({
+  firebaseUid: zod.coerce.string(),
+});
+
+export const GetDailyRewardStatusResponse = zod.object({
+  canClaim: zod.boolean(),
+  currentStreak: zod.number(),
+  nextStreakDay: zod.number(),
+  nextRewardCoins: zod.number(),
+  nextRewardVideoCards: zod.number(),
+  lastClaimDate: zod.string().nullish(),
+});
+
+/**
+ * @summary Claim today's daily login reward
+ */
+export const ClaimDailyRewardBody = zod.object({
+  firebaseUid: zod.string(),
+});
+
+export const ClaimDailyRewardResponse = zod.object({
+  coinsAwarded: zod.number(),
+  videoCardsAwarded: zod.number(),
+  newStreakDay: zod.number(),
+  newCoinBalance: zod.number(),
+  newVideoCardCount: zod.number(),
+});
+
+/**
+ * @summary List all available gifts
+ */
+export const GetGiftCatalogResponseItem = zod.object({
+  key: zod.string(),
+  name: zod.string(),
+  coinCost: zod.number(),
+  emoji: zod.string(),
+  tier: zod.enum(["basic", "premium"]),
+});
+export const GetGiftCatalogResponse = zod.array(GetGiftCatalogResponseItem);
+
+/**
+ * @summary Send a gift to another user
+ */
+export const SendGiftBody = zod.object({
+  senderFirebaseUid: zod.string(),
+  receiverFirebaseUid: zod.string(),
+  giftKey: zod.string(),
+  context: zod.enum(["chat", "call"]),
+  callId: zod.string().nullish(),
+});
+
+export const SendGiftResponse = zod.object({
+  giftKey: zod.string(),
+  coinCost: zod.number(),
+  coinsCredited: zod.number(),
+  newSenderBalance: zod.number(),
+});
+
+/**
+ * @summary Gift sent/received history
+ */
+export const GetGiftHistoryQueryParams = zod.object({
+  firebaseUid: zod.coerce.string(),
+});
+
+export const GetGiftHistoryResponseItem = zod.object({
+  id: zod.string(),
+  direction: zod.enum(["sent", "received"]),
+  otherUserUid: zod.string(),
+  giftKey: zod.string(),
+  giftName: zod.string(),
+  coinAmount: zod.number(),
+  context: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+export const GetGiftHistoryResponse = zod.array(GetGiftHistoryResponseItem);
+
+/**
+ * @summary Get my referral code and stats
+ */
+export const GetReferralInfoQueryParams = zod.object({
+  firebaseUid: zod.coerce.string(),
+});
+
+export const GetReferralInfoResponse = zod.object({
+  referralCode: zod.string(),
+  totalReferred: zod.number(),
+  totalRewardEarned: zod.number(),
+  pendingReward: zod.number(),
+});
+
+/**
+ * @summary Find a random opposite-gender online user for a free 30s call
+ */
+export const FindRandomCallMatchBody = zod.object({
+  firebaseUid: zod.string(),
+});
+
+export const FindRandomCallMatchResponse = zod.object({
+  token: zod.string(),
+  channelName: zod.string(),
+  appId: zod.string(),
+  callId: zod.string(),
+  peerUid: zod.string(),
+  peerName: zod.string(),
+  peerPhoto: zod.string().nullish(),
+  durationSeconds: zod.number(),
+  cardUsed: zod.enum(["randomCallCard", "videoCallCard"]),
 });

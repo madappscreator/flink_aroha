@@ -44,7 +44,7 @@ export default function Onboarding() {
     bio: "",
     photoUrl: user?.photoURL || "",
     location: "",
-    callRatePerMinute: "50",
+    referralCode: "",
     interests: [] as string[],
   });
 
@@ -141,8 +141,8 @@ export default function Onboarding() {
           bio: formData.bio,
           photoUrl: formData.photoUrl,
           location: formData.location,
-          callRatePerMinute: formData.gender === "female" ? parseInt(formData.callRatePerMinute) : null,
           interests: formData.interests,
+          applyReferralCode: formData.referralCode.trim() || null,
         },
       });
       setLocation("/discover");
@@ -320,18 +320,24 @@ export default function Onboarding() {
 
             {formData.gender === "female" && (
               <div className="space-y-2 p-4 bg-primary/5 rounded-xl border border-primary/20">
-                <Label htmlFor="rate" className="text-primary font-semibold">Video Call Rate (Coins/min)</Label>
-                <Input
-                  id="rate"
-                  type="number"
-                  value={formData.callRatePerMinute}
-                  onChange={(e) => setFormData({ ...formData, callRatePerMinute: e.target.value })}
-                  className="h-12 rounded-xl bg-background"
-                  min="1"
-                />
-                <p className="text-xs text-muted-foreground">You earn 80% of coins spent per minute.</p>
+                <Label className="text-primary font-semibold">Your starting call rate</Label>
+                <p className="text-2xl font-bold">45 coins/min <span className="text-sm font-normal text-muted-foreground">(Level 1)</span></p>
+                <p className="text-xs text-muted-foreground">You earn 40% of coins spent per minute. Rate increases by 10 coins/min for each level you reach.</p>
               </div>
             )}
+
+            <div className="space-y-2">
+              <Label htmlFor="referral">Referral Code <span className="text-muted-foreground text-xs">(optional)</span></Label>
+              <Input
+                id="referral"
+                value={formData.referralCode}
+                onChange={(e) => setFormData({ ...formData, referralCode: e.target.value.toUpperCase() })}
+                placeholder="Enter code to get 20 bonus coins"
+                className="h-12 rounded-xl bg-muted/40 uppercase"
+                data-testid="input-referral-code"
+              />
+              <p className="text-xs text-muted-foreground">Get 20 bonus coins to start. Your friend earns 50 coins after your first activity.</p>
+            </div>
           </div>
         )}
 

@@ -20,10 +20,13 @@ import type {
   CallRecord,
   CallTokenBody,
   CallTokenResponse,
+  ClaimDailyRewardBody,
   CoinPackage,
   CoinWallet,
   Conversation,
   CreateCoinOrderBody,
+  DailyClaimResponse,
+  DailyRewardStatus,
   DashboardStats,
   DiscoverUsersParams,
   EarningsSummary,
@@ -32,12 +35,22 @@ import type {
   GetCallHistoryParams,
   GetCoinWalletParams,
   GetConversationsParams,
+  GetDailyRewardStatusParams,
   GetEarningsSummaryParams,
+  GetGiftHistoryParams,
   GetMessagesParams,
   GetMyProfileParams,
+  GetReferralInfoParams,
+  GiftCatalogItem,
+  GiftHistoryItem,
   HealthStatus,
   Message,
+  RandomMatchBody,
+  RandomMatchResponse,
   RazorpayOrder,
+  ReferralInfo,
+  SendGiftBody,
+  SendGiftResponse,
   SendMessageBody,
   UploadUrlRequest,
   UploadUrlResponse,
@@ -1919,3 +1932,624 @@ export function useGetPublicObject<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Check today's daily reward status
+ */
+export const getGetDailyRewardStatusUrl = (
+  params: GetDailyRewardStatusParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/rewards/daily/status?${stringifiedParams}`
+    : `/api/rewards/daily/status`;
+};
+
+export const getDailyRewardStatus = async (
+  params: GetDailyRewardStatusParams,
+  options?: RequestInit,
+): Promise<DailyRewardStatus> => {
+  return customFetch<DailyRewardStatus>(getGetDailyRewardStatusUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDailyRewardStatusQueryKey = (
+  params?: GetDailyRewardStatusParams,
+) => {
+  return [`/api/rewards/daily/status`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetDailyRewardStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDailyRewardStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetDailyRewardStatusParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDailyRewardStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDailyRewardStatusQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDailyRewardStatus>>
+  > = ({ signal }) =>
+    getDailyRewardStatus(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDailyRewardStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDailyRewardStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDailyRewardStatus>>
+>;
+export type GetDailyRewardStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Check today's daily reward status
+ */
+
+export function useGetDailyRewardStatus<
+  TData = Awaited<ReturnType<typeof getDailyRewardStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetDailyRewardStatusParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDailyRewardStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDailyRewardStatusQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Claim today's daily login reward
+ */
+export const getClaimDailyRewardUrl = () => {
+  return `/api/rewards/daily/claim`;
+};
+
+export const claimDailyReward = async (
+  claimDailyRewardBody: ClaimDailyRewardBody,
+  options?: RequestInit,
+): Promise<DailyClaimResponse> => {
+  return customFetch<DailyClaimResponse>(getClaimDailyRewardUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(claimDailyRewardBody),
+  });
+};
+
+export const getClaimDailyRewardMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof claimDailyReward>>,
+    TError,
+    { data: BodyType<ClaimDailyRewardBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof claimDailyReward>>,
+  TError,
+  { data: BodyType<ClaimDailyRewardBody> },
+  TContext
+> => {
+  const mutationKey = ["claimDailyReward"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof claimDailyReward>>,
+    { data: BodyType<ClaimDailyRewardBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return claimDailyReward(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClaimDailyRewardMutationResult = NonNullable<
+  Awaited<ReturnType<typeof claimDailyReward>>
+>;
+export type ClaimDailyRewardMutationBody = BodyType<ClaimDailyRewardBody>;
+export type ClaimDailyRewardMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Claim today's daily login reward
+ */
+export const useClaimDailyReward = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof claimDailyReward>>,
+    TError,
+    { data: BodyType<ClaimDailyRewardBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof claimDailyReward>>,
+  TError,
+  { data: BodyType<ClaimDailyRewardBody> },
+  TContext
+> => {
+  return useMutation(getClaimDailyRewardMutationOptions(options));
+};
+
+/**
+ * @summary List all available gifts
+ */
+export const getGetGiftCatalogUrl = () => {
+  return `/api/gifts/catalog`;
+};
+
+export const getGiftCatalog = async (
+  options?: RequestInit,
+): Promise<GiftCatalogItem[]> => {
+  return customFetch<GiftCatalogItem[]>(getGetGiftCatalogUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGiftCatalogQueryKey = () => {
+  return [`/api/gifts/catalog`] as const;
+};
+
+export const getGetGiftCatalogQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGiftCatalog>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGiftCatalog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGiftCatalogQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGiftCatalog>>> = ({
+    signal,
+  }) => getGiftCatalog({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGiftCatalog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGiftCatalogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGiftCatalog>>
+>;
+export type GetGiftCatalogQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all available gifts
+ */
+
+export function useGetGiftCatalog<
+  TData = Awaited<ReturnType<typeof getGiftCatalog>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGiftCatalog>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGiftCatalogQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Send a gift to another user
+ */
+export const getSendGiftUrl = () => {
+  return `/api/gifts/send`;
+};
+
+export const sendGift = async (
+  sendGiftBody: SendGiftBody,
+  options?: RequestInit,
+): Promise<SendGiftResponse> => {
+  return customFetch<SendGiftResponse>(getSendGiftUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendGiftBody),
+  });
+};
+
+export const getSendGiftMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendGift>>,
+    TError,
+    { data: BodyType<SendGiftBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendGift>>,
+  TError,
+  { data: BodyType<SendGiftBody> },
+  TContext
+> => {
+  const mutationKey = ["sendGift"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendGift>>,
+    { data: BodyType<SendGiftBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendGift(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendGiftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendGift>>
+>;
+export type SendGiftMutationBody = BodyType<SendGiftBody>;
+export type SendGiftMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send a gift to another user
+ */
+export const useSendGift = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendGift>>,
+    TError,
+    { data: BodyType<SendGiftBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendGift>>,
+  TError,
+  { data: BodyType<SendGiftBody> },
+  TContext
+> => {
+  return useMutation(getSendGiftMutationOptions(options));
+};
+
+/**
+ * @summary Gift sent/received history
+ */
+export const getGetGiftHistoryUrl = (params: GetGiftHistoryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/gifts/history?${stringifiedParams}`
+    : `/api/gifts/history`;
+};
+
+export const getGiftHistory = async (
+  params: GetGiftHistoryParams,
+  options?: RequestInit,
+): Promise<GiftHistoryItem[]> => {
+  return customFetch<GiftHistoryItem[]>(getGetGiftHistoryUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGiftHistoryQueryKey = (params?: GetGiftHistoryParams) => {
+  return [`/api/gifts/history`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetGiftHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGiftHistory>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetGiftHistoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGiftHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGiftHistoryQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGiftHistory>>> = ({
+    signal,
+  }) => getGiftHistory(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGiftHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGiftHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGiftHistory>>
+>;
+export type GetGiftHistoryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Gift sent/received history
+ */
+
+export function useGetGiftHistory<
+  TData = Awaited<ReturnType<typeof getGiftHistory>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetGiftHistoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGiftHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGiftHistoryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get my referral code and stats
+ */
+export const getGetReferralInfoUrl = (params: GetReferralInfoParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/referral/info?${stringifiedParams}`
+    : `/api/referral/info`;
+};
+
+export const getReferralInfo = async (
+  params: GetReferralInfoParams,
+  options?: RequestInit,
+): Promise<ReferralInfo> => {
+  return customFetch<ReferralInfo>(getGetReferralInfoUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetReferralInfoQueryKey = (params?: GetReferralInfoParams) => {
+  return [`/api/referral/info`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetReferralInfoQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReferralInfo>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetReferralInfoParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReferralInfo>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetReferralInfoQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getReferralInfo>>> = ({
+    signal,
+  }) => getReferralInfo(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReferralInfo>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReferralInfoQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReferralInfo>>
+>;
+export type GetReferralInfoQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get my referral code and stats
+ */
+
+export function useGetReferralInfo<
+  TData = Awaited<ReturnType<typeof getReferralInfo>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetReferralInfoParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getReferralInfo>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReferralInfoQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Find a random opposite-gender online user for a free 30s call
+ */
+export const getFindRandomCallMatchUrl = () => {
+  return `/api/random-call/match`;
+};
+
+export const findRandomCallMatch = async (
+  randomMatchBody: RandomMatchBody,
+  options?: RequestInit,
+): Promise<RandomMatchResponse> => {
+  return customFetch<RandomMatchResponse>(getFindRandomCallMatchUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(randomMatchBody),
+  });
+};
+
+export const getFindRandomCallMatchMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof findRandomCallMatch>>,
+    TError,
+    { data: BodyType<RandomMatchBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof findRandomCallMatch>>,
+  TError,
+  { data: BodyType<RandomMatchBody> },
+  TContext
+> => {
+  const mutationKey = ["findRandomCallMatch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof findRandomCallMatch>>,
+    { data: BodyType<RandomMatchBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return findRandomCallMatch(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type FindRandomCallMatchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof findRandomCallMatch>>
+>;
+export type FindRandomCallMatchMutationBody = BodyType<RandomMatchBody>;
+export type FindRandomCallMatchMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Find a random opposite-gender online user for a free 30s call
+ */
+export const useFindRandomCallMatch = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof findRandomCallMatch>>,
+    TError,
+    { data: BodyType<RandomMatchBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof findRandomCallMatch>>,
+  TError,
+  { data: BodyType<RandomMatchBody> },
+  TContext
+> => {
+  return useMutation(getFindRandomCallMatchMutationOptions(options));
+};

@@ -1,10 +1,10 @@
 import { useAuth } from "@/lib/auth-context";
-import { useGetCoinWallet, useGetCoinPackages, useCreateCoinOrder } from "@workspace/api-client-react";
+import { useGetCoinWallet, useGetCoinPackages, useCreateCoinOrder, useGetMyProfile } from "@workspace/api-client-react";
 import { useRazorpay } from "@/hooks/use-razorpay";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, History, Loader2 } from "lucide-react";
+import { Flame, History, Loader2, Ticket, Video } from "lucide-react";
 import { format } from "date-fns";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -16,6 +16,11 @@ export default function Wallet() {
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const { data: wallet, isLoading: walletLoading, refetch } = useGetCoinWallet(
+    { firebaseUid: user?.uid || "" },
+    { query: { enabled: !!user?.uid } }
+  );
+
+  const { data: profile } = useGetMyProfile(
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid } }
   );
@@ -72,8 +77,32 @@ export default function Wallet() {
             <span className="text-6xl font-serif font-bold">{wallet?.balance || 0}</span>
             <span className="text-xl mb-2 font-medium">coins</span>
           </div>
+          <p className="text-white/70 text-xs mt-2">≈ ₹{((wallet?.balance || 0) * 0.78).toFixed(2)}</p>
         </CardContent>
       </Card>
+
+      {/* Calling Cards */}
+      <div>
+        <h2 className="text-xl font-serif font-semibold mb-4">Calling Cards</h2>
+        <div className="grid grid-cols-2 gap-4">
+          <Card className="border-none shadow-sm bg-card/50">
+            <CardContent className="p-5">
+              <Ticket className="w-7 h-7 text-orange-500 mb-2" />
+              <p className="text-sm text-muted-foreground mb-1">Random Call Cards</p>
+              <p className="text-3xl font-serif font-bold" data-testid="text-random-cards">{profile?.randomCallCards ?? 0}</p>
+              <p className="text-xs text-muted-foreground mt-1">Free 30s random calls. 1 free per day.</p>
+            </CardContent>
+          </Card>
+          <Card className="border-none shadow-sm bg-card/50">
+            <CardContent className="p-5">
+              <Video className="w-7 h-7 text-violet-500 mb-2" />
+              <p className="text-sm text-muted-foreground mb-1">Video Call Cards</p>
+              <p className="text-3xl font-serif font-bold" data-testid="text-video-cards">{profile?.videoCallCards ?? 0}</p>
+              <p className="text-xs text-muted-foreground mt-1">Bonus video tickets. Earn 3 on Day 7 streak.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
 
       {/* Packages */}
       <div>

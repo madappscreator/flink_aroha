@@ -25,6 +25,17 @@ export interface UserProfile {
   isOnline: boolean;
   coinBalance: number;
   callRatePerMinute: number;
+  level: number;
+  effectiveCallRate: number;
   totalCalls: number;
+  loginStreak: number;
+  /** @nullable */
+  lastClaimDate?: string | null;
+  randomCallCards: number;
+  videoCallCards: number;
+  /** @nullable */
+  referralCode?: string | null;
+  /** @nullable */
+  referredBy?: string | null;
   createdAt: Date;
 }

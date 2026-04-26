@@ -24,6 +24,16 @@ tags:
     description: User discovery
   - name: storage
     description: Object storage upload and serving
+  - name: rewards
+    description: Daily login rewards
+  - name: cards
+    description: Calling cards
+  - name: gifts
+    description: Gift sending
+  - name: referral
+    description: Referral system
+  - name: random-call
+    description: Random call matching
 
 paths:
   /healthz:
@@ -474,6 +484,167 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /rewards/daily/status:
+    get:
+      tags: [rewards]
+      operationId: getDailyRewardStatus
+      summary: Check today's daily reward status
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyRewardStatus"
+
+  /rewards/daily/claim:
+    post:
+      tags: [rewards]
+      operationId: claimDailyReward
+      summary: Claim today's daily login reward
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimDailyRewardBody"
+      responses:
+        "200":
+          description: Reward granted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyClaimResponse"
+        "400":
+          description: Already claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /gifts/catalog:
+    get:
+      tags: [gifts]
+      operationId: getGiftCatalog
+      summary: List all available gifts
+      responses:
+        "200":
+          description: Gift catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GiftCatalogItem"
+
+  /gifts/send:
+    post:
+      tags: [gifts]
+      operationId: sendGift
+      summary: Send a gift to another user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendGiftBody"
+      responses:
+        "200":
+          description: Gift sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendGiftResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: Insufficient coins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /gifts/history:
+    get:
+      tags: [gifts]
+      operationId: getGiftHistory
+      summary: Gift sent/received history
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: History
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GiftHistoryItem"
+
+  /referral/info:
+    get:
+      tags: [referral]
+      operationId: getReferralInfo
+      summary: Get my referral code and stats
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Referral info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralInfo"
+
+  /random-call/match:
+    post:
+      tags: [random-call]
+      operationId: findRandomCallMatch
+      summary: Find a random opposite-gender online user for a free 30s call
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RandomMatchBody"
+      responses:
+        "200":
+          description: Match found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RandomMatchResponse"
+        "404":
+          description: No match available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: No card available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -524,8 +695,24 @@ components:
           type: integer
         callRatePerMinute:
           type: integer
+        level:
+          type: integer
+        effectiveCallRate:
+          type: integer
         totalCalls:
           type: integer
+        loginStreak:
+          type: integer
+        lastClaimDate:
+          type: ["string", "null"]
+        randomCallCards:
+          type: integer
+        videoCallCards:
+          type: integer
+        referralCode:
+          type: ["string", "null"]
+        referredBy:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -538,7 +725,12 @@ components:
         - isOnline
         - coinBalance
         - callRatePerMinute
+        - level
+        - effectiveCallRate
         - totalCalls
+        - loginStreak
+        - randomCallCards
+        - videoCallCards
         - createdAt
         - interests
 
@@ -568,6 +760,8 @@ components:
             type: string
         callRatePerMinute:
           type: ["integer", "null"]
+        applyReferralCode:
+          type: ["string", "null"]
       required:
         - firebaseUid
         - displayName
@@ -957,3 +1151,199 @@ components:
           type: string
         metadata:
           $ref: "#/components/schemas/UploadUrlRequest"
+
+    DailyRewardStatus:
+      type: object
+      properties:
+        canClaim:
+          type: boolean
+        currentStreak:
+          type: integer
+        nextStreakDay:
+          type: integer
+        nextRewardCoins:
+          type: integer
+        nextRewardVideoCards:
+          type: integer
+        lastClaimDate:
+          type: ["string", "null"]
+      required:
+        - canClaim
+        - currentStreak
+        - nextStreakDay
+        - nextRewardCoins
+        - nextRewardVideoCards
+
+    ClaimDailyRewardBody:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+      required:
+        - firebaseUid
+
+    DailyClaimResponse:
+      type: object
+      properties:
+        coinsAwarded:
+          type: integer
+        videoCardsAwarded:
+          type: integer
+        newStreakDay:
+          type: integer
+        newCoinBalance:
+          type: integer
+        newVideoCardCount:
+          type: integer
+      required:
+        - coinsAwarded
+        - videoCardsAwarded
+        - newStreakDay
+        - newCoinBalance
+        - newVideoCardCount
+
+    GiftCatalogItem:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        coinCost:
+          type: integer
+        emoji:
+          type: string
+        tier:
+          type: string
+          enum: [basic, premium]
+      required:
+        - key
+        - name
+        - coinCost
+        - emoji
+        - tier
+
+    SendGiftBody:
+      type: object
+      properties:
+        senderFirebaseUid:
+          type: string
+        receiverFirebaseUid:
+          type: string
+        giftKey:
+          type: string
+        context:
+          type: string
+          enum: [chat, call]
+        callId:
+          type: ["string", "null"]
+      required:
+        - senderFirebaseUid
+        - receiverFirebaseUid
+        - giftKey
+        - context
+
+    SendGiftResponse:
+      type: object
+      properties:
+        giftKey:
+          type: string
+        coinCost:
+          type: integer
+        coinsCredited:
+          type: integer
+        newSenderBalance:
+          type: integer
+      required:
+        - giftKey
+        - coinCost
+        - coinsCredited
+        - newSenderBalance
+
+    GiftHistoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+        direction:
+          type: string
+          enum: [sent, received]
+        otherUserUid:
+          type: string
+        giftKey:
+          type: string
+        giftName:
+          type: string
+        coinAmount:
+          type: integer
+        context:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - direction
+        - otherUserUid
+        - giftKey
+        - giftName
+        - coinAmount
+        - context
+        - createdAt
+
+    ReferralInfo:
+      type: object
+      properties:
+        referralCode:
+          type: string
+        totalReferred:
+          type: integer
+        totalRewardEarned:
+          type: integer
+        pendingReward:
+          type: integer
+      required:
+        - referralCode
+        - totalReferred
+        - totalRewardEarned
+        - pendingReward
+
+    RandomMatchBody:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+      required:
+        - firebaseUid
+
+    RandomMatchResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        channelName:
+          type: string
+        appId:
+          type: string
+        callId:
+          type: string
+        peerUid:
+          type: string
+        peerName:
+          type: string
+        peerPhoto:
+          type: ["string", "null"]
+        durationSeconds:
+          type: integer
+        cardUsed:
+          type: string
+          enum: [randomCallCard, videoCallCard]
+      required:
+        - token
+        - channelName
+        - appId
+        - callId
+        - peerUid
+        - peerName
+        - durationSeconds
+        - cardUsed

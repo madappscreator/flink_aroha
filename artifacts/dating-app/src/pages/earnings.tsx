@@ -88,7 +88,7 @@ export default function Earnings() {
               <span className="text-xl mb-2 font-medium">coins</span>
             </div>
             <p className="text-white/70 text-sm mt-2 flex items-center gap-1">
-              <IndianRupee className="w-3.5 h-3.5" /> ≈ {((summary?.availableCoins || 0) * 0.5).toFixed(2)} INR
+              <IndianRupee className="w-3.5 h-3.5" /> ≈ {((summary?.availableCoins || 0) * 0.78).toFixed(2)} INR
             </p>
           </div>
 
@@ -112,7 +112,7 @@ export default function Earnings() {
                     placeholder="e.g. 1000"
                     max={summary?.availableCoins}
                   />
-                  <p className="text-xs text-muted-foreground">Conversion rate: 1 coin = ₹0.50</p>
+                  <p className="text-xs text-muted-foreground">Conversion rate: 1 coin = ₹0.78. Payout threshold: 50,000 coins (≈ ₹39,000).</p>
                 </div>
                 <div className="space-y-2">
                   <Label>UPI ID</Label>

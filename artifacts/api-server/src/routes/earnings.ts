@@ -108,8 +108,8 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     return;
   }
 
-  // 1 coin = 0.10 INR
-  const amountInr = coins * 0.1;
+  // 1 coin = ₹0.78 INR
+  const amountInr = coins * 0.78;
 
   const [withdrawal] = await db
     .insert(withdrawalRequestsTable)

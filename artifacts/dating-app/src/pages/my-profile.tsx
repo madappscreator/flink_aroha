@@ -1,13 +1,13 @@
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
-import { useGetMyProfile } from "@workspace/api-client-react";
+import { useGetMyProfile, useGetReferralInfo } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   MapPin, Edit2, LogOut, Video, Star, Users,
-  ChevronRight, Shield, Bell, HelpCircle,
+  ChevronRight, Shield, Bell, HelpCircle, Copy, Share2, Gift,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { resolvePhotoUrl } from "@/lib/photo-url";
@@ -21,6 +21,28 @@ export default function MyProfile() {
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid } }
   );
+
+  const { data: referral } = useGetReferralInfo(
+    { firebaseUid: user?.uid || "" },
+    { query: { enabled: !!user?.uid } }
+  );
+
+  const handleCopyCode = () => {
+    if (!referral?.referralCode) return;
+    navigator.clipboard.writeText(referral.referralCode);
+    toast({ title: "Code copied!" });
+  };
+
+  const handleShare = async () => {
+    if (!referral?.referralCode) return;
+    const text = `Join me on Flink Arora! Use my code ${referral.referralCode} to get 20 bonus coins.`;
+    if (navigator.share) {
+      try { await navigator.share({ title: "Flink Arora", text }); } catch {}
+    } else {
+      navigator.clipboard.writeText(text);
+      toast({ title: "Invite copied!" });
+    }
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -125,10 +147,10 @@ export default function MyProfile() {
             <Badge variant="secondary" className="capitalize rounded-full px-3">
               {profile.gender}
             </Badge>
-            {isFemale && profile.callRatePerMinute && (
+            {isFemale && (
               <Badge className="rounded-full px-3 bg-primary/10 text-primary border-primary/20">
                 <Video className="w-3 h-3 mr-1" />
-                {profile.callRatePerMinute} coins/min
+                {profile.effectiveCallRate ?? 45} coins/min · Lvl {profile.level ?? 1}
               </Badge>
             )}
           </div>
@@ -156,6 +178,46 @@ export default function MyProfile() {
           <Card className="border-none bg-muted/30">
             <CardContent className="p-4">
               <p className="text-sm text-muted-foreground leading-relaxed">{profile.bio}</p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Referral */}
+        {referral && (
+          <Card className="border-none bg-gradient-to-br from-orange-400/10 to-violet-600/10">
+            <CardContent className="p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Gift className="w-5 h-5 text-primary" />
+                <h3 className="font-bold">Invite friends, earn coins</h3>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Share your code. They get 20 bonus coins. You get 50 once they finish their first activity.
+              </p>
+              <div className="flex items-center gap-2 bg-background/80 rounded-xl p-3">
+                <span className="font-mono font-bold text-lg tracking-widest flex-1" data-testid="text-referral-code">
+                  {referral.referralCode}
+                </span>
+                <Button size="icon" variant="ghost" onClick={handleCopyCode} data-testid="button-copy-code">
+                  <Copy className="w-4 h-4" />
+                </Button>
+                <Button size="icon" variant="ghost" onClick={handleShare} data-testid="button-share-code">
+                  <Share2 className="w-4 h-4" />
+                </Button>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div>
+                  <p className="font-bold">{referral.totalReferred}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Invited</p>
+                </div>
+                <div>
+                  <p className="font-bold">{referral.activeReferred}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Active</p>
+                </div>
+                <div>
+                  <p className="font-bold text-primary">{referral.coinsEarned}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Coins Earned</p>
+                </div>
+              </div>
             </CardContent>
           </Card>
         )}

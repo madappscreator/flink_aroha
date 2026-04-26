@@ -1,6 +1,12 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ne } from "drizzle-orm";
-import { db, usersTable } from "@workspace/db";
+import {
+  db,
+  usersTable,
+  referralRedemptionsTable,
+  effectiveCallRate,
+  type User,
+} from "@workspace/db";
 import {
   GetMyProfileQueryParams,
   GetUserByIdParams,
@@ -8,6 +14,36 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
+
+function generateReferralCode(seed: string): string {
+  const base = seed.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 4) || "FA";
+  const rand = Math.floor(Math.random() * 9999)
+    .toString()
+    .padStart(4, "0");
+  return `${base}${rand}`;
+}
+
+async function generateUniqueReferralCode(seed: string): Promise<string> {
+  for (let i = 0; i < 5; i++) {
+    const code = generateReferralCode(seed);
+    const existing = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.referralCode, code))
+      .limit(1);
+    if (existing.length === 0) return code;
+  }
+  return `FA${Date.now().toString(36).toUpperCase()}`;
+}
+
+function serializeUser(user: User) {
+  return {
+    ...user,
+    id: String(user.id),
+    effectiveCallRate: effectiveCallRate(user.level),
+    createdAt: user.createdAt.toISOString(),
+  };
+}
 
 router.get("/users/profile", async (req, res): Promise<void> => {
   const parsed = GetMyProfileQueryParams.safeParse(req.query);
@@ -26,11 +62,7 @@ router.get("/users/profile", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json({
-    ...user,
-    id: String(user.id),
-    createdAt: user.createdAt.toISOString(),
-  });
+  res.json(serializeUser(user));
 });
 
 router.post("/users/profile", async (req, res): Promise<void> => {
@@ -40,7 +72,19 @@ router.post("/users/profile", async (req, res): Promise<void> => {
     return;
   }
 
-  const { firebaseUid, displayName, email, gender, age, bio, photoUrl, location, interests, callRatePerMinute } = parsed.data;
+  const {
+    firebaseUid,
+    displayName,
+    email,
+    gender,
+    age,
+    bio,
+    photoUrl,
+    location,
+    interests,
+    callRatePerMinute,
+    applyReferralCode,
+  } = parsed.data;
 
   const existing = await db
     .select()
@@ -60,11 +104,28 @@ router.post("/users/profile", async (req, res): Promise<void> => {
         photoUrl: photoUrl ?? undefined,
         location: location ?? undefined,
         interests: interests ?? [],
-        callRatePerMinute: callRatePerMinute ?? 10,
+        callRatePerMinute: callRatePerMinute ?? undefined,
       })
       .where(eq(usersTable.firebaseUid, firebaseUid))
       .returning();
   } else {
+    const referralCode = await generateUniqueReferralCode(displayName || email);
+
+    let referredBy: string | null = null;
+    let signupBonusCoins = 0;
+
+    if (applyReferralCode) {
+      const codeNorm = applyReferralCode.trim().toUpperCase();
+      const [referrer] = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.referralCode, codeNorm));
+      if (referrer && referrer.firebaseUid !== firebaseUid) {
+        referredBy = referrer.firebaseUid;
+        signupBonusCoins = 20;
+      }
+    }
+
     [user] = await db
       .insert(usersTable)
       .values({
@@ -77,19 +138,28 @@ router.post("/users/profile", async (req, res): Promise<void> => {
         photoUrl: photoUrl ?? undefined,
         location: location ?? undefined,
         interests: interests ?? [],
-        callRatePerMinute: callRatePerMinute ?? 10,
-        coinBalance: 0,
+        callRatePerMinute: callRatePerMinute ?? 45,
+        coinBalance: signupBonusCoins,
         isOnline: true,
         totalCalls: 0,
+        referralCode,
+        referredBy,
       })
       .returning();
+
+    if (referredBy) {
+      await db.insert(referralRedemptionsTable).values({
+        referrerUid: referredBy,
+        newUserUid: firebaseUid,
+        referralCode: applyReferralCode!.trim().toUpperCase(),
+        rewardPaid: false,
+        referrerReward: 50,
+        newUserReward: signupBonusCoins,
+      });
+    }
   }
 
-  res.json({
-    ...user,
-    id: String(user.id),
-    createdAt: user.createdAt.toISOString(),
-  });
+  res.json(serializeUser(user));
 });
 
 router.get("/users/:userId", async (req, res): Promise<void> => {
@@ -110,11 +180,7 @@ router.get("/users/:userId", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json({
-    ...user,
-    id: String(user.id),
-    createdAt: user.createdAt.toISOString(),
-  });
+  res.json(serializeUser(user));
 });
 
 router.get("/stats/dashboard", async (_req, res): Promise<void> => {
@@ -147,13 +213,11 @@ router.get("/discover", async (req, res): Promise<void> => {
   const limitNum = parseInt(limit, 10);
   const offset = (pageNum - 1) * limitNum;
 
-  // Determine the requesting user's gender so we can show opposite gender
   const [me] = await db
     .select()
     .from(usersTable)
     .where(eq(usersTable.firebaseUid, firebaseUid));
 
-  // Default: males see females, females see males, unknown sees females
   const myGender = me?.gender ?? "male";
   const showGender = myGender === "female" ? "male" : "female";
 
@@ -164,13 +228,7 @@ router.get("/discover", async (req, res): Promise<void> => {
     .limit(limitNum)
     .offset(offset);
 
-  res.json(
-    users.map((u) => ({
-      ...u,
-      id: String(u.id),
-      createdAt: u.createdAt.toISOString(),
-    }))
-  );
+  res.json(users.map(serializeUser));
 });
 
 export default router;

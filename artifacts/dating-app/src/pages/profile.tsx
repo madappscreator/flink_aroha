@@ -35,7 +35,7 @@ export default function Profile() {
 
   const handleCall = async () => {
     if (!user || !profile) return;
-    const rate = profile.callRatePerMinute ?? 0;
+    const rate = profile.effectiveCallRate ?? 45;
     if (myProfile?.coinBalance !== undefined && myProfile.coinBalance < rate) {
       toast({
         title: "Insufficient Coins",
@@ -172,12 +172,12 @@ export default function Profile() {
               )}
             </div>
 
-            {profile.gender === "female" && profile.callRatePerMinute && (
+            {profile.gender === "female" && (
               <div className="bg-background/80 backdrop-blur-md border border-border rounded-2xl px-4 py-2.5 text-center shadow-lg">
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Rate</p>
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Rate · Lvl {profile.level ?? 1}</p>
                 <div className="flex items-center gap-1.5 text-primary font-bold">
                   <Video className="w-3.5 h-3.5" />
-                  <span>{profile.callRatePerMinute}</span>
+                  <span>{profile.effectiveCallRate ?? 45}</span>
                   <span className="text-xs font-normal text-muted-foreground">/min</span>
                 </div>
               </div>
@@ -245,9 +245,9 @@ export default function Profile() {
               </div>
               <div className="text-right">
                 <p className="text-sm text-muted-foreground">Rate</p>
-                <p className="font-bold text-lg text-primary">{profile.callRatePerMinute} coins/min</p>
+                <p className="font-bold text-lg text-primary">{profile.effectiveCallRate ?? 45} coins/min</p>
               </div>
-              {(myProfile.coinBalance ?? 0) < (profile.callRatePerMinute ?? 0) && (
+              {(myProfile.coinBalance ?? 0) < (profile.effectiveCallRate ?? 45) && (
                 <Button
                   variant="outline"
                   size="sm"

@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, or, desc } from "drizzle-orm";
 import { RtcTokenBuilder, RtcRole } from "agora-token";
-import { db, usersTable, callRecordsTable, coinTransactionsTable } from "@workspace/db";
+import { db, usersTable, callRecordsTable, coinTransactionsTable, effectiveCallRate } from "@workspace/db";
 import {
   GetCallHistoryQueryParams,
   GetCallTokenBody,
@@ -9,6 +9,9 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
+
+// Y earns 40%, platform keeps 60%
+const HOST_EARNING_SHARE = 0.4;
 
 router.post("/calls/token", async (req, res): Promise<void> => {
   const parsed = GetCallTokenBody.safeParse(req.body);
@@ -42,8 +45,9 @@ router.post("/calls/token", async (req, res): Promise<void> => {
     return;
   }
 
-  // Check caller has enough coins for at least 1 minute
-  if (caller.coinBalance < callee.callRatePerMinute) {
+  const ratePerMinute = effectiveCallRate(callee.level);
+
+  if (caller.coinBalance < ratePerMinute) {
     res.status(402).json({ error: "Insufficient coins" });
     return;
   }
@@ -63,7 +67,6 @@ router.post("/calls/token", async (req, res): Promise<void> => {
     privilegeExpiredTs
   );
 
-  // Create call record
   const [callRecord] = await db
     .insert(callRecordsTable)
     .values({
@@ -149,8 +152,33 @@ router.post("/calls/end", async (req, res): Promise<void> => {
     return;
   }
 
+  // Random calls (free 30s) — channel name prefix indicates random match: do not charge or pay
+  const isRandom = call.channelName.startsWith("random-");
+  if (isRandom) {
+    const [updated] = await db
+      .update(callRecordsTable)
+      .set({
+        durationSeconds,
+        coinsSpent: 0,
+        coinsEarned: 0,
+        status: "ended",
+        endedAt: new Date(),
+      })
+      .where(eq(callRecordsTable.id, rawId))
+      .returning();
+
+    res.json({
+      ...updated,
+      id: String(updated.id),
+      startedAt: updated.startedAt.toISOString(),
+      endedAt: updated.endedAt ? updated.endedAt.toISOString() : null,
+    });
+    return;
+  }
+
+  const ratePerMinute = effectiveCallRate(callee.level);
   const minutes = Math.ceil(durationSeconds / 60);
-  const coinsToCharge = minutes * callee.callRatePerMinute;
+  const coinsToCharge = minutes * ratePerMinute;
 
   const [caller] = await db
     .select()
@@ -159,13 +187,13 @@ router.post("/calls/end", async (req, res): Promise<void> => {
 
   const actualCharge = caller ? Math.min(coinsToCharge, caller.coinBalance) : 0;
 
-  // Deduct from caller
   if (caller && actualCharge > 0) {
     await db
       .update(usersTable)
       .set({
         coinBalance: Math.max(0, caller.coinBalance - actualCharge),
         totalCalls: caller.totalCalls + 1,
+        hasCompletedFirstAction: true,
       })
       .where(eq(usersTable.firebaseUid, call.callerUid));
 
@@ -173,12 +201,12 @@ router.post("/calls/end", async (req, res): Promise<void> => {
       firebaseUid: call.callerUid,
       type: "debit",
       amount: actualCharge,
-      description: `Video call with ${call.calleeName} (${minutes} min)`,
+      description: `Video call with ${call.calleeName} (${minutes} min @ ${ratePerMinute}/min)`,
     });
   }
 
-  // Credit to callee (80% of coins charged - platform takes 20%)
-  const coinsEarned = Math.floor(actualCharge * 0.8);
+  // Y earns 40%, platform keeps 60%
+  const coinsEarned = Math.floor(actualCharge * HOST_EARNING_SHARE);
   if (coinsEarned > 0) {
     await db
       .update(usersTable)
@@ -192,11 +220,10 @@ router.post("/calls/end", async (req, res): Promise<void> => {
       firebaseUid: call.calleeUid,
       type: "credit",
       amount: coinsEarned,
-      description: `Video call earnings from ${call.callerName} (${minutes} min)`,
+      description: `Video call earnings from ${call.callerName} (${minutes} min, 40% share)`,
     });
   }
 
-  // Update call record
   const [updated] = await db
     .update(callRecordsTable)
     .set({

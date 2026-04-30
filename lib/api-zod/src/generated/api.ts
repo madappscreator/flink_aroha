@@ -326,6 +326,20 @@ export const GetEarningsSummaryResponse = zod.object({
   totalCalls: zod.number(),
   weeklyEarnings: zod.number(),
   pendingWithdrawal: zod.number(),
+  kycVerified: zod.boolean(),
+  kycStatus: zod
+    .union([
+      zod.literal("pending"),
+      zod.literal("verified"),
+      zod.literal("rejected"),
+      zod.literal(null),
+    ])
+    .nullable(),
+  firstWithdrawalCompleted: zod.boolean(),
+  minimumCoinsRequired: zod
+    .number()
+    .describe("Minimum coins required to request next withdrawal"),
+  coinToInrRate: zod.number(),
   withdrawalHistory: zod.array(
     zod.object({
       id: zod.string(),
@@ -355,6 +369,65 @@ export const RequestWithdrawalResponse = zod.object({
   amountInr: zod.number(),
   status: zod.enum(["pending", "processing", "completed", "rejected"]),
   createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Submit KYC + bank verification details
+ */
+export const SubmitKycBody = zod.object({
+  firebaseUid: zod.string(),
+  fullName: zod.string(),
+  bankAccountNumber: zod.string(),
+  ifscCode: zod.string(),
+  panNumber: zod.string(),
+  upiId: zod.string().nullish(),
+});
+
+export const SubmitKycResponse = zod.object({
+  firebaseUid: zod.string(),
+  submitted: zod.boolean(),
+  status: zod
+    .union([
+      zod.literal("pending"),
+      zod.literal("verified"),
+      zod.literal("rejected"),
+      zod.literal(null),
+    ])
+    .nullable(),
+  fullName: zod.string().nullish(),
+  bankAccountNumber: zod.string().nullish(),
+  ifscCode: zod.string().nullish(),
+  upiId: zod.string().nullish(),
+  panNumber: zod.string().nullish(),
+  rejectionReason: zod.string().nullish(),
+  createdAt: zod.coerce.date().nullish(),
+});
+
+/**
+ * @summary Get current user's KYC status
+ */
+export const GetKycStatusQueryParams = zod.object({
+  firebaseUid: zod.coerce.string(),
+});
+
+export const GetKycStatusResponse = zod.object({
+  firebaseUid: zod.string(),
+  submitted: zod.boolean(),
+  status: zod
+    .union([
+      zod.literal("pending"),
+      zod.literal("verified"),
+      zod.literal("rejected"),
+      zod.literal(null),
+    ])
+    .nullable(),
+  fullName: zod.string().nullish(),
+  bankAccountNumber: zod.string().nullish(),
+  ifscCode: zod.string().nullish(),
+  upiId: zod.string().nullish(),
+  panNumber: zod.string().nullish(),
+  rejectionReason: zod.string().nullish(),
+  createdAt: zod.coerce.date().nullish(),
 });
 
 /**

@@ -72,6 +72,22 @@ router.post("/coins/order", async (req, res): Promise<void> => {
     return;
   }
 
+  // Female users earn coins instead of buying them — block purchase server-side.
+  const [buyer] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.firebaseUid, parsed.data.firebaseUid));
+  if (!buyer) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+  if (buyer.gender === "female") {
+    res.status(403).json({
+      error: "Coin purchases are not available for this account type",
+    });
+    return;
+  }
+
   const pkg = COIN_PACKAGES.find((p) => p.id === parsed.data.packageId);
   if (!pkg) {
     res.status(404).json({ error: "Package not found" });
@@ -132,6 +148,13 @@ router.post("/coins/verify", async (req, res): Promise<void> => {
 
   if (!user) {
     res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  if (user.gender === "female") {
+    res.status(403).json({
+      error: "Coin purchases are not available for this account type",
+    });
     return;
   }
 

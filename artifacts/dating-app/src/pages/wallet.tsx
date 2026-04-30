@@ -4,15 +4,17 @@ import { useRazorpay } from "@/hooks/use-razorpay";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, History, Loader2, Ticket, Video } from "lucide-react";
+import { Flame, History, Loader2, Ticket, Video, Wallet as WalletIcon } from "lucide-react";
 import { format } from "date-fns";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 export default function Wallet() {
   const { user } = useAuth();
   const { toast } = useToast();
   const { openCheckout } = useRazorpay();
+  const [, navigate] = useLocation();
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const { data: wallet, isLoading: walletLoading, refetch } = useGetCoinWallet(
@@ -55,6 +57,28 @@ export default function Wallet() {
       <div className="p-6 space-y-6">
         <Skeleton className="w-full h-40 rounded-3xl" />
         <Skeleton className="w-full h-64 rounded-3xl" />
+      </div>
+    );
+  }
+
+  // Female / host accounts earn coins instead of buying them. Send them to
+  // their earnings page rather than the buy-coins flow.
+  if (profile?.gender === "female") {
+    return (
+      <div className="p-6 sm:p-10 flex flex-col items-center justify-center min-h-[60vh] text-center space-y-6">
+        <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center">
+          <WalletIcon className="w-10 h-10 text-primary" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-serif">Earnings Account</h1>
+          <p className="text-muted-foreground max-w-md">
+            Hosts don't purchase coins — you earn them from video calls and gifts.
+            Track your balance and request payouts in Earnings.
+          </p>
+        </div>
+        <Button onClick={() => navigate("/earnings")} className="rounded-full px-8">
+          Go to Earnings
+        </Button>
       </div>
     );
   }

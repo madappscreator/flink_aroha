@@ -165,37 +165,66 @@ router.post("/messages/send", async (req, res): Promise<void> => {
   const { senderUid, receiverUid, content } = parsed.data;
   const supabase = getSupabase();
 
-  // Resolve sender name for storage
+  // Resolve sender + receiver display names from Postgres so we can persist
+  // them on the Supabase row. Fallback to "User" when the profile lookup fails.
   const [senderRow] = await db
     .select()
     .from(usersTable)
     .where(eq(usersTable.firebaseUid, senderUid))
     .limit(1);
 
-  const { data, error } = await supabase
+  const [receiverRow] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.firebaseUid, receiverUid))
+    .limit(1);
+
+  const senderName = senderRow?.displayName?.trim() || "User";
+  const receiverName = receiverRow?.displayName?.trim() || "User";
+
+  // Build insert payload. We try to write `receiver_name` too, but if the
+  // Supabase column does not exist yet we fall back to writing only
+  // `sender_name` so the primary fix still applies.
+  const basePayload = {
+    sender_uid: senderUid,
+    receiver_uid: receiverUid,
+    sender_name: senderName,
+    content,
+    created_at: new Date().toISOString(),
+  };
+
+  let inserted = await supabase
     .from("messages")
-    .insert({
-      sender_uid: senderUid,
-      receiver_uid: receiverUid,
-      content,
-      created_at: new Date().toISOString(),
-    })
+    .insert({ ...basePayload, receiver_name: receiverName })
     .select()
     .single();
 
-  if (error) {
-    req.log.error({ error }, "Failed to send message");
+  if (inserted.error && /receiver_name/i.test(inserted.error.message)) {
+    req.log.warn(
+      { msg: inserted.error.message },
+      "messages.receiver_name column missing — retrying without it"
+    );
+    inserted = await supabase
+      .from("messages")
+      .insert(basePayload)
+      .select()
+      .single();
+  }
+
+  if (inserted.error) {
+    req.log.error({ error: inserted.error }, "Failed to send message");
     res.status(500).json({ error: "Failed to send message" });
     return;
   }
 
+  const data = inserted.data;
   const convId = [senderUid, receiverUid].sort().join("_");
 
   res.status(201).json({
     id: String(data.id),
     conversationId: convId,
     senderUid,
-    senderName: senderRow?.displayName ?? senderUid,
+    senderName,
     content,
     createdAt: data.created_at,
   });

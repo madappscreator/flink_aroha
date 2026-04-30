@@ -191,6 +191,19 @@ export interface EndCallBody {
   durationSeconds: number;
 }
 
+/**
+ * @nullable
+ */
+export type EarningsSummaryKycStatus =
+  | (typeof EarningsSummaryKycStatus)[keyof typeof EarningsSummaryKycStatus]
+  | null;
+
+export const EarningsSummaryKycStatus = {
+  pending: "pending",
+  verified: "verified",
+  rejected: "rejected",
+} as const;
+
 export type WithdrawalRequestStatus =
   (typeof WithdrawalRequestStatus)[keyof typeof WithdrawalRequestStatus];
 
@@ -218,7 +231,58 @@ export interface EarningsSummary {
   totalCalls: number;
   weeklyEarnings: number;
   pendingWithdrawal: number;
+  kycVerified: boolean;
+  /** @nullable */
+  kycStatus: EarningsSummaryKycStatus;
+  firstWithdrawalCompleted: boolean;
+  /** Minimum coins required to request next withdrawal */
+  minimumCoinsRequired: number;
+  coinToInrRate: number;
   withdrawalHistory: WithdrawalRequest[];
+}
+
+export interface SubmitKycBody {
+  firebaseUid: string;
+  fullName: string;
+  bankAccountNumber: string;
+  ifscCode: string;
+  panNumber: string;
+  /** @nullable */
+  upiId?: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type KycStatusStatus =
+  | (typeof KycStatusStatus)[keyof typeof KycStatusStatus]
+  | null;
+
+export const KycStatusStatus = {
+  pending: "pending",
+  verified: "verified",
+  rejected: "rejected",
+} as const;
+
+export interface KycStatus {
+  firebaseUid: string;
+  submitted: boolean;
+  /** @nullable */
+  status: KycStatusStatus;
+  /** @nullable */
+  fullName?: string | null;
+  /** @nullable */
+  bankAccountNumber?: string | null;
+  /** @nullable */
+  ifscCode?: string | null;
+  /** @nullable */
+  upiId?: string | null;
+  /** @nullable */
+  panNumber?: string | null;
+  /** @nullable */
+  rejectionReason?: string | null;
+  /** @nullable */
+  createdAt?: string | null;
 }
 
 export interface WithdrawalRequestBody {
@@ -416,6 +480,10 @@ export type GetCallHistoryParams = {
 };
 
 export type GetEarningsSummaryParams = {
+  firebaseUid: string;
+};
+
+export type GetKycStatusParams = {
   firebaseUid: string;
 };
 

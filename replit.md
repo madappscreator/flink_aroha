@@ -91,10 +91,23 @@ In Firebase Console:
 
 ## Economics
 
-- Men purchase coins via Razorpay
-- Per-minute coin deduction during video calls (rate set by women)
-- Women earn 80% of coins charged; platform takes 20%
-- Coin → INR conversion: 1 coin = ₹0.10
+- Men purchase coins via Razorpay (purchase blocked server-side for `gender === "female"`).
+- Per-minute coin deduction during video calls (rate set by women).
+- Hosts (women) receive a host earnings share; platform retains the rest.
+- Coin → INR conversion: 1 coin = ₹0.78.
+
+## Withdrawal Rules
+
+- Female / host accounts only.
+- KYC + bank verification (PAN, account number, IFSC, optional UPI) required before withdrawal. Schema: `user_kyc` table; routes: `POST /api/kyc/submit`, `GET /api/kyc/status`. Statuses: `pending | verified | rejected`. Rejected submissions can be resubmitted; pending/verified cannot be edited.
+- Per-request minimum: first withdrawal ≥ 1500 coins; subsequent withdrawals ≥ ceil(₹500 / 0.78) = 642 coins.
+- One in-flight withdrawal at a time (409 if a `pending`/`processing` request already exists).
+- Coins are NOT deducted on request — only when an admin transitions the request to `completed`. Until then the wallet balance is untouched.
+
+## Messages
+
+- Supabase `messages` table persists `sender_name` and `receiver_name` so realtime listeners can render names without joining Postgres.
+- API falls back to inserting without `receiver_name` if the column hasn't been added to legacy tables (logs a startup warning with the SQL hint).
 
 ## Architecture
 

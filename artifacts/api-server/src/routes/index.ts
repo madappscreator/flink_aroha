@@ -10,6 +10,7 @@ import rewardsRouter from "./rewards";
 import giftsRouter from "./gifts";
 import referralRouter from "./referral";
 import randomCallRouter from "./random_call";
+import kycRouter from "./kyc";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(rewardsRouter);
 router.use(giftsRouter);
 router.use(referralRouter);
 router.use(randomCallRouter);
+router.use(kycRouter);
 
 export default router;

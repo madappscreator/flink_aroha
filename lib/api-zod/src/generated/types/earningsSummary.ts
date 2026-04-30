@@ -5,6 +5,7 @@
  * Dating + Video Calling API
  * OpenAPI spec version: 0.1.0
  */
+import type { EarningsSummaryKycStatus } from "./earningsSummaryKycStatus";
 import type { WithdrawalRequest } from "./withdrawalRequest";
 
 export interface EarningsSummary {
@@ -15,5 +16,12 @@ export interface EarningsSummary {
   totalCalls: number;
   weeklyEarnings: number;
   pendingWithdrawal: number;
+  kycVerified: boolean;
+  /** @nullable */
+  kycStatus: EarningsSummaryKycStatus;
+  firstWithdrawalCompleted: boolean;
+  /** Minimum coins required to request next withdrawal */
+  minimumCoinsRequired: number;
+  coinToInrRate: number;
   withdrawalHistory: WithdrawalRequest[];
 }

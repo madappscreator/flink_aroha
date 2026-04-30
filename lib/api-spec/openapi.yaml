@@ -322,6 +322,44 @@ paths:
               schema:
                 $ref: "#/components/schemas/WithdrawalRequest"
 
+  /kyc/submit:
+    post:
+      operationId: submitKyc
+      tags: [kyc]
+      summary: Submit KYC + bank verification details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitKycBody"
+      responses:
+        "200":
+          description: KYC submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycStatus"
+
+  /kyc/status:
+    get:
+      operationId: getKycStatus
+      tags: [kyc]
+      summary: Get current user's KYC status
+      parameters:
+        - name: firebaseUid
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: KYC status (or null if not submitted)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycStatus"
+
   /messages/conversations:
     get:
       operationId: getConversations
@@ -997,6 +1035,18 @@ components:
           type: integer
         pendingWithdrawal:
           type: integer
+        kycVerified:
+          type: boolean
+        kycStatus:
+          type: ["string", "null"]
+          enum: [pending, verified, rejected, null]
+        firstWithdrawalCompleted:
+          type: boolean
+        minimumCoinsRequired:
+          type: integer
+          description: Minimum coins required to request next withdrawal
+        coinToInrRate:
+          type: number
         withdrawalHistory:
           type: array
           items:
@@ -1009,7 +1059,64 @@ components:
         - totalCalls
         - weeklyEarnings
         - pendingWithdrawal
+        - kycVerified
+        - kycStatus
+        - firstWithdrawalCompleted
+        - minimumCoinsRequired
+        - coinToInrRate
         - withdrawalHistory
+
+    SubmitKycBody:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        fullName:
+          type: string
+        bankAccountNumber:
+          type: string
+        ifscCode:
+          type: string
+        panNumber:
+          type: string
+        upiId:
+          type: ["string", "null"]
+      required:
+        - firebaseUid
+        - fullName
+        - bankAccountNumber
+        - ifscCode
+        - panNumber
+
+    KycStatus:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        submitted:
+          type: boolean
+        status:
+          type: ["string", "null"]
+          enum: [pending, verified, rejected, null]
+        fullName:
+          type: ["string", "null"]
+        bankAccountNumber:
+          type: ["string", "null"]
+        ifscCode:
+          type: ["string", "null"]
+        upiId:
+          type: ["string", "null"]
+        panNumber:
+          type: ["string", "null"]
+        rejectionReason:
+          type: ["string", "null"]
+        createdAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - firebaseUid
+        - submitted
+        - status
 
     WithdrawalRequestBody:
       type: object

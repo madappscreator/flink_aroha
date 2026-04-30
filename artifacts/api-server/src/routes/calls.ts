@@ -240,7 +240,7 @@ router.post("/calls/end", async (req, res): Promise<void> => {
     });
   }
 
-  // Y earns 40%, platform keeps 60%
+  // Host earnings share (platform retains the remainder).
   const coinsEarned = Math.floor(actualCharge * HOST_EARNING_SHARE);
   if (coinsEarned > 0) {
     await db
@@ -255,7 +255,7 @@ router.post("/calls/end", async (req, res): Promise<void> => {
       firebaseUid: call.calleeUid,
       type: "credit",
       amount: coinsEarned,
-      description: `Video call earnings from ${call.callerName} (${minutes} min, 40% share)`,
+      description: `Video call earnings from ${call.callerName} (${minutes} min)`,
     });
   }
 

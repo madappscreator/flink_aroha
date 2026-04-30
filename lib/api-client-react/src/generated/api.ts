@@ -38,12 +38,14 @@ import type {
   GetDailyRewardStatusParams,
   GetEarningsSummaryParams,
   GetGiftHistoryParams,
+  GetKycStatusParams,
   GetMessagesParams,
   GetMyProfileParams,
   GetReferralInfoParams,
   GiftCatalogItem,
   GiftHistoryItem,
   HealthStatus,
+  KycStatus,
   Message,
   RandomMatchBody,
   RandomMatchResponse,
@@ -52,6 +54,7 @@ import type {
   SendGiftBody,
   SendGiftResponse,
   SendMessageBody,
+  SubmitKycBody,
   UploadUrlRequest,
   UploadUrlResponse,
   UpsertProfileBody,
@@ -1295,6 +1298,186 @@ export const useRequestWithdrawal = <
 > => {
   return useMutation(getRequestWithdrawalMutationOptions(options));
 };
+
+/**
+ * @summary Submit KYC + bank verification details
+ */
+export const getSubmitKycUrl = () => {
+  return `/api/kyc/submit`;
+};
+
+export const submitKyc = async (
+  submitKycBody: SubmitKycBody,
+  options?: RequestInit,
+): Promise<KycStatus> => {
+  return customFetch<KycStatus>(getSubmitKycUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(submitKycBody),
+  });
+};
+
+export const getSubmitKycMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitKyc>>,
+    TError,
+    { data: BodyType<SubmitKycBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitKyc>>,
+  TError,
+  { data: BodyType<SubmitKycBody> },
+  TContext
+> => {
+  const mutationKey = ["submitKyc"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitKyc>>,
+    { data: BodyType<SubmitKycBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return submitKyc(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitKycMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitKyc>>
+>;
+export type SubmitKycMutationBody = BodyType<SubmitKycBody>;
+export type SubmitKycMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Submit KYC + bank verification details
+ */
+export const useSubmitKyc = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitKyc>>,
+    TError,
+    { data: BodyType<SubmitKycBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitKyc>>,
+  TError,
+  { data: BodyType<SubmitKycBody> },
+  TContext
+> => {
+  return useMutation(getSubmitKycMutationOptions(options));
+};
+
+/**
+ * @summary Get current user's KYC status
+ */
+export const getGetKycStatusUrl = (params: GetKycStatusParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/kyc/status?${stringifiedParams}`
+    : `/api/kyc/status`;
+};
+
+export const getKycStatus = async (
+  params: GetKycStatusParams,
+  options?: RequestInit,
+): Promise<KycStatus> => {
+  return customFetch<KycStatus>(getGetKycStatusUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetKycStatusQueryKey = (params?: GetKycStatusParams) => {
+  return [`/api/kyc/status`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetKycStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getKycStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetKycStatusParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getKycStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetKycStatusQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getKycStatus>>> = ({
+    signal,
+  }) => getKycStatus(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getKycStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetKycStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getKycStatus>>
+>;
+export type GetKycStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get current user's KYC status
+ */
+
+export function useGetKycStatus<
+  TData = Awaited<ReturnType<typeof getKycStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetKycStatusParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getKycStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetKycStatusQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get all conversations for a user

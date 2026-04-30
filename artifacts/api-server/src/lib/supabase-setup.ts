@@ -19,11 +19,16 @@ export async function ensureSupabaseTables(): Promise<void> {
   //   sender_uid TEXT NOT NULL,
   //   receiver_uid TEXT NOT NULL,
   //   sender_name TEXT,
+  //   receiver_name TEXT,
   //   content TEXT NOT NULL,
   //   created_at TIMESTAMPTZ DEFAULT NOW()
   // );
   // ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
   // CREATE POLICY "Allow all" ON messages FOR ALL USING (true) WITH CHECK (true);
+  //
+  // If the table existed before sender_name/receiver_name were introduced, run:
+  //   ALTER TABLE messages ADD COLUMN IF NOT EXISTS sender_name TEXT;
+  //   ALTER TABLE messages ADD COLUMN IF NOT EXISTS receiver_name TEXT;
 
   const { error } = await supabase.from("messages").select("id").limit(1);
 
@@ -32,7 +37,31 @@ export async function ensureSupabaseTables(): Promise<void> {
       { error: error.message },
       "Messages table not ready — please create it in Supabase dashboard"
     );
-  } else {
-    logger.info("Supabase messages table is ready");
+    return;
   }
+
+  // Probe for the new columns so operators see clear startup logs if a
+  // migration is still needed. We don't fail startup either way — the
+  // /messages/send route falls back to writing only sender_name.
+  const { error: senderProbe } = await supabase
+    .from("messages")
+    .select("sender_name")
+    .limit(1);
+  if (senderProbe && /sender_name/i.test(senderProbe.message)) {
+    logger.warn(
+      "messages.sender_name column missing — run: ALTER TABLE messages ADD COLUMN IF NOT EXISTS sender_name TEXT;"
+    );
+  }
+
+  const { error: receiverProbe } = await supabase
+    .from("messages")
+    .select("receiver_name")
+    .limit(1);
+  if (receiverProbe && /receiver_name/i.test(receiverProbe.message)) {
+    logger.warn(
+      "messages.receiver_name column missing — run: ALTER TABLE messages ADD COLUMN IF NOT EXISTS receiver_name TEXT;"
+    );
+  }
+
+  logger.info("Supabase messages table is ready");
 }

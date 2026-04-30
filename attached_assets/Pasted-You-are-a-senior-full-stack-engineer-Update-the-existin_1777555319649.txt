@@ -1,0 +1,190 @@
+You are a senior full-stack engineer.
+
+Update the existing application with the following fixes and feature changes. Do NOT break existing working flows.
+
+====================================
+1. FIX: sender_name NOT SAVING
+====================================
+
+Issue:
+- Messages table has sender_name column but values are NULL
+
+Fix:
+
+1. On message creation:
+   - Fetch sender profile using sender_uid
+   - Extract name
+   - Store in sender_name field
+
+2. Update API:
+   POST /messages/send
+
+Payload:
+{
+  sender_uid,
+  receiver_uid,
+  content
+}
+
+Backend logic:
+- Query profile table using sender_uid
+- Set sender_name = profile.name
+- Insert message with sender_name
+
+3. Add fallback:
+- If name not found → use "User"
+
+4. Optional improvement:
+- Also add receiver_name for faster UI rendering
+
+====================================
+2. FEMALE USER (Y ROLE) FLOW UPDATE
+====================================
+
+Requirement:
+- Female users should NOT see coin purchase
+- They only earn and withdraw
+
+Changes:
+
+1. UI:
+- Hide:
+  - Buy coins section
+- Show:
+  - Earnings dashboard
+  - Withdraw button
+
+2. Backend:
+- Restrict purchase API:
+  - If role = Y → block purchase
+
+====================================
+3. WITHDRAWAL SYSTEM (Y USERS)
+====================================
+
+Rules:
+
+- First withdrawal:
+  - Minimum: 1500 coins
+
+- After first withdrawal:
+  - Minimum: coins equivalent to ₹500
+
+- Convert coins → INR using system rate
+
+====================================
+4. KYC + BANK VERIFICATION
+====================================
+
+Create new model:
+
+UserKYC:
+- user_id
+- full_name
+- bank_account_number
+- ifsc_code
+- upi_id (optional)
+- pan_number
+- status (pending / verified / rejected)
+- created_at
+
+Features:
+
+1. API:
+- POST /kyc/submit
+- GET /kyc/status
+
+2. Rules:
+- User must complete KYC before withdrawal
+- Admin verifies manually (initial version)
+
+3. Validation:
+- Ensure required fields are filled
+- Prevent duplicate submissions
+
+====================================
+5. WITHDRAWAL REQUEST SYSTEM
+====================================
+
+Model:
+
+WithdrawalRequest:
+- id
+- user_id
+- coins_requested
+- amount_inr
+- status (pending, approved, rejected)
+- created_at
+
+Flow:
+
+1. User clicks withdraw:
+   - Check:
+     - KYC verified
+     - Coins >= minimum
+   - Create withdrawal request
+
+2. Deduct coins ONLY after approval
+
+3. Admin:
+   - Approves → process payout
+   - Rejects → no deduction
+
+====================================
+6. REMOVE COMMISSION DISPLAY
+====================================
+
+Issue:
+- Showing "40% share" in transaction UI
+
+Fix:
+
+1. Backend:
+- Do NOT send commission % in API response
+
+2. Frontend:
+- Update transaction text:
+
+FROM:
+"Video call earnings (2 min, 40% share)"
+
+TO:
+"Video call earnings (2 min)"
+
+3. Keep commission logic internally (no UI exposure)
+
+====================================
+7. TRANSACTION DISPLAY CLEANUP
+====================================
+
+Ensure transaction messages are:
+
+- Clean
+- User-friendly
+- No internal logic exposure
+
+Examples:
+
++36 → "Video call earnings (2 min)"
++1 → "Daily login reward"
+-25 → "Call charge (1 min)"
+
+====================================
+8. SAFETY CHECKS
+====================================
+
+- Ensure:
+  - No direct wallet updates (ledger only)
+  - Withdrawal cannot be triggered twice
+  - Role-based access enforced
+
+====================================
+DELIVER:
+====================================
+
+- Updated APIs
+- Updated models
+- Fix for sender_name issue
+- Withdrawal + KYC flow
+- Clean transaction display
+- Role-based UI behavior

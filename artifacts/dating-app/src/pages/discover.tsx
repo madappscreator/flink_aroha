@@ -56,14 +56,15 @@ export default function Discover() {
       const match = await findMatch.mutateAsync({ data: { firebaseUid: user.uid } });
       const params = new URLSearchParams({
         token: match.token,
-        channel: match.channelName,
-        appId: match.appId,
         callId: match.callId,
+        agoraUid: String(match.agoraUid),
         peerName: match.peerName,
+        peerUid: match.peerUid,
         random: "1",
         maxSeconds: String(match.durationSeconds),
       });
-      setLocation(`/call/${match.peerUid}?${params.toString()}`);
+      if (match.peerPhoto) params.set("peerPhoto", match.peerPhoto);
+      setLocation(`/call/${match.channelName}?${params.toString()}`);
     } catch (err: unknown) {
       const e = err as { response?: { status?: number } };
       if (e.response?.status === 404) {

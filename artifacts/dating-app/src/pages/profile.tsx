@@ -56,7 +56,15 @@ export default function Profile() {
           channelName: `${user.uid.slice(0, 10)}_${profile.firebaseUid.slice(0, 10)}_${Date.now().toString(36)}`,
         },
       });
-      setLocation(`/call/${res.channelName}?token=${res.token}&callId=${res.callId}`);
+      const params = new URLSearchParams({
+        token: res.token,
+        callId: res.callId,
+        agoraUid: String(res.agoraUid),
+        peerName: res.peerName,
+        peerUid: profile.firebaseUid,
+      });
+      if (res.peerPhoto) params.set("peerPhoto", res.peerPhoto);
+      setLocation(`/call/${res.channelName}?${params.toString()}`);
     } catch (error) {
       toast({ title: "Call failed", description: "Could not initiate call. Please try again.", variant: "destructive" });
       setIsCalling(false);

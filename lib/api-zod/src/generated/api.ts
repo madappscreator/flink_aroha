@@ -252,6 +252,13 @@ export const GetCallTokenResponse = zod.object({
   channelName: zod.string(),
   appId: zod.string(),
   callId: zod.string(),
+  agoraUid: zod
+    .number()
+    .describe(
+      "Numeric Agora UID the caller must use when joining the channel. Must match the uid the token was built for.",
+    ),
+  peerName: zod.string(),
+  peerPhoto: zod.string().nullish(),
 });
 
 /**
@@ -554,6 +561,11 @@ export const FindRandomCallMatchResponse = zod.object({
   channelName: zod.string(),
   appId: zod.string(),
   callId: zod.string(),
+  agoraUid: zod
+    .number()
+    .describe(
+      "Numeric Agora UID the caller must use when joining the channel. Must match the uid the token was built for.",
+    ),
   peerUid: zod.string(),
   peerName: zod.string(),
   peerPhoto: zod.string().nullish(),

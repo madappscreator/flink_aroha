@@ -1,0 +1,165 @@
+Update the existing dating app with the following new systems. Do NOT redesign from scratch—extend current models, APIs, and flows safely.
+
+========================
+1. SUBSCRIPTION SYSTEM
+========================
+
+Plans:
+- Flame Plus
+- Flame Gold
+- Flame Elite
+
+Fields:
+- user_id
+- plan_name
+- start_date
+- end_date
+- status
+
+Benefits:
+- Extra daily random call tickets
+- Coin discount (10% / 15% / 20%)
+- Daily bonus coins (small, controlled)
+- Video call cards (Gold/Elite)
+- Profile boost flag
+- VIP badge flag
+- Priority matching flag
+
+Logic:
+- On subscription activation → assign benefits
+- On expiry → remove benefits
+- Ensure benefits DO NOT replace coin usage (only enhance)
+
+APIs:
+- GET /subscriptions/plans
+- POST /subscriptions/subscribe
+- GET /subscriptions/me
+
+========================
+2. DAILY REWARD SYSTEM
+========================
+
+Features:
+- First login bonus (fixed coins)
+- Daily login reward:
+  - Day 1–6: 1–3 coins
+  - Day 7: 3 video call cards
+
+Fields:
+- last_login_date
+- login_streak
+
+Rules:
+- One claim per day
+- Reset streak if missed
+- Store reward history
+
+========================
+3. CALLING CARDS SYSTEM
+========================
+
+Types:
+- Random Call Ticket (daily/free)
+- Video Call Card (reward/subscription)
+
+Fields:
+- user_id
+- card_type
+- quantity
+- expiry_date
+
+Rules:
+- Deduct on usage
+- Not convertible to coins
+- Expiry supported
+
+========================
+4. RANDOM CALL SYSTEM
+========================
+
+Rules:
+- Match opposite gender only
+- Duration: 20–30 seconds
+- Uses:
+  - Free daily limit OR
+  - Random call ticket
+
+Restrictions:
+- No coin deduction
+- No host earnings
+- Auto disconnect
+
+========================
+5. PRIVATE CALL SYSTEM (UPDATE)
+========================
+
+- Base price: 45 coins/min
+- Increase by +10 coins per host level
+
+Add:
+- Subscription discount applied at billing time
+- Optional connection fee support
+
+========================
+6. GIFT SYSTEM
+========================
+
+Gift catalog:
+- Like (5 coins)
+- Heart (10 coins)
+- Rose (25 coins)
+- Premium (50–500 coins)
+
+Logic:
+- Deduct from sender
+- Credit 40% to host
+- Platform keeps margin
+
+APIs:
+- POST /gifts/send
+- GET /gifts/catalog
+
+========================
+7. REFERRAL SYSTEM
+========================
+
+Features:
+- Unique referral code per user
+- Apply during signup
+
+Rewards:
+- Referrer: coins (e.g., 50)
+- New user: coins (e.g., 20)
+
+Anti-abuse:
+- One device limit
+- Reward only after first purchase or call
+
+========================
+8. LEVEL SYSTEM (UPDATE)
+========================
+
+- Level based on:
+  - Login streak
+  - Call duration
+  - Spending (X)
+  - Earnings (Y)
+
+Host impact:
+- +10 coins/min per level
+- Priority in matching
+
+========================
+9. DATA SAFETY
+========================
+
+- All wallet changes via ledger only
+- No direct balance mutation
+- Idempotent payment handling
+- Validate all inputs
+
+Deliver:
+- Updated models
+- APIs
+- Business logic
+- Migration-safe changes

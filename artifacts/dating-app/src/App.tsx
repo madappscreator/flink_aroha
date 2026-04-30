@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth-context";
+import { IncomingCallProvider } from "@/lib/incoming-call";
 import { ThemeProvider } from "@/components/theme-provider";
 
 // Pages
@@ -58,7 +59,9 @@ function App() {
         <AuthProvider>
           <TooltipProvider>
             <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Router />
+              <IncomingCallProvider>
+                <Router />
+              </IncomingCallProvider>
             </WouterRouter>
             <Toaster />
           </TooltipProvider>

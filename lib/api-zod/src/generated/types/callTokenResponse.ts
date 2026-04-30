@@ -11,4 +11,9 @@ export interface CallTokenResponse {
   channelName: string;
   appId: string;
   callId: string;
+  /** Numeric Agora UID the caller must use when joining the channel. Must match the uid the token was built for. */
+  agoraUid: number;
+  peerName: string;
+  /** @nullable */
+  peerPhoto?: string | null;
 }

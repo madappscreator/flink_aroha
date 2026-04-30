@@ -1,0 +1,114 @@
+You are a real-time systems engineer.
+
+We have a bug in the calling system:
+
+ISSUE:
+- Caller initiates call
+- UI shows "Connecting"
+- Receiver does NOT receive any incoming call event
+
+Stack:
+- VideoSDK for calling
+- Backend manages call session + token
+- Frontend handles signaling
+
+TASK:
+Identify and fix the issue step-by-step.
+
+========================
+1. CHECK SIGNALING FLOW
+========================
+
+Verify:
+- Is call invitation sent to receiver?
+- Is there a real-time channel (WebSocket / Supabase / Firebase) for call events?
+
+Ensure:
+- Caller triggers "incoming_call" event
+- Receiver subscribes to that event
+
+========================
+2. RECEIVER SIDE CHECK
+========================
+
+- Is receiver listening for incoming calls?
+- Is event handler registered correctly?
+- Is user marked as "online"?
+
+========================
+3. TOKEN GENERATION
+========================
+
+Verify:
+- Token generated for BOTH users
+- Same room/session ID used
+- Token not expired
+
+========================
+4. SESSION CREATION
+========================
+
+- Ensure CallSession is created before joining
+- Both users use SAME session ID
+
+========================
+5. FRONTEND FLOW
+========================
+
+Caller:
+- create session
+- send invite
+- wait
+
+Receiver:
+- receive event
+- show incoming call UI
+- accept → join session
+
+========================
+6. COMMON FAILURE CASES
+========================
+
+Check for:
+- Missing real-time event
+- Wrong user_id mapping
+- Receiver not subscribed
+- Token mismatch
+- Room ID mismatch
+- Network/firewall issues
+
+========================
+7. ADD DEBUG LOGS
+========================
+
+Add logs:
+- Call initiated
+- Event sent
+- Event received
+- Token created
+- User joined
+
+========================
+8. FIX IMPLEMENTATION
+========================
+
+If missing signaling:
+- Implement real-time event using Supabase or Firebase
+
+Event structure:
+{
+  type: "incoming_call",
+  caller_id: "...",
+  receiver_id: "...",
+  session_id: "...",
+  token: "..."
+}
+
+========================
+DELIVER:
+========================
+
+- Root cause
+- Exact fix
+- Updated backend + frontend flow
+- Debug logs added

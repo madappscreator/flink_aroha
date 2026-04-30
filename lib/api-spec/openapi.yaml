@@ -908,11 +908,20 @@ components:
           type: string
         callId:
           type: string
+        agoraUid:
+          type: integer
+          description: Numeric Agora UID the caller must use when joining the channel. Must match the uid the token was built for.
+        peerName:
+          type: string
+        peerPhoto:
+          type: ["string", "null"]
       required:
         - token
         - channelName
         - appId
         - callId
+        - agoraUid
+        - peerName
 
     CallRecord:
       type: object
@@ -1327,6 +1336,9 @@ components:
           type: string
         callId:
           type: string
+        agoraUid:
+          type: integer
+          description: Numeric Agora UID the caller must use when joining the channel. Must match the uid the token was built for.
         peerUid:
           type: string
         peerName:
@@ -1343,6 +1355,7 @@ components:
         - channelName
         - appId
         - callId
+        - agoraUid
         - peerUid
         - peerName
         - durationSeconds

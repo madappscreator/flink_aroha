@@ -7,11 +7,32 @@ import {
   GetCallTokenBody,
   EndCallBody,
 } from "@workspace/api-zod";
+import { broadcastIncomingCall } from "../lib/signaling";
 
 const router: IRouter = Router();
 
 // Y earns 40%, platform keeps 60%
 const HOST_EARNING_SHARE = 0.4;
+
+function buildAgoraToken(
+  appId: string,
+  appCertificate: string,
+  channelName: string,
+  uid: number,
+  ttlSeconds: number
+): string {
+  const currentTimestamp = Math.floor(Date.now() / 1000);
+  const privilegeExpiredTs = currentTimestamp + ttlSeconds;
+  return RtcTokenBuilder.buildTokenWithUid(
+    appId,
+    appCertificate,
+    channelName,
+    uid,
+    RtcRole.PUBLISHER,
+    privilegeExpiredTs,
+    privilegeExpiredTs
+  );
+}
 
 router.post("/calls/token", async (req, res): Promise<void> => {
   const parsed = GetCallTokenBody.safeParse(req.body);
@@ -21,6 +42,7 @@ router.post("/calls/token", async (req, res): Promise<void> => {
   }
 
   const { callerFirebaseUid, calleeFirebaseUid, channelName } = parsed.data;
+  req.log.info({ callerFirebaseUid, calleeFirebaseUid, channelName }, "Call initiated");
 
   const appId = process.env.AGORA_APP_ID;
   const appCertificate = process.env.AGORA_APP_CERTIFICATE;
@@ -52,20 +74,15 @@ router.post("/calls/token", async (req, res): Promise<void> => {
     return;
   }
 
-  const uid = Math.floor(Math.random() * 100000);
-  const expirationTimeInSeconds = 3600;
-  const currentTimestamp = Math.floor(Date.now() / 1000);
-  const privilegeExpiredTs = currentTimestamp + expirationTimeInSeconds;
+  // Generate two distinct numeric Agora UIDs — one per participant.
+  // Token MUST be built for the same uid that client.join() uses, otherwise
+  // Agora rejects the join silently and no one connects.
+  const callerAgoraUid = Math.floor(Math.random() * 90000) + 10000;
+  const calleeAgoraUid = Math.floor(Math.random() * 90000) + 100000;
 
-  const token = RtcTokenBuilder.buildTokenWithUid(
-    appId,
-    appCertificate,
-    channelName,
-    uid,
-    RtcRole.PUBLISHER,
-    privilegeExpiredTs,
-    privilegeExpiredTs
-  );
+  const callerToken = buildAgoraToken(appId, appCertificate, channelName, callerAgoraUid, 3600);
+  const calleeToken = buildAgoraToken(appId, appCertificate, channelName, calleeAgoraUid, 3600);
+  req.log.info({ channelName, callerAgoraUid, calleeAgoraUid }, "Tokens generated");
 
   const [callRecord] = await db
     .insert(callRecordsTable)
@@ -85,11 +102,29 @@ router.post("/calls/token", async (req, res): Promise<void> => {
     })
     .returning();
 
+  // Notify the receiver via Supabase Realtime broadcast on their user channel.
+  // The IncomingCallProvider on the client must be subscribed to `user:{firebaseUid}`.
+  await broadcastIncomingCall(calleeFirebaseUid, {
+    callId: String(callRecord.id),
+    channelName,
+    appId,
+    agoraToken: calleeToken,
+    agoraUid: calleeAgoraUid,
+    callerUid: callerFirebaseUid,
+    callerName: caller.displayName,
+    callerPhoto: caller.photoUrl,
+    isRandom: false,
+    maxDurationSeconds: null,
+  });
+
   res.json({
-    token,
+    token: callerToken,
     channelName,
     appId,
     callId: String(callRecord.id),
+    agoraUid: callerAgoraUid,
+    peerName: callee.displayName,
+    peerPhoto: callee.photoUrl,
   });
 });
 

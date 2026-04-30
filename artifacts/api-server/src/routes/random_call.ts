@@ -3,10 +3,31 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { RtcTokenBuilder, RtcRole } from "agora-token";
 import { db, usersTable, callRecordsTable } from "@workspace/db";
 import { FindRandomCallMatchBody } from "@workspace/api-zod";
+import { broadcastIncomingCall } from "../lib/signaling";
 
 const router: IRouter = Router();
 
 const RANDOM_CALL_DURATION_SECONDS = 30;
+
+function buildAgoraToken(
+  appId: string,
+  appCertificate: string,
+  channelName: string,
+  uid: number,
+  ttlSeconds: number
+): string {
+  const currentTimestamp = Math.floor(Date.now() / 1000);
+  const privilegeExpiredTs = currentTimestamp + ttlSeconds;
+  return RtcTokenBuilder.buildTokenWithUid(
+    appId,
+    appCertificate,
+    channelName,
+    uid,
+    RtcRole.PUBLISHER,
+    privilegeExpiredTs,
+    privilegeExpiredTs
+  );
+}
 
 function todayUtc(): string {
   return new Date().toISOString().slice(0, 10);
@@ -94,20 +115,11 @@ router.post("/random-call/match", async (req, res): Promise<void> => {
   }
 
   const channelName = `random-${parsed.data.firebaseUid.slice(0, 6)}-${Date.now()}`;
-  const uid = Math.floor(Math.random() * 100000);
-  const expirationTimeInSeconds = 300;
-  const currentTimestamp = Math.floor(Date.now() / 1000);
-  const privilegeExpiredTs = currentTimestamp + expirationTimeInSeconds;
-
-  const token = RtcTokenBuilder.buildTokenWithUid(
-    appId,
-    appCertificate,
-    channelName,
-    uid,
-    RtcRole.PUBLISHER,
-    privilegeExpiredTs,
-    privilegeExpiredTs
-  );
+  const callerAgoraUid = Math.floor(Math.random() * 90000) + 10000;
+  const calleeAgoraUid = Math.floor(Math.random() * 90000) + 100000;
+  const callerToken = buildAgoraToken(appId, appCertificate, channelName, callerAgoraUid, 600);
+  const calleeToken = buildAgoraToken(appId, appCertificate, channelName, calleeAgoraUid, 600);
+  req.log.info({ channelName, callerAgoraUid, calleeAgoraUid, peerUid: peer.firebaseUid }, "Random match: tokens generated");
 
   const [callRecord] = await db
     .insert(callRecordsTable)
@@ -127,11 +139,26 @@ router.post("/random-call/match", async (req, res): Promise<void> => {
     })
     .returning();
 
+  // Notify the peer via Supabase Realtime broadcast
+  await broadcastIncomingCall(peer.firebaseUid, {
+    callId: String(callRecord.id),
+    channelName,
+    appId,
+    agoraToken: calleeToken,
+    agoraUid: calleeAgoraUid,
+    callerUid: parsed.data.firebaseUid,
+    callerName: me.displayName,
+    callerPhoto: me.photoUrl,
+    isRandom: true,
+    maxDurationSeconds: RANDOM_CALL_DURATION_SECONDS,
+  });
+
   res.json({
-    token,
+    token: callerToken,
     channelName,
     appId,
     callId: String(callRecord.id),
+    agoraUid: callerAgoraUid,
     peerUid: peer.firebaseUid,
     peerName: peer.displayName,
     peerPhoto: peer.photoUrl,

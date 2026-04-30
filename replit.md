@@ -19,6 +19,7 @@ A full-stack dating and video calling app where men purchase coins and spend the
 - **Random Call**: 30-second video call match with a random online woman
 - **Messaging**: Real-time chat via Supabase subscriptions
 - **Call History**: Both genders view past calls
+- **Call Signaling**: Supabase Realtime broadcast on `user:{firebaseUid}` channel — `incoming_call` event ringing modal (accept/decline) + `call_declined` event back to caller. Server generates two distinct numeric Agora UIDs (caller + callee) and matching tokens; client must `join()` with the same numeric uid the token was built for, otherwise Agora silently rejects.
 
 ## Stack
 

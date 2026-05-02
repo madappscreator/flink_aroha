@@ -6,11 +6,12 @@ import {
   useGetDailyRewardStatus,
   useClaimDailyReward,
   useFindRandomCallMatch,
+  useGetKycStatus,
 } from "@workspace/api-client-react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MapPin, Video, Gift, Sparkles, Shuffle, Loader2, Clock, Star } from "lucide-react";
+import { MapPin, Video, Gift, Sparkles, Shuffle, Loader2, Clock, Star, ShieldAlert, ShieldQuestion, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolvePhotoUrl } from "@/lib/photo-url";
 import { useToast } from "@/hooks/use-toast";
@@ -51,6 +52,14 @@ export default function Discover() {
     { query: { enabled: !!user?.uid } }
   );
   const isFemale = profile?.gender === "female";
+
+  // KYC status — only fetched for female hosts
+  const { data: kycData } = useGetKycStatus(
+    { firebaseUid: user?.uid || "" },
+    { query: { enabled: !!user?.uid && isFemale } }
+  );
+  const kycStatus    = (kycData as { status?: string | null } | undefined)?.status ?? null;
+  const kycSubmitted = (kycData as { submitted?: boolean } | undefined)?.submitted ?? false;
 
   // ── Fetch cooldown status from server ────────────────────────────────────
   useEffect(() => {
@@ -221,6 +230,69 @@ export default function Discover() {
           {isFemale ? "Users looking to connect." : "Find someone worth your time."}
         </p>
       </div>
+
+      {/* ── KYC gate banner for female hosts ─────────────────────────── */}
+      {isFemale && (() => {
+        if (kycStatus === "verified") return null;
+        if (kycStatus === "pending") {
+          return (
+            <Card className="border-yellow-500/30 bg-yellow-500/5">
+              <CardContent className="p-4 flex items-center gap-3">
+                <ShieldQuestion className="w-5 h-5 text-yellow-500 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm">KYC Under Review</p>
+                  <p className="text-xs text-muted-foreground">
+                    Our team is reviewing your details. You'll be able to receive calls once approved.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        }
+        if (kycStatus === "rejected") {
+          return (
+            <Card className="border-destructive/40 bg-destructive/5">
+              <CardContent className="p-4 flex items-center gap-3">
+                <ShieldAlert className="w-5 h-5 text-destructive shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm">KYC Rejected</p>
+                  <p className="text-xs text-muted-foreground mb-2">
+                    Your KYC was rejected. Please resubmit with correct details to start receiving calls.
+                  </p>
+                  <Button size="sm" variant="destructive" className="rounded-full" onClick={() => setLocation("/earnings")}>
+                    Resubmit KYC
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        }
+        // Not submitted yet — show full gate prompt
+        return (
+          <Card className="border-primary/30 bg-primary/5">
+            <CardContent className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <p className="font-bold">Verify your identity to earn</p>
+                  <p className="text-sm text-muted-foreground">
+                    Complete KYC to start receiving calls and get paid for your time.
+                  </p>
+                </div>
+              </div>
+              <Button
+                className="rounded-full shrink-0"
+                style={{ background: "linear-gradient(90deg,#FF8A00,#FF3D6D)" }}
+                onClick={() => setLocation("/earnings")}
+              >
+                Submit KYC
+              </Button>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Daily reward banner */}
       {rewardStatus?.canClaim && (

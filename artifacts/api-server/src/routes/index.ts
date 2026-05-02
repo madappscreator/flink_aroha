@@ -13,6 +13,7 @@ import randomCallRouter from "./random_call";
 import kycRouter from "./kyc";
 import adminRouter from "./admin";
 import ratingsRouter from "./ratings";
+import guestCallRouter from "./guest_call";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(randomCallRouter);
 router.use(kycRouter);
 router.use(adminRouter);
 router.use(ratingsRouter);
+router.use(guestCallRouter);
 
 export default router;

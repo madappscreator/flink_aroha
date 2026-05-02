@@ -185,7 +185,7 @@ export default function UsersPage() {
         </p>
 
         <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
-          <Link href="/auth/login">
+          <Link href="/guest-call">
             <button
               onClick={() => trackEvent("cta_click", { source: "users_hero", cta: "start_free" })}
               style={{

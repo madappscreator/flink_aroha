@@ -34,6 +34,7 @@ import RateCall from "@/pages/rate-call";
 import Notifications from "@/pages/notifications";
 import PrivacySafety from "@/pages/privacy-safety";
 import HelpSupport from "@/pages/help-support";
+import GuestCall from "@/pages/guest-call";
 
 const queryClient = new QueryClient();
 
@@ -50,6 +51,7 @@ function Router() {
       <Route path="/auth/login" component={Login} />
       <Route path="/onboarding" component={Onboarding} />
       <Route path="/age-gate" component={AgeGate} />
+      <Route path="/guest-call" component={GuestCall} />
       <Route path="/call/:channelName" component={Call} />
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/rate-call" component={RateCall} />

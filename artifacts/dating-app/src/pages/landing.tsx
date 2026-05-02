@@ -172,13 +172,13 @@ export default function Landing() {
         </p>
 
         <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
-          <Link href="/auth/login">
+          <Link href="/guest-call">
             <button
               onClick={() => trackEvent("cta_click", { source: "landing_hero", cta: "start_free_call" })}
               style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 800, padding: "1rem 2rem", borderRadius: 999, fontSize: 16, cursor: "pointer", boxShadow: "0 8px 32px rgba(255,61,109,0.4)", transition: "transform 0.2s" }}
               onMouseOver={(e) => (e.currentTarget.style.transform = "translateY(-2px)")}
               onMouseOut={(e) => (e.currentTarget.style.transform = "translateY(0)")}>
-              Start Free Call →
+              Try Free Call →
             </button>
           </Link>
           <Link href="/hosts">
@@ -310,11 +310,11 @@ export default function Landing() {
           <p style={{ color: "rgba(255,255,255,0.5)", marginBottom: "2rem", fontSize: 16 }}>
             Join thousands of people already using Flink Aroha. Free to sign up.
           </p>
-          <Link href="/auth/login">
+          <Link href="/guest-call">
             <button
               onClick={() => trackEvent("cta_click", { source: "landing_bottom", cta: "get_started" })}
               style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 800, padding: "1rem 2.5rem", borderRadius: 999, fontSize: 18, cursor: "pointer", boxShadow: "0 8px 32px rgba(255,61,109,0.4)" }}>
-              Start Free Call →
+              Try Free Call →
             </button>
           </Link>
           <Link href="/hosts">

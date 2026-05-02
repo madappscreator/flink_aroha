@@ -1,11 +1,12 @@
 import { Router, type IRouter } from "express";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { RtcTokenBuilder, RtcRole } from "agora-token";
 import {
   db,
   usersTable,
   callRecordsTable,
   randomCallCooldownsTable,
+  userKycTable,
 } from "@workspace/db";
 import { FindRandomCallMatchBody } from "@workspace/api-zod";
 import { broadcastIncomingCall } from "../lib/signaling";
@@ -260,6 +261,16 @@ router.post("/random-call/match", async (req, res): Promise<void> => {
   // ── Find candidates (fetch more to allow declined-pair filtering) ─────────
   const oppositeGender = me.gender === "female" ? "male" : "female";
 
+  // When a male user is calling, only surface KYC-verified female hosts.
+  // Female hosts calling male users have no KYC requirement.
+  const kycVerifiedFemaleUids =
+    me.gender === "male"
+      ? db
+          .select({ firebaseUid: userKycTable.firebaseUid })
+          .from(userKycTable)
+          .where(eq(userKycTable.status, "verified"))
+      : null;
+
   const candidates = await db
     .select()
     .from(usersTable)
@@ -267,7 +278,10 @@ router.post("/random-call/match", async (req, res): Promise<void> => {
       and(
         eq(usersTable.gender, oppositeGender),
         eq(usersTable.isOnline, true),
-        ne(usersTable.firebaseUid, parsed.data.firebaseUid)
+        ne(usersTable.firebaseUid, parsed.data.firebaseUid),
+        kycVerifiedFemaleUids
+          ? inArray(usersTable.firebaseUid, kycVerifiedFemaleUids)
+          : undefined
       )
     )
     .orderBy(sql`random()`)

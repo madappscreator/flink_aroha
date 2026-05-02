@@ -161,7 +161,9 @@ export default function Onboarding() {
       // Persist DOB in Firestore so the app can enforce age verification
       // for all future sessions.
       await saveUserDob(user.uid, formData.dob);
-      setLocation("/discover");
+      // Female hosts are redirected to Earnings to complete KYC before they
+      // can start receiving calls and payments.
+      setLocation(formData.gender === "female" ? "/earnings" : "/discover");
     } catch (error) {
       toast({ title: "Failed to save profile", variant: "destructive" });
     }

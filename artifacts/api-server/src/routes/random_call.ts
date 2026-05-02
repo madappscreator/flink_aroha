@@ -235,15 +235,15 @@ router.post("/random-call/match", async (req, res): Promise<void> => {
 
   // ── Req 1: Server-side daily card enforcement ─────────────────────────────
   const today = todayUtc();
-  const dailyCardKey = `random-${today}`;
-  const usedFreeToday = me.lastClaimDate === dailyCardKey;
+  const usedFreeToday = me.lastRandomCardDate === today;
   let cardUsed: "randomCallCard" | "videoCallCard";
 
   if (!usedFreeToday && me.randomCallCards <= 0) {
-    // Grant 1 free card and mark it as claimed for today
+    // Grant 1 free card and mark it as claimed for today using a dedicated column
+    // (never touches lastClaimDate which belongs exclusively to the streak reward system)
     await db
       .update(usersTable)
-      .set({ randomCallCards: 1, lastClaimDate: dailyCardKey })
+      .set({ randomCallCards: 1, lastRandomCardDate: today })
       .where(eq(usersTable.firebaseUid, parsed.data.firebaseUid));
     me.randomCallCards = 1;
   }

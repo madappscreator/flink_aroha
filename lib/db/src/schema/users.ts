@@ -28,6 +28,7 @@ export const usersTable = pgTable("users", {
   totalCalls: integer("total_calls").notNull().default(0),
   loginStreak: integer("login_streak").notNull().default(0),
   lastClaimDate: text("last_claim_date"),
+  lastRandomCardDate: text("last_random_card_date"),
   randomCallCards: integer("random_call_cards").notNull().default(0),
   videoCallCards: integer("video_call_cards").notNull().default(0),
   referralCode: text("referral_code"),

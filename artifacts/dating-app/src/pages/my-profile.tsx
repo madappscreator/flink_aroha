@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   MapPin, Edit2, LogOut, Video, Star, Users,
-  ChevronRight, Shield, Bell, HelpCircle, Copy, Share2, Gift,
+  ChevronRight, Shield, Bell, HelpCircle, Copy, Share2, Gift, Ban,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { resolvePhotoUrl } from "@/lib/photo-url";
@@ -85,6 +85,13 @@ export default function MyProfile() {
       description: "Update your info & photos",
       action: () => setLocation("/profile/edit"),
       highlight: true,
+    },
+    {
+      icon: Ban,
+      label: "Blocked Users",
+      description: "Manage who you've blocked",
+      action: () => setLocation("/blocked-users"),
+      highlight: false,
     },
     {
       icon: Bell,

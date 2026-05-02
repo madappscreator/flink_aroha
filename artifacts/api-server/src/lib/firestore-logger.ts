@@ -1,3 +1,31 @@
+const projectId = process.env.FIREBASE_PROJECT_ID;
+const apiKey = process.env.FIREBASE_API_KEY;
+const BASE = projectId
+  ? `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`
+  : null;
+function keyParam() { return apiKey ? `?key=${apiKey}` : ""; }
+
+/**
+ * Check if `senderUid` has been blocked by `receiverUid` using Firestore REST API.
+ * Returns false on any error (fail-open) so a Firestore outage never silently
+ * breaks messaging — the content filter remains the primary safety layer.
+ */
+export async function checkUserBlocked(
+  receiverUid: string,
+  senderUid: string
+): Promise<boolean> {
+  if (!BASE || !apiKey) return false;
+  try {
+    const res = await fetch(
+      `${BASE}/users/${receiverUid}/blocked_users/${senderUid}${keyParam()}`,
+      { method: "GET" }
+    );
+    return res.ok; // 200 = document exists (blocked); 404 = not blocked
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Logs blocked message attempts to Postgres (via Drizzle) and auto-flags
  * users who accumulate 3+ violations within a 24-hour window.

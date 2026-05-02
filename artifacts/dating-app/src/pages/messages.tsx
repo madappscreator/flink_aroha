@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { format } from "date-fns";
 import { MessageSquare, Send, ChevronLeft, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import BlockReportMenu from "@/components/block-report-menu";
 
 export default function Messages() {
   const { user } = useAuth();
@@ -127,10 +128,17 @@ export default function Messages() {
               {activeReceiverName.charAt(0)}
             </div>
           )}
-          <div>
+          <div className="flex-1 min-w-0">
             <p className="font-semibold text-base leading-tight">{activeReceiverName}</p>
             <p className="text-xs text-green-500">Active now</p>
           </div>
+          <BlockReportMenu
+            targetUid={activeReceiverUid}
+            targetName={activeReceiverName}
+            targetPhoto={activeReceiverPhoto}
+            variant="chat"
+            onBlock={closeConversation}
+          />
         </div>
 
         {/* Messages */}

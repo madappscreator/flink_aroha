@@ -12,6 +12,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { resolvePhotoUrl } from "@/lib/photo-url";
+import BlockReportMenu from "@/components/block-report-menu";
 
 export default function Profile() {
   const { userId } = useParams<{ userId: string }>();
@@ -136,6 +137,15 @@ export default function Profile() {
         >
           <ArrowLeft className="w-5 h-5" />
         </Button>
+        {!isMyProfile && (
+          <BlockReportMenu
+            targetUid={profile.firebaseUid}
+            targetName={profile.displayName}
+            targetPhoto={profile.photoUrl ?? undefined}
+            variant="profile"
+            onBlock={() => setLocation("/discover")}
+          />
+        )}
 
         {profile.photoUrl ? (
           <div className="w-full h-[55vh] md:h-[65vh] overflow-hidden">

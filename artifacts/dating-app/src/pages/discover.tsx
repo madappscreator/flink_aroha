@@ -13,21 +13,31 @@ import { MapPin, Video, Gift, Sparkles, Shuffle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolvePhotoUrl } from "@/lib/photo-url";
 import { useToast } from "@/hooks/use-toast";
+import { useState, useEffect } from "react";
+import { getBlockedUserIds } from "@/lib/firestore";
 
 export default function Discover() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!user) return;
+    getBlockedUserIds(user.uid).then((ids) => setBlockedIds(new Set(ids)));
+  }, [user]);
 
   const { data: profile, isLoading: profileLoading, refetch: refetchProfile } = useGetMyProfile(
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid } }
   );
 
-  const { data: users, isLoading } = useDiscoverUsers(
+  const { data: rawUsers, isLoading } = useDiscoverUsers(
     { firebaseUid: user?.uid || "", page: 1, limit: 20 },
     { query: { enabled: !!user?.uid } }
   );
+
+  const users = rawUsers?.filter((u) => !blockedIds.has(u.firebaseUid));
 
   const { data: rewardStatus, refetch: refetchReward } = useGetDailyRewardStatus(
     { firebaseUid: user?.uid || "" },

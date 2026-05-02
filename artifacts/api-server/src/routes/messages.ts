@@ -9,7 +9,7 @@ import {
   SendMessageBody,
 } from "@workspace/api-zod";
 import { filterContent, BLOCK_MESSAGE } from "../lib/content-filter";
-import { logBlockedMessage } from "../lib/firestore-logger";
+import { logBlockedMessage, checkUserBlocked } from "../lib/firestore-logger";
 
 const router: IRouter = Router();
 
@@ -166,6 +166,16 @@ router.post("/messages/send", async (req, res): Promise<void> => {
 
   const { senderUid, receiverUid, content } = parsed.data;
 
+  // ── Block check ───────────────────────────────────────────────────────────
+  // Reject silently if the receiver has blocked the sender.
+  const senderIsBlocked = await checkUserBlocked(receiverUid, senderUid);
+  if (senderIsBlocked) {
+    // Return 200 to avoid leaking block status to the sender.
+    res.status(200).json({ blocked: true });
+    return;
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
   // ── Content filter ────────────────────────────────────────────────────────
   // Run before any DB/Supabase work so blocked messages are never saved.
   const filterResult = filterContent(content);
@@ -174,7 +184,7 @@ router.post("/messages/send", async (req, res): Promise<void> => {
       { senderUid, reason: filterResult.reason, match: filterResult.matchedText },
       "Message blocked by content filter"
     );
-    // Fire-and-forget: log to Firestore, auto-flag user at 3+ attempts/24h.
+    // Fire-and-forget: log to Postgres, auto-flag user at 3+ attempts/24h.
     logBlockedMessage({
       userId: senderUid,
       content,

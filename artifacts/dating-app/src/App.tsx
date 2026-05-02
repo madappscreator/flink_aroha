@@ -22,6 +22,7 @@ import History from "@/pages/history";
 import NotFound from "@/pages/not-found";
 import Layout from "@/components/layout";
 import AgeGate from "@/pages/age-gate";
+import BlockedUsers from "@/pages/blocked-users";
 
 const queryClient = new QueryClient();
 
@@ -46,6 +47,7 @@ function Router() {
             <Route path="/earnings" component={Earnings} />
             <Route path="/messages" component={Messages} />
             <Route path="/history" component={History} />
+            <Route path="/blocked-users" component={BlockedUsers} />
             <Route component={NotFound} />
           </Switch>
         </Layout>

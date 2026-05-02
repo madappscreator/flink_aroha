@@ -1,15 +1,41 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
-import { useEndCall } from "@workspace/api-client-react";
-import AgoraRTC, { IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack } from "agora-rtc-sdk-ng";
+import {
+  useEndCall,
+  useGetMyProfile,
+  useGetCoinPackages,
+  useCreateCoinOrder,
+} from "@workspace/api-client-react";
+import AgoraRTC, {
+  IAgoraRTCClient,
+  ICameraVideoTrack,
+  IMicrophoneAudioTrack,
+} from "agora-rtc-sdk-ng";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { PhoneOff, Video, VideoOff, Mic, MicOff, Loader2 } from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  PhoneOff,
+  Video,
+  VideoOff,
+  Mic,
+  MicOff,
+  Loader2,
+  AlertTriangle,
+  Coins,
+  Zap,
+} from "lucide-react";
 import { ENV } from "@/lib/env";
 import { useToast } from "@/hooks/use-toast";
 import { useCallSignaling } from "@/lib/incoming-call";
 import { resolvePhotoUrl } from "@/lib/photo-url";
+import { useRazorpay } from "@/hooks/use-razorpay";
 
 export default function Call() {
   const { channelName } = useParams<{ channelName: string }>();
@@ -17,40 +43,135 @@ export default function Call() {
   const { user } = useAuth();
   const { toast } = useToast();
   const { onCallDeclined } = useCallSignaling();
+  const { openCheckout } = useRazorpay();
 
-  // URL params (parsed once on mount, stable for effect deps)
+  // ── URL params (stable, parsed once on mount) ───────────────────────────
   const params = useRef<URLSearchParams>(new URLSearchParams(window.location.search));
-  const token = params.current.get("token") || "";
-  const callId = params.current.get("callId") || "";
-  const agoraUid = parseInt(params.current.get("agoraUid") || "0", 10);
-  const peerName = params.current.get("peerName") || "";
-  const peerPhoto = params.current.get("peerPhoto") || "";
-  const isRandom = params.current.get("random") === "1";
-  const maxSeconds = parseInt(params.current.get("maxSeconds") || "0", 10);
+  const token       = params.current.get("token") || "";
+  const callId      = params.current.get("callId") || "";
+  const agoraUid    = parseInt(params.current.get("agoraUid") || "0", 10);
+  const peerName    = params.current.get("peerName") || "";
+  const peerPhoto   = params.current.get("peerPhoto") || "";
+  const isRandom    = params.current.get("random") === "1";
+  const maxSeconds  = parseInt(params.current.get("maxSeconds") || "0", 10);
+  const callRate    = parseInt(params.current.get("callRate") || "45", 10); // coins/min
 
-  const [client, setClient] = useState<IAgoraRTCClient | null>(null);
+  // ── Agora state ──────────────────────────────────────────────────────────
+  const [client, setClient]               = useState<IAgoraRTCClient | null>(null);
   const [localAudioTrack, setLocalAudioTrack] = useState<IMicrophoneAudioTrack | null>(null);
   const [localVideoTrack, setLocalVideoTrack] = useState<ICameraVideoTrack | null>(null);
-  const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
+  const [hasRemoteVideo, setHasRemoteVideo]   = useState(false);
   const [hasRemoteJoined, setHasRemoteJoined] = useState(false);
+  const [isMuted, setIsMuted]             = useState(false);
+  const [isVideoOff, setIsVideoOff]       = useState(false);
+  const [duration, setDuration]           = useState(0);
+  const [hasJoined, setHasJoined]         = useState(false);
 
-  const [isMuted, setIsMuted] = useState(false);
-  const [isVideoOff, setIsVideoOff] = useState(false);
-  const [duration, setDuration] = useState(0);
-  const [hasJoined, setHasJoined] = useState(false);
-
-  const localVideoRef = useRef<HTMLDivElement>(null);
+  const localVideoRef  = useRef<HTMLDivElement>(null);
   const remoteVideoRef = useRef<HTMLDivElement>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const endingRef = useRef(false);
+  const timerRef       = useRef<ReturnType<typeof setInterval> | null>(null);
+  const endingRef      = useRef(false);
 
+  // ── Balance / low-balance state ──────────────────────────────────────────
+  const [latestBalance, setLatestBalance]       = useState<number | null>(null);
+  const [callStartBalance, setCallStartBalance] = useState<number | null>(null);
+  const [showTopUpSheet, setShowTopUpSheet]     = useState(false);
+  const [countdown, setCountdown]               = useState<number | null>(null);
+  const [ranOutOfCoins, setRanOutOfCoins]        = useState(false);
+  const [processingPkg, setProcessingPkg]       = useState<string | null>(null);
+
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Poll balance every 30 s (enables top-up detection mid-call)
+  const { data: myProfile, refetch: refetchProfile } = useGetMyProfile(
+    { firebaseUid: user?.uid || "" },
+    { query: { enabled: !!user?.uid, refetchInterval: 30_000, staleTime: 0 } }
+  );
+  const { data: packages } = useGetCoinPackages();
+  const createOrder = useCreateCoinOrder();
   const endCallMutation = useEndCall();
 
-  // Listen for "call_declined" from the receiver
+  // Capture initial balance the moment the call is joined
+  useEffect(() => {
+    if (myProfile?.coinBalance != null) {
+      setLatestBalance(myProfile.coinBalance);
+    }
+  }, [myProfile?.coinBalance]);
+
+  useEffect(() => {
+    if (hasJoined && callStartBalance === null && latestBalance !== null) {
+      setCallStartBalance(latestBalance);
+    }
+  }, [hasJoined, latestBalance, callStartBalance]);
+
+  // ── Derived balance metrics (only for paid, non-random calls) ───────────
+  const trackBalance = !isRandom && callRate > 0 && callStartBalance !== null && latestBalance !== null;
+  // Server hasn't deducted yet (deducts on end). Simulate local spend.
+  const simulatedCoins = trackBalance
+    ? Math.max(0, latestBalance - (duration / 60) * callRate)
+    : null;
+  const timeRemainingSeconds = simulatedCoins !== null
+    ? Math.floor((simulatedCoins / callRate) * 60)
+    : null;
+  const timeRemainingMins = timeRemainingSeconds !== null
+    ? Math.floor(timeRemainingSeconds / 60)
+    : null;
+
+  const showLowBanner =
+    trackBalance &&
+    hasJoined &&
+    !ranOutOfCoins &&
+    timeRemainingSeconds !== null &&
+    timeRemainingSeconds <= 180 &&   // ≤ 3 min
+    timeRemainingSeconds > 0 &&
+    countdown === null;
+
+  // ── Countdown + auto-disconnect when balance hits 0 ─────────────────────
+  useEffect(() => {
+    if (
+      !trackBalance ||
+      !hasJoined ||
+      timeRemainingSeconds === null ||
+      timeRemainingSeconds > 0 ||
+      countdown !== null ||
+      endingRef.current ||
+      ranOutOfCoins
+    ) return;
+
+    // Start 10-second countdown
+    setCountdown(10);
+    countdownRef.current = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev === null || prev <= 1) {
+          clearInterval(countdownRef.current!);
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1_000);
+  }, [timeRemainingSeconds, trackBalance, hasJoined, countdown, ranOutOfCoins]);
+
+  // When countdown finishes → end the call
+  useEffect(() => {
+    if (countdown === null && timeRemainingSeconds === 0 && hasJoined && !endingRef.current && !ranOutOfCoins) {
+      // countdown just completed (timer cleared itself → null)
+      handleEndCall(false, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countdown]);
+
+  // If balance is topped up during countdown → cancel it
+  useEffect(() => {
+    if (timeRemainingSeconds !== null && timeRemainingSeconds > 0 && countdown !== null) {
+      clearInterval(countdownRef.current!);
+      setCountdown(null);
+    }
+  }, [timeRemainingSeconds, countdown]);
+
+  // ── Peer declined listener ────────────────────────────────────────────────
   useEffect(() => {
     const off = onCallDeclined((p) => {
       if (p.callId !== callId) return;
-      console.log("[Call] Peer declined", p);
       toast({
         title: "Call declined",
         description: `${peerName || "User"} declined the call.`,
@@ -62,91 +183,60 @@ export default function Call() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callId, peerName]);
 
-  // Auto-end after max duration (random calls)
+  // ── Auto-end after max duration (random calls) ───────────────────────────
   useEffect(() => {
     if (!maxSeconds || !hasJoined) return;
     if (duration >= maxSeconds) {
-      console.log("[Call] Max duration reached, ending");
       handleEndCall();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [duration, maxSeconds, hasJoined]);
 
+  // ── Agora init ────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!channelName || !token || !user || !agoraUid) {
-      console.warn("[Call] Missing required params", {
-        hasChannel: !!channelName,
-        hasToken: !!token,
-        hasUser: !!user,
-        agoraUid,
-      });
-      return;
-    }
+    if (!channelName || !token || !user || !agoraUid) return;
 
     const initAgora = async () => {
-      console.log("[Call] Initializing Agora", { channelName, agoraUid, callId });
       const agoraClient = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
       setClient(agoraClient);
 
-      agoraClient.on("user-joined", (remoteUser) => {
-        console.log("[Call] user-joined", remoteUser.uid);
-        setHasRemoteJoined(true);
-      });
+      agoraClient.on("user-joined", () => setHasRemoteJoined(true));
 
       agoraClient.on("user-published", async (remoteUser, mediaType) => {
-        console.log("[Call] user-published", remoteUser.uid, mediaType);
         await agoraClient.subscribe(remoteUser, mediaType);
         if (mediaType === "video") {
           setHasRemoteVideo(true);
-          const remoteVideoTrack = remoteUser.videoTrack;
-          if (remoteVideoRef.current && remoteVideoTrack) {
-            remoteVideoTrack.play(remoteVideoRef.current);
+          if (remoteVideoRef.current && remoteUser.videoTrack) {
+            remoteUser.videoTrack.play(remoteVideoRef.current);
           }
         }
-        if (mediaType === "audio") {
-          const remoteAudioTrack = remoteUser.audioTrack;
-          remoteAudioTrack?.play();
-        }
+        if (mediaType === "audio") remoteUser.audioTrack?.play();
       });
 
-      agoraClient.on("user-unpublished", (remoteUser, mediaType) => {
-        console.log("[Call] user-unpublished", remoteUser.uid, mediaType);
+      agoraClient.on("user-unpublished", (_u, mediaType) => {
         if (mediaType === "video") setHasRemoteVideo(false);
       });
 
-      agoraClient.on("user-left", (remoteUser) => {
-        console.log("[Call] user-left", remoteUser.uid);
+      agoraClient.on("user-left", () => {
         setHasRemoteJoined(false);
         setHasRemoteVideo(false);
-        if (hasJoined && !endingRef.current) {
-          handleEndCall();
-        }
+        if (hasJoined && !endingRef.current) handleEndCall();
       });
 
       try {
-        // CRITICAL: must join with the SAME numeric uid the token was built for.
         await agoraClient.join(ENV.AGORA_APP_ID || "", channelName, token, agoraUid);
-        console.log("[Call] Joined channel as uid", agoraUid);
         setHasJoined(true);
 
         const audioTrack = await AgoraRTC.createMicrophoneAudioTrack();
         const videoTrack = await AgoraRTC.createCameraVideoTrack();
-
         setLocalAudioTrack(audioTrack);
         setLocalVideoTrack(videoTrack);
-
         await agoraClient.publish([audioTrack, videoTrack]);
-        console.log("[Call] Published local tracks");
 
-        if (localVideoRef.current) {
-          videoTrack.play(localVideoRef.current);
-        }
+        if (localVideoRef.current) videoTrack.play(localVideoRef.current);
 
-        timerRef.current = setInterval(() => {
-          setDuration((prev) => prev + 1);
-        }, 1000);
+        timerRef.current = setInterval(() => setDuration((d) => d + 1), 1_000);
       } catch (error) {
-        console.error("[Call] Agora init error", error);
         toast({
           title: "Could not connect call",
           description: String((error as Error)?.message || error),
@@ -157,69 +247,144 @@ export default function Call() {
     };
 
     initAgora();
-
-    return () => {
-      cleanup();
-    };
+    return cleanup;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelName, token, user, agoraUid]);
 
+  // ── Helpers ───────────────────────────────────────────────────────────────
   const cleanup = async () => {
     if (timerRef.current) clearInterval(timerRef.current);
+    if (countdownRef.current) clearInterval(countdownRef.current);
     localAudioTrack?.close();
     localVideoTrack?.close();
     if (client && hasJoined) {
-      try {
-        await client.unpublish();
-        await client.leave();
-      } catch (e) {
-        // ignore cleanup errors
-      }
+      try { await client.unpublish(); await client.leave(); } catch {}
     }
   };
 
-  const handleEndCall = async (skipReport = false) => {
+  const handleEndCall = async (skipReport = false, ranOut = false) => {
     if (endingRef.current) return;
     endingRef.current = true;
     await cleanup();
     if (callId && !skipReport) {
       try {
-        await endCallMutation.mutateAsync({
-          data: { callId, durationSeconds: duration },
-        });
-      } catch (e) {
-        // ignore
-      }
+        await endCallMutation.mutateAsync({ data: { callId, durationSeconds: duration } });
+      } catch {}
     }
-    setLocation("/discover");
+    if (ranOut) {
+      setRanOutOfCoins(true);
+    } else {
+      setLocation("/discover");
+    }
+  };
+
+  const handleTopUp = async (packageId: string) => {
+    if (!user) return;
+    setProcessingPkg(packageId);
+    try {
+      const order = await createOrder.mutateAsync({
+        data: { firebaseUid: user.uid, packageId },
+      });
+      await openCheckout({ ...order, firebaseUid: user.uid }, async () => {
+        await refetchProfile();
+        setShowTopUpSheet(false);
+        toast({ title: "Coins added!", description: "You're all set — keep calling." });
+      });
+    } catch {
+      toast({ title: "Payment failed", variant: "destructive" });
+    } finally {
+      setProcessingPkg(null);
+    }
   };
 
   const toggleMic = () => {
-    if (localAudioTrack) {
-      localAudioTrack.setMuted(!isMuted);
-      setIsMuted(!isMuted);
-    }
+    if (localAudioTrack) { localAudioTrack.setMuted(!isMuted); setIsMuted(!isMuted); }
   };
-
   const toggleVideo = () => {
-    if (localVideoTrack) {
-      localVideoTrack.setMuted(!isVideoOff);
-      setIsVideoOff(!isVideoOff);
-    }
+    if (localVideoTrack) { localVideoTrack.setMuted(!isVideoOff); setIsVideoOff(!isVideoOff); }
   };
-
-  const formatDuration = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-  };
+  const formatDuration = (s: number) =>
+    `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 
   const remainingSeconds = maxSeconds > 0 ? Math.max(0, maxSeconds - duration) : null;
   const resolvedPeerPhoto = peerPhoto ? resolvePhotoUrl(peerPhoto) : undefined;
 
+  // Quick top-up packages: cheapest 3
+  const topupPackages = packages
+    ? [...packages].sort((a, b) => a.priceInr - b.priceInr).slice(0, 3)
+    : [];
+
+  // ── Ran-out screen ────────────────────────────────────────────────────────
+  if (ranOutOfCoins) {
+    return (
+      <div className="fixed inset-0 bg-black z-50 flex flex-col items-center justify-center p-8 gap-6 text-white">
+        <div className="text-center">
+          <div className="w-20 h-20 rounded-full bg-orange-500/20 flex items-center justify-center mx-auto mb-5">
+            <Coins className="w-10 h-10 text-orange-400" />
+          </div>
+          <h2 className="text-2xl font-bold mb-2">Your coins ran out</h2>
+          <p className="text-white/60 text-sm">Top up to call {peerName || "again"}.</p>
+        </div>
+
+        <div className="w-full max-w-sm space-y-3">
+          {topupPackages.map((pkg) => (
+            <button
+              key={pkg.id}
+              onClick={() => handleTopUp(pkg.id)}
+              disabled={!!processingPkg}
+              className="w-full flex items-center justify-between bg-white/10 hover:bg-white/20 transition-colors rounded-2xl px-5 py-4 border border-white/10"
+            >
+              <div className="text-left">
+                <p className="font-bold text-lg">{pkg.coins + pkg.bonusCoins} coins</p>
+                {pkg.bonusCoins > 0 && (
+                  <p className="text-xs text-orange-400">+{pkg.bonusCoins} bonus</p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {processingPkg === pkg.id ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-white/60" />
+                ) : (
+                  <span className="text-lg font-bold text-orange-400">₹{pkg.priceInr}</span>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <Button
+          variant="ghost"
+          className="text-white/50 hover:text-white/80"
+          onClick={() => setLocation("/discover")}
+        >
+          Back to Discover
+        </Button>
+      </div>
+    );
+  }
+
+  // ── Active call screen ────────────────────────────────────────────────────
   return (
     <div className="fixed inset-0 bg-black z-50 flex flex-col">
-      {/* Remote Video (Full Screen) */}
+      {/* ── Low balance banner ── */}
+      {showLowBanner && (
+        <div className="absolute top-0 left-0 right-0 z-20 bg-orange-500/95 backdrop-blur-sm px-4 py-2.5 flex items-center justify-between gap-3 shadow-lg">
+          <p className="text-white text-sm font-medium flex items-center gap-2 min-w-0 truncate">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            {timeRemainingMins === 0
+              ? "Less than 1 minute left — top up now!"
+              : `Only ${timeRemainingMins} min left — top up to keep talking.`}
+          </p>
+          <Button
+            size="sm"
+            className="shrink-0 bg-white text-orange-600 hover:bg-orange-50 rounded-full text-xs font-bold px-3 h-8 border-0"
+            onClick={() => setShowTopUpSheet(true)}
+          >
+            Top Up
+          </Button>
+        </div>
+      )}
+
+      {/* ── Remote Video (full screen) ── */}
       <div className="flex-1 relative">
         <div
           ref={remoteVideoRef}
@@ -251,23 +416,50 @@ export default function Call() {
           )}
         </div>
 
-        {/* Local Video (Floating) */}
+        {/* Local video (floating) */}
         <div
           ref={localVideoRef}
           className="absolute top-6 right-6 w-24 h-36 md:w-32 md:h-48 bg-zinc-800 rounded-xl overflow-hidden border-2 border-white/20 shadow-2xl z-10"
+          style={{ top: showLowBanner ? "56px" : "24px" }}
         />
 
-        {/* Top Bar Info */}
-        <div className="absolute top-6 left-6 z-10 bg-black/40 backdrop-blur-md rounded-full px-4 py-2 border border-white/10 flex items-center gap-3">
+        {/* Top bar info */}
+        <div
+          className="absolute left-6 z-10 bg-black/40 backdrop-blur-md rounded-full px-4 py-2 border border-white/10 flex items-center gap-3"
+          style={{ top: showLowBanner ? "64px" : "24px" }}
+        >
           <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
           <span className="text-white font-mono">{formatDuration(duration)}</span>
           {remainingSeconds !== null && (
             <span className="text-white/70 text-xs">· {remainingSeconds}s left</span>
           )}
+          {timeRemainingSeconds !== null && !isRandom && (
+            <span className="text-white/70 text-xs">
+              · {timeRemainingMins}:{String(timeRemainingSeconds % 60).padStart(2, "0")} left
+            </span>
+          )}
         </div>
+
+        {/* ── 10-second countdown overlay ── */}
+        {countdown !== null && (
+          <div className="absolute inset-0 z-30 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-6 px-8 text-center">
+            <div className="space-y-1">
+              <p className="text-white/80 text-lg font-medium">Call ending in</p>
+              <p className="text-white text-7xl font-bold tabular-nums leading-none">{countdown}</p>
+              <p className="text-white/60 text-sm">seconds</p>
+            </div>
+            <Button
+              className="bg-orange-500 hover:bg-orange-600 text-white rounded-full px-8 h-12 text-base font-semibold gap-2 shadow-lg"
+              onClick={() => { setShowTopUpSheet(true); }}
+            >
+              <Zap className="w-4 h-4" />
+              Quick Top Up to Continue
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Controls Bar */}
+      {/* ── Controls bar ── */}
       <div className="h-24 bg-gradient-to-t from-black to-transparent flex items-center justify-center gap-6 pb-6 px-6">
         <Button
           variant="outline"
@@ -297,6 +489,57 @@ export default function Call() {
           {isVideoOff ? <VideoOff className="w-6 h-6" /> : <Video className="w-6 h-6" />}
         </Button>
       </div>
+
+      {/* ── Quick Top Up bottom sheet ── */}
+      <Sheet open={showTopUpSheet} onOpenChange={setShowTopUpSheet}>
+        <SheetContent side="bottom" className="rounded-t-3xl pb-8">
+          <SheetHeader className="mb-5">
+            <SheetTitle className="flex items-center gap-2 text-xl">
+              <Zap className="w-5 h-5 text-orange-500" />
+              Quick Top Up
+            </SheetTitle>
+            {timeRemainingSeconds !== null && (
+              <p className="text-sm text-muted-foreground text-left">
+                {timeRemainingSeconds <= 0
+                  ? "Your balance has run out."
+                  : `You have ~${timeRemainingMins}m ${timeRemainingSeconds % 60}s left at current balance.`}
+              </p>
+            )}
+          </SheetHeader>
+
+          <div className="space-y-3">
+            {topupPackages.map((pkg) => (
+              <button
+                key={pkg.id}
+                onClick={() => handleTopUp(pkg.id)}
+                disabled={!!processingPkg}
+                className="w-full flex items-center justify-between bg-muted/50 hover:bg-muted transition-colors rounded-2xl px-5 py-4 border border-border"
+              >
+                <div className="text-left">
+                  <p className="font-bold text-lg">{pkg.coins} coins</p>
+                  {pkg.bonusCoins > 0 && (
+                    <p className="text-xs text-orange-500 font-medium">+{pkg.bonusCoins} bonus</p>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    ≈ {Math.floor((pkg.coins + pkg.bonusCoins) / callRate)} more minutes
+                  </p>
+                </div>
+                <div className="text-right">
+                  {processingPkg === pkg.id ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                  ) : (
+                    <span className="text-xl font-bold text-orange-500">₹{pkg.priceInr}</span>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+
+          <p className="text-xs text-muted-foreground text-center mt-5">
+            The call stays active while you top up.
+          </p>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

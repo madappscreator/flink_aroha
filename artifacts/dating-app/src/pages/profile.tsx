@@ -63,6 +63,7 @@ export default function Profile() {
         agoraUid: String(res.agoraUid),
         peerName: res.peerName,
         peerUid: profile.firebaseUid,
+        callRate: String(profile.effectiveCallRate ?? 45),
       });
       if (res.peerPhoto) params.set("peerPhoto", res.peerPhoto);
       setLocation(`/call/${res.channelName}?${params.toString()}`);

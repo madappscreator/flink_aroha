@@ -785,6 +785,9 @@ components:
           type: number
         ratingCount:
           type: integer
+        lastSeen:
+          type: ["string", "null"]
+          format: date-time
         createdAt:
           type: string
           format: date-time

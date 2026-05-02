@@ -168,7 +168,7 @@ export default function MyProfile() {
           {[
             { label: "Calls", value: profile.totalCalls ?? 0, icon: Video },
             { label: "Coins", value: profile.coinBalance ?? 0, icon: Star },
-            { label: "Online", value: profile.isOnline ? "Now" : "Offline", icon: Users },
+            { label: "Status", value: profile.isOnline ? "Online" : "Offline", icon: Users },
           ].map(({ label, value, icon: Icon }) => (
             <Card key={label} className="border-none bg-muted/30">
               <CardContent className="p-4 flex flex-col items-center gap-1">

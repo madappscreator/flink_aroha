@@ -46,6 +46,7 @@ export const GetMyProfileResponse = zod.object({
   referredBy: zod.string().nullish(),
   avgRating: zod.number(),
   ratingCount: zod.number(),
+  lastSeen: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -91,6 +92,7 @@ export const UpsertProfileResponse = zod.object({
   referredBy: zod.string().nullish(),
   avgRating: zod.number(),
   ratingCount: zod.number(),
+  lastSeen: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -126,6 +128,7 @@ export const GetUserByIdResponse = zod.object({
   referredBy: zod.string().nullish(),
   avgRating: zod.number(),
   ratingCount: zod.number(),
+  lastSeen: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -166,6 +169,7 @@ export const DiscoverUsersResponseItem = zod.object({
   referredBy: zod.string().nullish(),
   avgRating: zod.number(),
   ratingCount: zod.number(),
+  lastSeen: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
 });
 export const DiscoverUsersResponse = zod.array(DiscoverUsersResponseItem);

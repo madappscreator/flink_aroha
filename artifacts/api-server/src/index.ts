@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { ensureSupabaseTables } from "./lib/supabase-setup";
 import { startBillingTicker } from "./lib/billing-ticker";
+import { startZombieGuard } from "./lib/zombie-guard";
 
 const rawPort = process.env["PORT"];
 
@@ -30,4 +31,7 @@ app.listen(port, async (err) => {
   // for each active call, and signals the client to disconnect when balance
   // reaches zero by updating the Firestore call session status.
   startBillingTicker();
+
+  // Reset zombie online sessions (stuck >4 h without activity).
+  startZombieGuard();
 });

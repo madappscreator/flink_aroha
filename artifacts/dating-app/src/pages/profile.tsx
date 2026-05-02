@@ -1,4 +1,5 @@
 import { useParams, useLocation } from "wouter";
+import { formatLastSeen } from "@/lib/utils";
 import { useGetUserById, useGetCallToken, useGetMyProfile } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -216,7 +217,9 @@ export default function Profile() {
               Online Now
             </Badge>
           ) : (
-            <Badge variant="secondary" className="rounded-full px-3">Offline</Badge>
+            <Badge variant="secondary" className="rounded-full px-3">
+              {formatLastSeen(false, profile.lastSeen)}
+            </Badge>
           )}
           <Badge variant="secondary" className="capitalize rounded-full px-3">{profile.gender}</Badge>
           {profile.totalCalls > 0 && (

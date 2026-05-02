@@ -39,5 +39,7 @@ export interface UserProfile {
   referredBy?: string | null;
   avgRating: number;
   ratingCount: number;
+  /** @nullable */
+  lastSeen?: Date | null;
   createdAt: Date;
 }

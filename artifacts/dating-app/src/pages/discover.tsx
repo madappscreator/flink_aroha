@@ -1,4 +1,5 @@
 import { useAuth } from "@/lib/auth-context";
+import { formatLastSeen } from "@/lib/utils";
 import {
   useDiscoverUsers,
   useGetMyProfile,
@@ -319,6 +320,11 @@ export default function Discover() {
                       <p className="text-white/80 text-sm flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5" />
                         {u.location}
+                      </p>
+                    )}
+                    {!u.isOnline && u.lastSeen && (
+                      <p className="text-white/50 text-xs mt-0.5">
+                        {formatLastSeen(false, u.lastSeen)}
                       </p>
                     )}
                   </div>

@@ -13,6 +13,7 @@ import {
   UpsertProfileBody,
 } from "@workspace/api-zod";
 import { recordReferralSignup } from "../lib/firestore-referrals";
+import { updateFirestoreOnlineStatus } from "../lib/firestore-users";
 
 const router: IRouter = Router();
 
@@ -42,9 +43,10 @@ async function generateUniqueReferralCode(seed: string): Promise<string> {
 function serializeUser(user: User) {
   return {
     ...user,
-    id: String(user.id),
+    id:               String(user.id),
     effectiveCallRate: effectiveCallRate(user.level),
-    createdAt: user.createdAt.toISOString(),
+    createdAt:        user.createdAt.toISOString(),
+    lastSeen:         user.lastSeen?.toISOString() ?? null,
   };
 }
 
@@ -213,6 +215,31 @@ router.get("/users/:userId", async (req, res): Promise<void> => {
   }
 
   res.json(serializeUser(user));
+});
+
+// ── PATCH /users/:uid/presence ─────────────────────────────────────────────
+// Called by the client's RTDB presence hook to mirror online status to
+// Postgres and Firestore. Equivalent to a Cloud Function on RTDB writes.
+router.patch("/users/:uid/presence", async (req, res): Promise<void> => {
+  const uid    = String(req.params.uid);
+  const { online } = req.body as { online?: unknown };
+
+  if (typeof online !== "boolean") {
+    res.status(400).json({ error: "online must be a boolean" });
+    return;
+  }
+
+  const now = new Date();
+
+  await db
+    .update(usersTable)
+    .set({ isOnline: online, lastSeen: now })
+    .where(eq(usersTable.firebaseUid, uid));
+
+  // Mirror to Firestore (non-fatal)
+  updateFirestoreOnlineStatus(uid, online, now.toISOString()).catch(() => {});
+
+  res.json({ ok: true });
 });
 
 router.get("/stats/dashboard", async (_req, res): Promise<void> => {

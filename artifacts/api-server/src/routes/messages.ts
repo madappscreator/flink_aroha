@@ -8,6 +8,8 @@ import {
   GetMessagesQueryParams,
   SendMessageBody,
 } from "@workspace/api-zod";
+import { filterContent, BLOCK_MESSAGE } from "../lib/content-filter";
+import { logBlockedMessage } from "../lib/firestore-logger";
 
 const router: IRouter = Router();
 
@@ -163,6 +165,26 @@ router.post("/messages/send", async (req, res): Promise<void> => {
   }
 
   const { senderUid, receiverUid, content } = parsed.data;
+
+  // ── Content filter ────────────────────────────────────────────────────────
+  // Run before any DB/Supabase work so blocked messages are never saved.
+  const filterResult = filterContent(content);
+  if (filterResult.blocked) {
+    req.log.warn(
+      { senderUid, reason: filterResult.reason, match: filterResult.matchedText },
+      "Message blocked by content filter"
+    );
+    // Fire-and-forget: log to Firestore, auto-flag user at 3+ attempts/24h.
+    logBlockedMessage({
+      userId: senderUid,
+      content,
+      reason: filterResult.reason,
+    });
+    res.status(403).json({ error: BLOCK_MESSAGE });
+    return;
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
   const supabase = getSupabase();
 
   // Resolve sender + receiver display names from Postgres so we can persist

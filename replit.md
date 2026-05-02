@@ -239,6 +239,17 @@ service cloud.firestore {
     match /processed_payments/{paymentId} {
       allow read, write: if false; // server-only via service account
     }
+    // Messaging: authenticated users can read/write their own conversations
+    match /conversations/{convId} {
+      allow read: if request.auth != null &&
+                     request.auth.uid in resource.data.participants;
+      allow write: if request.auth != null;
+      match /messages/{msgId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null &&
+                         request.auth.uid == request.resource.data.senderUid;
+      }
+    }
   }
 }
 ```

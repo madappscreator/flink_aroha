@@ -1,6 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { useSendMessage } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -74,23 +73,31 @@ export default function Messages() {
 
   // ── Send message ──────────────────────────────────────────────────────────
   const [newMessage, setNewMessage] = useState("");
-  const sendMessage = useSendMessage();
+  const [isSending, setIsSending] = useState(false);
 
-  const handleSend = async (e: React.FormEvent) => {
+  const handleSend = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !user || !activeReceiverUid) return;
+    if (!newMessage.trim() || !user || !activeReceiverUid || isSending) return;
     const content = newMessage.trim();
     setNewMessage("");
+    setIsSending(true);
     try {
-      await sendMessage.mutateAsync({
-        data: { senderUid: user.uid, receiverUid: activeReceiverUid, content },
+      const idToken = await user.getIdToken();
+      await fetch("/api/messages/send", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ senderUid: user.uid, receiverUid: activeReceiverUid, content }),
       });
       // No refetch needed — Firestore onSnapshot updates in real-time.
     } catch {
-      // Silently ignore (server returns 403 for content filter violations,
-      // which will surface as a toast via the error boundary if desired).
+      // Silently ignore send errors; Firestore subscription keeps UI consistent.
+    } finally {
+      setIsSending(false);
     }
-  };
+  }, [newMessage, user, activeReceiverUid, isSending]);
 
   const openConversation = (conv: FirestoreConversation) => {
     const otherUid = conv.participants.find((p) => p !== user?.uid) ?? "";
@@ -202,9 +209,9 @@ export default function Messages() {
               type="submit"
               size="icon"
               className="w-11 h-11 rounded-full shrink-0 bg-gradient-to-br from-orange-400 to-violet-600 border-0 shadow-md"
-              disabled={!newMessage.trim() || sendMessage.isPending}
+              disabled={!newMessage.trim() || isSending}
             >
-              {sendMessage.isPending ? (
+              {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <Send className="w-4 h-4 ml-0.5" />

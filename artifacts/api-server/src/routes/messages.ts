@@ -10,7 +10,8 @@ const router: IRouter = Router();
 
 // ── POST /messages/send ───────────────────────────────────────────────────────
 // Validates content + block status, then writes the message to Firestore.
-// The client subscribes to Firestore directly for real-time updates.
+// Requires a Firebase ID token in the Authorization header (Bearer <token>) so
+// the Firestore write is authenticated and passes security rules.
 router.post("/messages/send", async (req, res): Promise<void> => {
   const parsed = SendMessageBody.safeParse(req.body);
   if (!parsed.success) {
@@ -19,6 +20,14 @@ router.post("/messages/send", async (req, res): Promise<void> => {
   }
 
   const { senderUid, receiverUid, content } = parsed.data;
+
+  // ── Require Firebase ID token ─────────────────────────────────────────────
+  const authHeader = req.headers.authorization ?? "";
+  const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (!idToken) {
+    res.status(401).json({ error: "Authorization header with Bearer token required" });
+    return;
+  }
 
   // ── Block check ──────────────────────────────────────────────────────────
   const senderIsBlocked = await checkUserBlocked(receiverUid, senderUid);
@@ -52,7 +61,7 @@ router.post("/messages/send", async (req, res): Promise<void> => {
   const receiverPhoto = receiverRow?.photoUrl            || "";
   const conversationId = [senderUid, receiverUid].sort().join("_");
 
-  // ── Write to Firestore ───────────────────────────────────────────────────
+  // ── Write to Firestore (authenticated as the sender) ─────────────────────
   let msgId: string;
   try {
     msgId = await writeMessageToFirestore({
@@ -64,6 +73,7 @@ router.post("/messages/send", async (req, res): Promise<void> => {
       receiverName,
       receiverPhoto,
       content,
+      idToken,
     });
   } catch (err: unknown) {
     req.log.error(

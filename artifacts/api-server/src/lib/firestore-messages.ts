@@ -3,20 +3,15 @@
  * Writes messages + conversation metadata to Firestore so clients
  * can subscribe to real-time updates via the Firebase SDK.
  *
- * Authentication model: the server writes as "unauthenticated" using the
- * public API key. Firestore security rules allow writes to
- * /conversations/** from any origin (server is the only writer).
+ * Authentication model: the caller passes a Firebase ID token obtained from
+ * the authenticated client. The server forwards it as `Authorization: Bearer`
+ * so Firestore rules treat the write as coming from that authenticated user.
  */
 
 const projectId = process.env.FIREBASE_PROJECT_ID;
-const apiKey = process.env.FIREBASE_API_KEY;
 const BASE = projectId
   ? `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`
   : null;
-
-function key() {
-  return apiKey ? `?key=${apiKey}` : "";
-}
 
 // ── Firestore value helpers ────────────────────────────────────────────────
 function str(v: string) {
@@ -47,6 +42,7 @@ export interface WriteMessageOpts {
   receiverName: string;
   receiverPhoto: string;
   content: string;
+  idToken: string;
 }
 
 /**
@@ -57,8 +53,8 @@ export interface WriteMessageOpts {
 export async function writeMessageToFirestore(
   opts: WriteMessageOpts
 ): Promise<string> {
-  if (!BASE || !apiKey) {
-    throw new Error("Firebase not configured (FIREBASE_PROJECT_ID / FIREBASE_API_KEY missing)");
+  if (!BASE) {
+    throw new Error("Firebase not configured (FIREBASE_PROJECT_ID missing)");
   }
 
   const now = new Date().toISOString();
@@ -71,14 +67,20 @@ export async function writeMessageToFirestore(
     receiverName,
     receiverPhoto,
     content,
+    idToken,
   } = opts;
+
+  const authHeaders: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${idToken}`,
+  };
 
   // 1. Create message document (auto-ID via POST)
   const msgRes = await fetch(
-    `${BASE}/conversations/${conversationId}/messages${key()}`,
+    `${BASE}/conversations/${conversationId}/messages`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders,
       body: JSON.stringify({
         fields: {
           conversationId: str(conversationId),
@@ -100,12 +102,12 @@ export async function writeMessageToFirestore(
   // name format: "projects/.../documents/conversations/{id}/messages/{docId}"
   const msgId = msgJson.name.split("/").pop() ?? now;
 
-  // 2. Upsert conversation document (PATCH without mask = full overwrite/create)
+  // 2. Upsert conversation document
   const convRes = await fetch(
-    `${BASE}/conversations/${conversationId}${key()}`,
+    `${BASE}/conversations/${conversationId}`,
     {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders,
       body: JSON.stringify({
         fields: {
           id: str(conversationId),
@@ -121,7 +123,6 @@ export async function writeMessageToFirestore(
   );
 
   if (!convRes.ok) {
-    // Non-fatal: message is already saved, only the conversation metadata failed.
     const text = await convRes.text().catch(() => "");
     throw new Error(`Firestore conversation upsert failed (${convRes.status}): ${text}`);
   }

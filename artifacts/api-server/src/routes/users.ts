@@ -43,10 +43,12 @@ async function generateUniqueReferralCode(seed: string): Promise<string> {
 function serializeUser(user: User) {
   return {
     ...user,
-    id:               String(user.id),
+    id:                String(user.id),
     effectiveCallRate: effectiveCallRate(user.level),
-    createdAt:        user.createdAt.toISOString(),
-    lastSeen:         user.lastSeen?.toISOString() ?? null,
+    createdAt:         user.createdAt.toISOString(),
+    lastSeen:          user.lastSeen?.toISOString() ?? null,
+    hasEverPurchased:  user.hasEverPurchased,
+    streakDiscountPct: user.streakDiscountPct,
   };
 }
 

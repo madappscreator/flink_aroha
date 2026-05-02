@@ -116,8 +116,16 @@ export default function Discover() {
     if (!user) return;
     try {
       const res = await claimReward.mutateAsync({ data: { firebaseUid: user.uid } });
-      const cardsMsg = res.videoCardsAwarded > 0 ? ` + ${res.videoCardsAwarded} video cards` : "";
-      toast({ title: `+${res.coinsAwarded} coins${cardsMsg}!`, description: `Day ${res.newStreakDay} streak.` });
+      if (res.discountGranted) {
+        const cardsMsg = res.videoCardsAwarded > 0 ? ` + ${res.videoCardsAwarded} video cards` : "";
+        toast({
+          title: `${res.discountPct}% discount unlocked!${cardsMsg}`,
+          description: `Day ${res.newStreakDay} streak — use it on your next coin purchase.`,
+        });
+      } else {
+        const cardsMsg = res.videoCardsAwarded > 0 ? ` + ${res.videoCardsAwarded} video cards` : "";
+        toast({ title: `+${res.coinsAwarded} coins${cardsMsg}!`, description: `Day ${res.newStreakDay} streak.` });
+      }
       refetchReward();
       refetchProfile();
     } catch {
@@ -225,9 +233,19 @@ export default function Discover() {
               <div>
                 <p className="font-bold">Daily Reward · Day {rewardStatus.nextStreakDay}</p>
                 <p className="text-sm text-muted-foreground">
-                  Claim {rewardStatus.nextRewardCoins} coins
-                  {rewardStatus.nextRewardVideoCards > 0 ? ` + ${rewardStatus.nextRewardVideoCards} video cards` : ""}
-                  {rewardStatus.nextStreakDay === 7 ? " — Big bonus today!" : ""}
+                  {rewardStatus.isDiscountReward ? (
+                    <>
+                      {rewardStatus.nextDiscountPct}% off your next coin purchase
+                      {rewardStatus.nextRewardVideoCards > 0 ? ` + ${rewardStatus.nextRewardVideoCards} video cards` : ""}
+                      {rewardStatus.nextStreakDay === 7 ? " — Big streak bonus!" : ""}
+                    </>
+                  ) : (
+                    <>
+                      Claim {rewardStatus.nextRewardCoins} coins
+                      {rewardStatus.nextRewardVideoCards > 0 ? ` + ${rewardStatus.nextRewardVideoCards} video cards` : ""}
+                      {rewardStatus.nextStreakDay === 7 ? " — Big bonus today!" : ""}
+                    </>
+                  )}
                 </p>
               </div>
             </div>

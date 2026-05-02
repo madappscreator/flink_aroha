@@ -34,8 +34,9 @@ const COIN_PACKAGES = [
   { id: "pack_1500", name: "Ultimate Pack", coins: 1500, priceInr: 999, bonusCoins: 250, popular: false },
 ];
 
-const MAX_PAID_REFERRALS = 50;
-const MIN_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
+const MAX_PAID_REFERRALS   = 50;
+const MIN_ACCOUNT_AGE_MS   = 24 * 60 * 60 * 1000;
+const FIRST_PURCHASE_BONUS = 0.3; // 30% extra coins on the very first purchase
 
 const getRazorpay = () => {
   const keyId     = process.env.RAZORPAY_KEY_ID;
@@ -45,10 +46,8 @@ const getRazorpay = () => {
 };
 
 // ── Shared: credit coins for a confirmed payment (idempotent) ─────────────────
-// Called by the webhook handler. Guards against double-credit via Firestore
-// processed_payments collection.
 async function creditCoinsForPayment(
-  log: { info: (...a: any[]) => void; warn: (...a: any[]) => void; error: (...a: any[]) => void },
+  log:         { info: (...a: any[]) => void; warn: (...a: any[]) => void; error: (...a: any[]) => void },
   firebaseUid: string,
   paymentId:   string,
   orderId:     string,
@@ -72,40 +71,73 @@ async function creditCoinsForPayment(
   if (user.gender === "female")
     throw new Error(`Female account ${firebaseUid} cannot purchase coins`);
 
-  const totalCoins = pkg.coins + pkg.bonusCoins;
+  const baseCoins = pkg.coins + pkg.bonusCoins;
 
-  // 2. Credit coins
+  // 2. Credit base coins
   await db
     .update(usersTable)
-    .set({ coinBalance: sql`${usersTable.coinBalance} + ${totalCoins}` })
+    .set({ coinBalance: sql`${usersTable.coinBalance} + ${baseCoins}` })
     .where(eq(usersTable.firebaseUid, firebaseUid));
 
   await db.insert(coinTransactionsTable).values({
     firebaseUid,
-    type:             "purchase",
-    amount:           totalCoins,
-    description:      `Purchased ${pkg.name} (${totalCoins} coins)`,
-    razorpayOrderId:  orderId,
+    type:              "purchase",
+    amount:            baseCoins,
+    description:       `Purchased ${pkg.name} (${baseCoins} coins)`,
+    razorpayOrderId:   orderId,
     razorpayPaymentId: paymentId,
   });
 
   // 3. Mark as processed in Firestore (idempotency record)
-  await markPaymentProcessed(paymentId, { firebaseUid, coins: totalCoins, orderId });
+  await markPaymentProcessed(paymentId, { firebaseUid, coins: baseCoins, orderId });
 
-  // 4. Referral bonus — only on the very first successful purchase
+  // 4. First-purchase bonus + housekeeping flags
+  const allPurchases = await db
+    .select()
+    .from(coinTransactionsTable)
+    .where(
+      and(
+        eq(coinTransactionsTable.firebaseUid, firebaseUid),
+        eq(coinTransactionsTable.type, "purchase")
+      )
+    );
+
+  const isFirstPurchase = allPurchases.length === 1;
+
+  let totalCoins = baseCoins;
+
+  if (isFirstPurchase) {
+    // Grant a 30% bonus to celebrate the first top-up.
+    const bonusCoins = Math.round(baseCoins * FIRST_PURCHASE_BONUS);
+    totalCoins += bonusCoins;
+
+    await db
+      .update(usersTable)
+      .set({
+        coinBalance:       sql`${usersTable.coinBalance} + ${bonusCoins}`,
+        hasEverPurchased:  true,
+        streakDiscountPct: 0, // consume any active streak discount
+      })
+      .where(eq(usersTable.firebaseUid, firebaseUid));
+
+    await db.insert(coinTransactionsTable).values({
+      firebaseUid,
+      type:        "credit",
+      amount:      bonusCoins,
+      description: `First purchase bonus (+30% — ${bonusCoins} extra coins)`,
+    });
+
+    log.info({ firebaseUid, bonusCoins }, "First purchase bonus applied");
+  } else {
+    // Not the first purchase: just reset the streak discount (it's been consumed).
+    await db
+      .update(usersTable)
+      .set({ hasEverPurchased: true, streakDiscountPct: 0 })
+      .where(eq(usersTable.firebaseUid, firebaseUid));
+  }
+
+  // 5. Referral bonus — only on the very first successful purchase
   try {
-    const allPurchases = await db
-      .select()
-      .from(coinTransactionsTable)
-      .where(
-        and(
-          eq(coinTransactionsTable.firebaseUid, firebaseUid),
-          eq(coinTransactionsTable.type, "purchase")
-        )
-      );
-
-    const isFirstPurchase = allPurchases.length === 1;
-
     if (isFirstPurchase && user.referredBy) {
       const now          = new Date();
       const accountAgeMs = now.getTime() - user.createdAt.getTime();
@@ -279,31 +311,142 @@ router.post("/coins/order", async (req, res): Promise<void> => {
     return;
   }
 
+  // Apply streak discount if the buyer has an active one
+  const discountPct        = buyer.streakDiscountPct ?? 0;
+  const originalPriceInr   = pkg.priceInr;
+  const discountedPriceInr = discountPct > 0
+    ? Math.ceil(originalPriceInr * (1 - discountPct / 100))
+    : originalPriceInr;
+
   const razorpay = getRazorpay();
   const order    = await razorpay.orders.create({
-    amount:   pkg.priceInr * 100,
+    amount:   discountedPriceInr * 100,
     currency: "INR",
     receipt:  `receipt_${Date.now()}`,
     notes: {
-      firebaseUid: parsed.data.firebaseUid,
-      packageId:   pkg.id,
+      firebaseUid:       parsed.data.firebaseUid,
+      packageId:         pkg.id,
+      streakDiscountPct: String(discountPct),
     },
   });
 
   res.json({
-    orderId:   order.id,
-    amount:    pkg.priceInr,
-    currency:  "INR",
-    keyId:     process.env.RAZORPAY_KEY_ID || "",
-    packageId: pkg.id,
-    coins:     pkg.coins + pkg.bonusCoins,
+    orderId:         order.id,
+    amount:          discountedPriceInr,
+    originalAmount:  originalPriceInr,
+    discountApplied: discountPct,
+    currency:        "INR",
+    keyId:           process.env.RAZORPAY_KEY_ID || "",
+    packageId:       pkg.id,
+    coins:           pkg.coins + pkg.bonusCoins,
   });
 });
 
+// ── GET /coins/checkout-page ──────────────────────────────────────────────────
+// Serves a self-contained HTML payment page for the Capacitor native app flow.
+// When running in a Capacitor WebView, the app opens this URL via
+// `Capacitor.Plugins.Browser.open()` (Chrome Custom Tab / Safari View Controller)
+// so the payment runs outside the WebView — avoiding Google Play billing rules.
+
+router.get("/coins/checkout-page", (_req, res): void => {
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flink Arora — Complete Payment</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0a0a0a;color:#fff}
+    .wrap{text-align:center;padding:2rem;max-width:360px}
+    .logo{font-size:1.5rem;font-weight:700;margin-bottom:2rem;color:#f97316}
+    .spinner{width:44px;height:44px;border:3px solid rgba(249,115,22,.25);border-top-color:#f97316;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 1.25rem}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .icon{font-size:3rem;margin-bottom:.75rem}
+    h2{font-size:1.25rem;margin-bottom:.5rem}
+    p{color:#888;font-size:.875rem;line-height:1.5}
+    .btn{display:inline-block;margin-top:1.25rem;background:#f97316;color:#fff;border:none;padding:.75rem 2.5rem;border-radius:9999px;font-size:1rem;cursor:pointer;font-weight:600}
+    .btn:hover{opacity:.9}
+    #err{display:none} #ok{display:none}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">Flink Arora</div>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <p>Opening secure payment…</p>
+  </div>
+
+  <div id="ok">
+    <div class="icon">✅</div>
+    <h2>Payment Successful!</h2>
+    <p>Your coins will appear in the app shortly.</p>
+    <button class="btn" onclick="window.close()">Close</button>
+  </div>
+
+  <div id="err">
+    <div class="icon">❌</div>
+    <h2>Payment Failed</h2>
+    <p id="errmsg">Please try again in the app.</p>
+    <button class="btn" onclick="window.close()">Close</button>
+  </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+  function show(id) {
+    ['loading','ok','err'].forEach(function(s){ document.getElementById(s).style.display = s===id?'block':'none'; });
+  }
+
+  var p = new URLSearchParams(location.search);
+  var orderId = p.get('orderId'), keyId = p.get('keyId'),
+      amount = Number(p.get('amount')), currency = p.get('currency')||'INR',
+      firebaseUid = p.get('firebaseUid'), packageId = p.get('packageId');
+
+  if (!orderId||!keyId||!amount||!firebaseUid||!packageId) {
+    show('err');
+    document.getElementById('errmsg').textContent='Invalid payment link. Please go back to the app.';
+  } else {
+    var rzp = new Razorpay({
+      key: keyId,
+      amount: amount * 100,
+      currency: currency,
+      name: 'Flink Arora',
+      description: 'Coin Purchase',
+      order_id: orderId,
+      handler: function(r) {
+        fetch('/api/coins/verify',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({
+            firebaseUid: firebaseUid,
+            packageId: packageId,
+            razorpayOrderId: r.razorpay_order_id,
+            razorpayPaymentId: r.razorpay_payment_id,
+            razorpaySignature: r.razorpay_signature
+          })
+        }).finally(function(){ show('ok'); setTimeout(function(){ window.close(); },3000); });
+      },
+      modal:{ ondismiss: function(){ window.close(); } },
+      theme:{ color:'#f97316' }
+    });
+    rzp.on('payment.failed',function(e){
+      show('err');
+      document.getElementById('errmsg').textContent=e.error.description||'Payment failed. Please try again.';
+    });
+    rzp.open();
+  }
+</script>
+</body>
+</html>`;
+
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.send(html);
+});
+
 // ── POST /coins/verify ────────────────────────────────────────────────────────
-// Validates the client-side Razorpay signature. Does NOT credit coins.
-// Coins are credited exclusively by the /coins/webhook handler on
-// payment.captured events, ensuring server-to-server verification.
 
 router.post("/coins/verify", async (req, res): Promise<void> => {
   const parsed = VerifyCoinPaymentBody.safeParse(req.body);
@@ -334,10 +477,6 @@ router.post("/coins/verify", async (req, res): Promise<void> => {
 });
 
 // ── POST /coins/webhook ───────────────────────────────────────────────────────
-// Sole source of coin credits. Razorpay calls this URL server-to-server.
-// Configure in the Razorpay dashboard with RAZORPAY_WEBHOOK_SECRET.
-// Subscribed events: payment.captured, payment.failed, refund.created,
-//                    payment.dispute.created
 
 router.post("/coins/webhook", async (req, res): Promise<void> => {
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
@@ -347,7 +486,6 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
     return;
   }
 
-  // ── 1. Verify webhook signature ────────────────────────────────────────────
   const sig     = req.headers["x-razorpay-signature"] as string | undefined;
   const rawBody = req.rawBody;
 
@@ -377,20 +515,18 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
     return;
   }
 
-  // ── 2. Route events ────────────────────────────────────────────────────────
   const event = req.body as { event: string; payload: Record<string, any> };
   req.log.info({ event: event.event }, "Razorpay webhook received");
 
   try {
     switch (event.event) {
 
-      // ── payment.captured: credit coins (sole creditor) ──────────────────────
       case "payment.captured": {
-        const payment    = (event.payload?.payment?.entity ?? {}) as Record<string, any>;
-        const paymentId: string  = String(payment.id          ?? "");
-        const orderId:   string  = String(payment.order_id    ?? "");
-        const firebaseUid: string = String(payment.notes?.firebaseUid ?? "");
-        const packageId:  string  = String(payment.notes?.packageId   ?? "");
+        const payment     = (event.payload?.payment?.entity ?? {}) as Record<string, any>;
+        const paymentId   = String(payment.id          ?? "");
+        const orderId     = String(payment.order_id    ?? "");
+        const firebaseUid = String(payment.notes?.firebaseUid ?? "");
+        const packageId   = String(payment.notes?.packageId   ?? "");
 
         if (!paymentId || !firebaseUid || !packageId) {
           req.log.warn({ payment }, "payment.captured missing required fields in notes");
@@ -411,7 +547,6 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
         break;
       }
 
-      // ── payment.failed: log for admin review ────────────────────────────────
       case "payment.failed": {
         const payment     = (event.payload?.payment?.entity ?? {}) as Record<string, any>;
         const paymentId   = String(payment.id                        ?? "");
@@ -421,22 +556,15 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
           payment.error_description ?? payment.error_reason ?? "Payment failed"
         );
 
-        await logPaymentIssue({
-          eventType:   "payment.failed",
-          paymentId,
-          firebaseUid: firebaseUid || undefined,
-          amount,
-          reason,
-        });
+        await logPaymentIssue({ eventType: "payment.failed", paymentId, firebaseUid: firebaseUid || undefined, amount, reason });
         req.log.info({ paymentId, firebaseUid }, "Logged payment.failed for admin review");
         break;
       }
 
-      // ── refund.created: log for admin review, do NOT auto-deduct coins ───────
       case "refund.created": {
-        const refund    = (event.payload?.refund?.entity ?? {}) as Record<string, any>;
-        const paymentId = String(refund.payment_id ?? "");
-        const amount    = Number(refund.amount ?? 0) / 100;
+        const refund      = (event.payload?.refund?.entity ?? {}) as Record<string, any>;
+        const paymentId   = String(refund.payment_id ?? "");
+        const amount      = Number(refund.amount ?? 0) / 100;
         const firebaseUid = await getProcessedPaymentUid(paymentId);
 
         await logPaymentIssue({
@@ -450,7 +578,6 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
         break;
       }
 
-      // ── payment.dispute.created: chargeback — freeze wallet after 2 ─────────
       case "payment.dispute.created": {
         const dispute   = (event.payload?.dispute?.entity ?? {}) as Record<string, any>;
         const paymentId = String(dispute.payment_id ?? "");
@@ -461,13 +588,7 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
 
         const firebaseUid = await getProcessedPaymentUid(paymentId);
 
-        await logPaymentIssue({
-          eventType:   "payment.dispute.created",
-          paymentId,
-          firebaseUid: firebaseUid ?? undefined,
-          amount,
-          reason,
-        });
+        await logPaymentIssue({ eventType: "payment.dispute.created", paymentId, firebaseUid: firebaseUid ?? undefined, amount, reason });
 
         if (firebaseUid) {
           await db
@@ -476,10 +597,7 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
             .where(eq(usersTable.firebaseUid, firebaseUid));
 
           const [updated] = await db
-            .select({
-              chargebackCount: usersTable.chargebackCount,
-              walletFrozen:    usersTable.walletFrozen,
-            })
+            .select({ chargebackCount: usersTable.chargebackCount, walletFrozen: usersTable.walletFrozen })
             .from(usersTable)
             .where(eq(usersTable.firebaseUid, firebaseUid));
 
@@ -491,15 +609,9 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
               .set({ walletFrozen: true })
               .where(eq(usersTable.firebaseUid, firebaseUid));
 
-            req.log.warn(
-              { firebaseUid, chargebackCount: count },
-              "Wallet frozen: user reached chargeback threshold (≥2)"
-            );
+            req.log.warn({ firebaseUid, chargebackCount: count }, "Wallet frozen: chargeback threshold (≥2)");
           } else {
-            req.log.info(
-              { paymentId, firebaseUid, chargebackCount: count },
-              "Chargeback recorded"
-            );
+            req.log.info({ paymentId, firebaseUid, chargebackCount: count }, "Chargeback recorded");
           }
         }
         break;
@@ -510,8 +622,6 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
     }
   } catch (err) {
     req.log.error({ err, event: event.event }, "Webhook processing error");
-    // Return 200 to prevent Razorpay from retrying endlessly for processing errors.
-    // Signature-invalid requests already return 400 above.
   }
 
   res.json({ ok: true });

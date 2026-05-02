@@ -9,6 +9,8 @@
 export interface RazorpayOrder {
   orderId: string;
   amount: number;
+  originalAmount: number;
+  discountApplied: number;
   currency: string;
   keyId: string;
   packageId: string;

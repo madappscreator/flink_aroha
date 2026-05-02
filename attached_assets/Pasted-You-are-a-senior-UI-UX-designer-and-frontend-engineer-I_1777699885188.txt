@@ -1,0 +1,136 @@
+You are a senior UI/UX designer and frontend engineer.
+
+I have an existing mobile-first web application. I want to completely upgrade the UI to match my brand identity based on the provided logo.
+
+====================================
+BRAND STYLE REFERENCE
+====================================
+
+Logo characteristics:
+- Dark premium background (deep purple / near-black)
+- Neon gradient colors: orange → pink → magenta
+- Smooth curved shapes
+- Glowing nodes representing connection
+- Modern, elegant, tech-driven feel
+
+====================================
+OBJECTIVE
+====================================
+
+Transform the entire application UI to:
+- Look premium and modern
+- Match the logo color system and style
+- Improve conversion and engagement
+- Maintain performance and responsiveness
+
+====================================
+COLOR SYSTEM
+====================================
+
+Primary Background:
+- Deep gradient: #0A0015 → #14002A → #1F0038
+
+Accent Gradient:
+- Orange → Pink → Magenta
+  (#FF8A00 → #FF3D6D → #D100FF)
+
+Secondary Glow:
+- Soft neon highlights for buttons and active elements
+
+Text:
+- Primary: White (#FFFFFF)
+- Secondary: Light gray (#B0B0B0)
+
+====================================
+DESIGN SYSTEM
+====================================
+
+1. COMPONENT STYLE
+- Rounded corners (16px–24px)
+- Soft shadows + glow effects
+- Gradient borders for active elements
+- Smooth hover/tap animations
+
+2. BUTTONS
+- Gradient fill (orange → pink)
+- Subtle glow on hover
+- Rounded pill shape
+- Bold text
+
+3. CARDS
+- Dark glass effect (semi-transparent)
+- Soft blur (backdrop filter)
+- Neon border glow on focus
+
+4. ICONS
+- Line icons with gradient accents
+- Consistent stroke width
+
+====================================
+KEY SCREENS TO REDESIGN
+====================================
+
+1. HOME / DISCOVER
+- Host cards with:
+  - Profile image
+  - Online indicator (glowing dot)
+  - Call rate
+- Smooth scroll
+- Highlight featured hosts
+
+2. CALL SCREEN
+- Minimal UI
+- Large avatar/video
+- Glowing call timer
+- Animated connection elements
+
+3. WALLET
+- Premium card design
+- Gradient balance display
+- Clean coin purchase buttons
+
+4. CHAT
+- Dark bubbles
+- Gradient highlight for user messages
+- Clean typography
+
+5. PROFILE
+- Clean layout
+- Progress/level indicator with glow
+- Editable fields
+
+====================================
+ANIMATIONS
+====================================
+
+- Smooth transitions (200–300ms)
+- Glow pulse for active elements
+- Subtle floating/connection animations
+
+====================================
+UX IMPROVEMENTS
+====================================
+
+- Reduce clutter
+- Focus on primary actions (Call, Buy Coins)
+- Add visual hierarchy
+- Improve readability
+
+====================================
+RESPONSIVENESS
+====================================
+
+- Mobile-first
+- Optimized for small screens
+- Touch-friendly spacing
+
+====================================
+DELIVERABLE
+====================================
+
+- Updated CSS / Tailwind styles
+- Redesigned components
+- Improved layout structure
+- Consistent theme across all pages
+
+Ensure the app feels like a premium, modern, real-time interaction platform similar to top-tier social apps.

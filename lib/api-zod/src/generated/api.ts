@@ -47,6 +47,8 @@ export const GetMyProfileResponse = zod.object({
   avgRating: zod.number(),
   ratingCount: zod.number(),
   lastSeen: zod.coerce.date().nullish(),
+  hasEverPurchased: zod.boolean(),
+  streakDiscountPct: zod.number(),
   createdAt: zod.coerce.date(),
 });
 
@@ -93,6 +95,8 @@ export const UpsertProfileResponse = zod.object({
   avgRating: zod.number(),
   ratingCount: zod.number(),
   lastSeen: zod.coerce.date().nullish(),
+  hasEverPurchased: zod.boolean(),
+  streakDiscountPct: zod.number(),
   createdAt: zod.coerce.date(),
 });
 
@@ -129,6 +133,8 @@ export const GetUserByIdResponse = zod.object({
   avgRating: zod.number(),
   ratingCount: zod.number(),
   lastSeen: zod.coerce.date().nullish(),
+  hasEverPurchased: zod.boolean(),
+  streakDiscountPct: zod.number(),
   createdAt: zod.coerce.date(),
 });
 
@@ -170,6 +176,8 @@ export const DiscoverUsersResponseItem = zod.object({
   avgRating: zod.number(),
   ratingCount: zod.number(),
   lastSeen: zod.coerce.date().nullish(),
+  hasEverPurchased: zod.boolean(),
+  streakDiscountPct: zod.number(),
   createdAt: zod.coerce.date(),
 });
 export const DiscoverUsersResponse = zod.array(DiscoverUsersResponseItem);
@@ -220,6 +228,8 @@ export const CreateCoinOrderBody = zod.object({
 export const CreateCoinOrderResponse = zod.object({
   orderId: zod.string(),
   amount: zod.number(),
+  originalAmount: zod.number(),
+  discountApplied: zod.number(),
   currency: zod.string(),
   keyId: zod.string(),
   packageId: zod.string(),
@@ -554,6 +564,8 @@ export const GetDailyRewardStatusResponse = zod.object({
   nextStreakDay: zod.number(),
   nextRewardCoins: zod.number(),
   nextRewardVideoCards: zod.number(),
+  isDiscountReward: zod.boolean(),
+  nextDiscountPct: zod.number(),
   lastClaimDate: zod.string().nullish(),
 });
 
@@ -570,6 +582,8 @@ export const ClaimDailyRewardResponse = zod.object({
   newStreakDay: zod.number(),
   newCoinBalance: zod.number(),
   newVideoCardCount: zod.number(),
+  discountGranted: zod.boolean(),
+  discountPct: zod.number(),
 });
 
 /**

@@ -4,7 +4,7 @@ import { useRazorpay } from "@/hooks/use-razorpay";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, History, Loader2, Lock, Ticket, Video, Wallet as WalletIcon } from "lucide-react";
+import { Flame, History, Loader2, Lock, Percent, Sparkles, Ticket, Video, Wallet as WalletIcon } from "lucide-react";
 import { format } from "date-fns";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -22,7 +22,7 @@ export default function Wallet() {
     { query: { enabled: !!user?.uid } }
   );
 
-  const { data: profile } = useGetMyProfile(
+  const { data: profile, isLoading: profileLoading } = useGetMyProfile(
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid } }
   );
@@ -38,21 +38,21 @@ export default function Wallet() {
       const order = await createOrder.mutateAsync({
         data: { firebaseUid: user.uid, packageId }
       });
-      
+
       await openCheckout({
         ...order,
         firebaseUid: user.uid
       }, () => {
         refetch();
       });
-    } catch (error) {
+    } catch {
       toast({ title: "Order creation failed", variant: "destructive" });
     } finally {
       setProcessingId(null);
     }
   };
 
-  if (walletLoading || packagesLoading) {
+  if (walletLoading || packagesLoading || profileLoading) {
     return (
       <div className="p-6 space-y-6">
         <Skeleton className="w-full h-40 rounded-3xl" />
@@ -61,8 +61,7 @@ export default function Wallet() {
     );
   }
 
-  // Female / host accounts earn coins instead of buying them. Send them to
-  // their earnings page rather than the buy-coins flow.
+  // Female / host accounts earn coins instead of buying them.
   if (profile?.gender === "female") {
     return (
       <div className="p-6 sm:p-10 flex flex-col items-center justify-center min-h-[60vh] text-center space-y-6">
@@ -83,12 +82,51 @@ export default function Wallet() {
     );
   }
 
+  const isFirstPurchase  = profile?.hasEverPurchased === false;
+  const streakDiscountPct = profile?.streakDiscountPct ?? 0;
+
+  /** Compute the price a user actually pays, factoring in the streak discount. */
+  const effectivePrice = (priceInr: number) =>
+    streakDiscountPct > 0
+      ? Math.ceil(priceInr * (1 - streakDiscountPct / 100))
+      : priceInr;
+
   return (
     <div className="p-4 sm:p-6 space-y-8">
       <div>
         <h1 className="text-3xl font-serif mb-2">Wallet</h1>
         <p className="text-muted-foreground">Manage your coins for video calls.</p>
       </div>
+
+      {/* First purchase bonus banner */}
+      {isFirstPurchase && (
+        <div className="flex items-start gap-3 rounded-2xl bg-gradient-to-r from-orange-400/15 to-amber-400/15 border border-orange-400/30 p-4">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center shrink-0">
+            <Sparkles className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <p className="font-bold text-sm">First Top-Up Bonus — 30% Extra Coins!</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Buy any coin pack today and receive an extra 30% coins on top of the listed amount — automatically applied at checkout.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Streak discount banner */}
+      {streakDiscountPct > 0 && (
+        <div className="flex items-start gap-3 rounded-2xl bg-gradient-to-r from-violet-500/15 to-fuchsia-500/15 border border-violet-500/30 p-4">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center shrink-0">
+            <Percent className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <p className="font-bold text-sm">{streakDiscountPct}% Streak Discount Active</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Your login streak earned you a discount! It applies automatically to your next coin purchase.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Balance Card */}
       <Card className="bg-gradient-to-br from-primary to-accent text-white border-none shadow-lg overflow-hidden relative">
@@ -146,47 +184,63 @@ export default function Wallet() {
       <div>
         <h2 className="text-xl font-serif font-semibold mb-4">Buy Coins</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {packages?.map((pkg) => (
-            <Card
-              key={pkg.id}
-              className={`relative overflow-hidden transition-all hover:shadow-md ${
-                pkg.popular ? "border-primary shadow-primary/10" : ""
-              } ${wallet?.walletFrozen ? "opacity-50 pointer-events-none" : ""}`}
-            >
-              {pkg.popular && (
-                <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] font-bold px-3 py-1 rounded-bl-lg uppercase tracking-wider">
-                  Popular
-                </div>
-              )}
-              <CardContent className="p-6">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="font-bold text-2xl">{pkg.coins}</h3>
-                    <p className="text-sm text-muted-foreground">Coins</p>
+          {packages?.map((pkg) => {
+            const discounted = effectivePrice(pkg.priceInr);
+            const hasDiscount = discounted < pkg.priceInr;
+            return (
+              <Card
+                key={pkg.id}
+                className={`relative overflow-hidden transition-all hover:shadow-md ${
+                  pkg.popular ? "border-primary shadow-primary/10" : ""
+                } ${wallet?.walletFrozen ? "opacity-50 pointer-events-none" : ""}`}
+              >
+                {pkg.popular && (
+                  <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] font-bold px-3 py-1 rounded-bl-lg uppercase tracking-wider">
+                    Popular
                   </div>
-                  {pkg.bonusCoins > 0 && (
-                    <span className="bg-accent/10 text-accent px-2 py-1 rounded text-xs font-bold">
-                      +{pkg.bonusCoins} Bonus
-                    </span>
-                  )}
-                </div>
-                <Button
-                  className="w-full rounded-full"
-                  variant={pkg.popular ? "default" : "outline"}
-                  onClick={() => handlePurchase(pkg.id)}
-                  disabled={processingId === pkg.id || !!wallet?.walletFrozen}
-                >
-                  {processingId === pkg.id ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : wallet?.walletFrozen ? (
-                    <><Lock className="w-3 h-3 mr-1" /> Frozen</>
-                  ) : (
-                    `₹${pkg.priceInr}`
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
+                )}
+                <CardContent className="p-6">
+                  <div className="flex justify-between items-start mb-4">
+                    <div>
+                      <h3 className="font-bold text-2xl">{pkg.coins}</h3>
+                      <p className="text-sm text-muted-foreground">Coins</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      {pkg.bonusCoins > 0 && (
+                        <span className="bg-accent/10 text-accent px-2 py-1 rounded text-xs font-bold">
+                          +{pkg.bonusCoins} Bonus
+                        </span>
+                      )}
+                      {isFirstPurchase && (
+                        <span className="bg-orange-400/10 text-orange-500 px-2 py-1 rounded text-xs font-bold">
+                          +30% First Bonus
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    className="w-full rounded-full"
+                    variant={pkg.popular ? "default" : "outline"}
+                    onClick={() => handlePurchase(pkg.id)}
+                    disabled={processingId === pkg.id || !!wallet?.walletFrozen}
+                  >
+                    {processingId === pkg.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : wallet?.walletFrozen ? (
+                      <><Lock className="w-3 h-3 mr-1" /> Frozen</>
+                    ) : hasDiscount ? (
+                      <span className="flex items-center gap-1.5">
+                        <span className="line-through text-xs opacity-60">₹{pkg.priceInr}</span>
+                        <span>₹{discounted}</span>
+                      </span>
+                    ) : (
+                      `₹${pkg.priceInr}`
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       </div>
 

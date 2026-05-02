@@ -56,6 +56,8 @@ export interface UserProfile {
   ratingCount: number;
   /** @nullable */
   lastSeen?: string | null;
+  hasEverPurchased: boolean;
+  streakDiscountPct: number;
   createdAt: string;
 }
 
@@ -130,6 +132,8 @@ export interface CreateCoinOrderBody {
 export interface RazorpayOrder {
   orderId: string;
   amount: number;
+  originalAmount: number;
+  discountApplied: number;
   currency: string;
   keyId: string;
   packageId: string;
@@ -357,6 +361,8 @@ export interface DailyRewardStatus {
   nextStreakDay: number;
   nextRewardCoins: number;
   nextRewardVideoCards: number;
+  isDiscountReward: boolean;
+  nextDiscountPct: number;
   /** @nullable */
   lastClaimDate?: string | null;
 }
@@ -371,6 +377,8 @@ export interface DailyClaimResponse {
   newStreakDay: number;
   newCoinBalance: number;
   newVideoCardCount: number;
+  discountGranted: boolean;
+  discountPct: number;
 }
 
 export type GiftCatalogItemTier =

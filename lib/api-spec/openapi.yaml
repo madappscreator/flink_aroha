@@ -788,6 +788,10 @@ components:
         lastSeen:
           type: ["string", "null"]
           format: date-time
+        hasEverPurchased:
+          type: boolean
+        streakDiscountPct:
+          type: integer
         createdAt:
           type: string
           format: date-time
@@ -808,6 +812,8 @@ components:
         - videoCallCards
         - avgRating
         - ratingCount
+        - hasEverPurchased
+        - streakDiscountPct
         - createdAt
         - interests
 
@@ -927,6 +933,10 @@ components:
           type: string
         amount:
           type: number
+        originalAmount:
+          type: number
+        discountApplied:
+          type: integer
         currency:
           type: string
         keyId:
@@ -938,6 +948,8 @@ components:
       required:
         - orderId
         - amount
+        - originalAmount
+        - discountApplied
         - currency
         - keyId
         - packageId
@@ -1323,6 +1335,10 @@ components:
           type: integer
         nextRewardVideoCards:
           type: integer
+        isDiscountReward:
+          type: boolean
+        nextDiscountPct:
+          type: integer
         lastClaimDate:
           type: ["string", "null"]
       required:
@@ -1331,6 +1347,8 @@ components:
         - nextStreakDay
         - nextRewardCoins
         - nextRewardVideoCards
+        - isDiscountReward
+        - nextDiscountPct
 
     ClaimDailyRewardBody:
       type: object
@@ -1353,12 +1371,18 @@ components:
           type: integer
         newVideoCardCount:
           type: integer
+        discountGranted:
+          type: boolean
+        discountPct:
+          type: integer
       required:
         - coinsAwarded
         - videoCardsAwarded
         - newStreakDay
         - newCoinBalance
         - newVideoCardCount
+        - discountGranted
+        - discountPct
 
     GiftCatalogItem:
       type: object

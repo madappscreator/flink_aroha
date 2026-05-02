@@ -12,4 +12,6 @@ export interface DailyClaimResponse {
   newStreakDay: number;
   newCoinBalance: number;
   newVideoCardCount: number;
+  discountGranted: boolean;
+  discountPct: number;
 }

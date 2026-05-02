@@ -41,5 +41,7 @@ export interface UserProfile {
   ratingCount: number;
   /** @nullable */
   lastSeen?: Date | null;
+  hasEverPurchased: boolean;
+  streakDiscountPct: number;
   createdAt: Date;
 }

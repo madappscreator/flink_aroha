@@ -12,6 +12,8 @@ export interface DailyRewardStatus {
   nextStreakDay: number;
   nextRewardCoins: number;
   nextRewardVideoCards: number;
+  isDiscountReward: boolean;
+  nextDiscountPct: number;
   /** @nullable */
   lastClaimDate?: string | null;
 }

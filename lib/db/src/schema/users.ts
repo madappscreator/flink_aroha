@@ -38,6 +38,8 @@ export const usersTable = pgTable("users", {
   ratingCount: integer("rating_count").notNull().default(0),
   walletFrozen: boolean("wallet_frozen").notNull().default(false),
   chargebackCount: integer("chargeback_count").notNull().default(0),
+  hasEverPurchased: boolean("has_ever_purchased").notNull().default(false),
+  streakDiscountPct: integer("streak_discount_pct").notNull().default(0),
   lastSeen: timestamp("last_seen", { withTimezone: true }),
   hasCompletedFirstAction: boolean("has_completed_first_action")
     .notNull()

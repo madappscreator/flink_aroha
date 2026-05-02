@@ -35,9 +35,10 @@ export default function MyProfile() {
 
   const handleShare = async () => {
     if (!referral?.referralCode) return;
-    const text = `Join me on Flink Aroha! Use my code ${referral.referralCode} to get 20 bonus coins.`;
+    const appUrl = `${window.location.origin}/landing`;
+    const text = `Join me on Flink Aroha! Use my code ${referral.referralCode} to get 20 bonus coins when you sign up.\n\n👉 ${appUrl}`;
     if (navigator.share) {
-      try { await navigator.share({ title: "Flink Aroha", text }); } catch {}
+      try { await navigator.share({ title: "Flink Aroha", text, url: appUrl }); } catch {}
     } else {
       navigator.clipboard.writeText(text);
       toast({ title: "Invite copied!" });

@@ -29,11 +29,12 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (loading) return;
-    if (!user) { setLocation("/auth/login"); return; }
+    if (!user) { setLocation("/auth/login?redirect=/admin"); return; }
 
     getDoc(doc(firestoreDb, "users", user.uid))
       .then((snap) => {
-        if (snap.data()?.role === "admin") {
+        const data = snap.data();
+        if (data?.isAdmin === true || data?.role === "admin") {
           setIsAdmin(true);
         } else {
           setIsAdmin(false);

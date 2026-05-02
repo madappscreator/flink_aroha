@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { signInWithGoogle } from "@/lib/firebase";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useGetMyProfile } from "@workspace/api-client-react";
 import { getUserDob } from "@/lib/firestore";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,16 @@ import { useToast } from "@/hooks/use-toast";
 export default function Login() {
   const { user, loading } = useAuth();
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const { toast } = useToast();
+
+  // Read ?redirect= param so protected pages (e.g. /admin) survive the login round-trip
+  const redirectTo = new URLSearchParams(search).get("redirect") ?? null;
 
   const { data: profile, isLoading: profileLoading, error: profileError } = useGetMyProfile(
     { firebaseUid: user?.uid || "" },
@@ -29,6 +33,11 @@ export default function Login() {
 
   useEffect(() => {
     if (!loading && user && !profileLoading) {
+      // If there's an explicit redirect target (e.g. /admin), honour it first
+      if (redirectTo) {
+        setLocation(redirectTo);
+        return;
+      }
       if (profile) {
         getUserDob(user.uid).then((dob) => {
           setLocation(dob ? "/discover" : "/age-gate");
@@ -37,7 +46,7 @@ export default function Login() {
         setLocation("/onboarding");
       }
     }
-  }, [user, loading, profile, profileError, profileLoading, setLocation]);
+  }, [user, loading, profile, profileError, profileLoading, setLocation, redirectTo]);
 
   const handleGoogleLogin = async () => {
     setIsLoggingIn(true);

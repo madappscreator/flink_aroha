@@ -8,6 +8,8 @@ export const referralRedemptionsTable = pgTable("referral_redemptions", {
   rewardPaid: boolean("reward_paid").notNull().default(false),
   referrerReward: integer("referrer_reward").notNull().default(50),
   newUserReward: integer("new_user_reward").notNull().default(20),
+  /** Timestamp when both bonuses were credited. Null until then. */
+  paidAt: timestamp("paid_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

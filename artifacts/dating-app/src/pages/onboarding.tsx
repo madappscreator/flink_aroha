@@ -140,19 +140,23 @@ export default function Onboarding() {
     }
 
     try {
+      // emailVerified is read by the server from the raw body to track referral bonus eligibility.
+      const profileData = {
+        firebaseUid:       user.uid,
+        email:             user.email || "",
+        displayName:       formData.displayName,
+        gender:            formData.gender,
+        age:               computedAge,
+        bio:               formData.bio,
+        photoUrl:          formData.photoUrl,
+        location:          formData.location,
+        interests:         formData.interests,
+        applyReferralCode: formData.referralCode.trim() || null,
+      };
       await upsertProfile.mutateAsync({
-        data: {
-          firebaseUid: user.uid,
-          email: user.email || "",
-          displayName: formData.displayName,
-          gender: formData.gender,
-          age: computedAge,
-          bio: formData.bio,
-          photoUrl: formData.photoUrl,
-          location: formData.location,
-          interests: formData.interests,
-          applyReferralCode: formData.referralCode.trim() || null,
-        },
+        data: Object.assign(profileData, {
+          emailVerified: user.emailVerified ?? false,
+        }) as Parameters<typeof upsertProfile.mutateAsync>[0]["data"],
       });
       // Persist DOB in Firestore so the app can enforce age verification
       // for all future sessions.
@@ -367,7 +371,7 @@ export default function Onboarding() {
                 className="h-12 rounded-xl bg-muted/40 uppercase"
                 data-testid="input-referral-code"
               />
-              <p className="text-xs text-muted-foreground">Get 20 bonus coins to start. Your friend earns 50 coins after your first activity.</p>
+              <p className="text-xs text-muted-foreground">You and your friend both earn bonus coins after your first coin purchase.</p>
             </div>
           </div>
         )}

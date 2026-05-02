@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, desc, inArray, lt } from "drizzle-orm";
+import { and, eq, desc, inArray, gt } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -231,8 +231,8 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     .where(
       and(
         eq(withdrawalRequestsTable.firebaseUid, firebaseUid),
-        // createdAt > sevenDaysAgo — using gt on timestamp col
-        lt(sevenDaysAgo, withdrawalRequestsTable.createdAt)
+        // createdAt > sevenDaysAgo
+        gt(withdrawalRequestsTable.createdAt, sevenDaysAgo)
       )
     )
     .orderBy(desc(withdrawalRequestsTable.createdAt))

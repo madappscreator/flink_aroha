@@ -12,8 +12,11 @@ import {
   GetUserByIdParams,
   UpsertProfileBody,
 } from "@workspace/api-zod";
+import { recordReferralSignup } from "../lib/firestore-referrals";
 
 const router: IRouter = Router();
+
+const MAX_PAID_REFERRALS = 50; // hard cap on referral bonuses per inviter
 
 function generateReferralCode(seed: string): string {
   const base = seed.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 4) || "FA";
@@ -72,6 +75,11 @@ router.post("/users/profile", async (req, res): Promise<void> => {
     return;
   }
 
+  // emailVerified is passed as an extra field outside the Zod schema
+  // (the generated type doesn't include it). We read it from the raw body.
+  const emailVerifiedFromClient =
+    typeof req.body?.emailVerified === "boolean" ? req.body.emailVerified : false;
+
   const {
     firebaseUid,
     displayName,
@@ -92,27 +100,33 @@ router.post("/users/profile", async (req, res): Promise<void> => {
     .where(eq(usersTable.firebaseUid, firebaseUid));
 
   let user;
+
   if (existing.length > 0) {
+    // Profile update — also sync emailVerified if the client reports it as true.
+    // Once verified, we never downgrade it back to false.
+    const setFields: Partial<typeof usersTable.$inferInsert> = {
+      displayName,
+      email,
+      gender,
+      age:               age ?? undefined,
+      bio:               bio ?? undefined,
+      photoUrl:          photoUrl ?? undefined,
+      location:          location ?? undefined,
+      interests:         interests ?? [],
+      callRatePerMinute: callRatePerMinute ?? undefined,
+    };
+    if (emailVerifiedFromClient) setFields.emailVerified = true;
+
     [user] = await db
       .update(usersTable)
-      .set({
-        displayName,
-        email,
-        gender,
-        age: age ?? undefined,
-        bio: bio ?? undefined,
-        photoUrl: photoUrl ?? undefined,
-        location: location ?? undefined,
-        interests: interests ?? [],
-        callRatePerMinute: callRatePerMinute ?? undefined,
-      })
+      .set(setFields)
       .where(eq(usersTable.firebaseUid, firebaseUid))
       .returning();
   } else {
+    // ── New user signup ──────────────────────────────────────────────────────
     const referralCode = await generateUniqueReferralCode(displayName || email);
 
     let referredBy: string | null = null;
-    let signupBonusCoins = 0;
 
     if (applyReferralCode) {
       const codeNorm = applyReferralCode.trim().toUpperCase();
@@ -120,12 +134,21 @@ router.post("/users/profile", async (req, res): Promise<void> => {
         .select()
         .from(usersTable)
         .where(eq(usersTable.referralCode, codeNorm));
+
       if (referrer && referrer.firebaseUid !== firebaseUid) {
-        referredBy = referrer.firebaseUid;
-        signupBonusCoins = 20;
+        // Check that the inviter has not already hit the 50-referral cap.
+        const existingReferrals = await db
+          .select()
+          .from(referralRedemptionsTable)
+          .where(eq(referralRedemptionsTable.referrerUid, referrer.firebaseUid));
+
+        if (existingReferrals.length < MAX_PAID_REFERRALS) {
+          referredBy = referrer.firebaseUid;
+        }
       }
     }
 
+    // Bonuses are NOT granted at signup; they trigger on first purchase.
     [user] = await db
       .insert(usersTable)
       .values({
@@ -133,29 +156,36 @@ router.post("/users/profile", async (req, res): Promise<void> => {
         displayName,
         email,
         gender,
-        age: age ?? undefined,
-        bio: bio ?? undefined,
-        photoUrl: photoUrl ?? undefined,
-        location: location ?? undefined,
-        interests: interests ?? [],
+        age:               age ?? undefined,
+        bio:               bio ?? undefined,
+        photoUrl:          photoUrl ?? undefined,
+        location:          location ?? undefined,
+        interests:         interests ?? [],
         callRatePerMinute: callRatePerMinute ?? 45,
-        coinBalance: signupBonusCoins,
-        isOnline: true,
-        totalCalls: 0,
+        coinBalance:       0,
+        isOnline:          true,
+        totalCalls:        0,
         referralCode,
         referredBy,
+        emailVerified:     emailVerifiedFromClient,
       })
       .returning();
 
     if (referredBy) {
+      // Create the pending redemption row (rewardPaid = false until first purchase).
       await db.insert(referralRedemptionsTable).values({
-        referrerUid: referredBy,
-        newUserUid: firebaseUid,
-        referralCode: applyReferralCode!.trim().toUpperCase(),
-        rewardPaid: false,
+        referrerUid:    referredBy,
+        newUserUid:     firebaseUid,
+        referralCode:   applyReferralCode!.trim().toUpperCase(),
+        rewardPaid:     false,
         referrerReward: 50,
-        newUserReward: signupBonusCoins,
+        newUserReward:  20,
       });
+
+      // Mirror to Firestore: referrals/{inviterUid}/invited/{inviteeUid}
+      recordReferralSignup(referredBy, firebaseUid, user.createdAt.toISOString()).catch(
+        () => {}
+      );
     }
   }
 
@@ -163,7 +193,9 @@ router.post("/users/profile", async (req, res): Promise<void> => {
 });
 
 router.get("/users/:userId", async (req, res): Promise<void> => {
-  const raw = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+  const raw = Array.isArray(req.params.userId)
+    ? req.params.userId[0]
+    : req.params.userId;
   const parsed = GetUserByIdParams.safeParse({ userId: raw });
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -185,11 +217,11 @@ router.get("/users/:userId", async (req, res): Promise<void> => {
 
 router.get("/stats/dashboard", async (_req, res): Promise<void> => {
   const allUsers = await db.select().from(usersTable);
-  const totalUsers = allUsers.length;
-  const totalWomen = allUsers.filter((u) => u.gender === "female").length;
-  const totalMen = allUsers.filter((u) => u.gender === "male").length;
-  const onlineNow = allUsers.filter((u) => u.isOnline).length;
-  const coinsCirculating = allUsers.reduce((sum, u) => sum + u.coinBalance, 0);
+  const totalUsers          = allUsers.length;
+  const totalWomen          = allUsers.filter((u) => u.gender === "female").length;
+  const totalMen            = allUsers.filter((u) => u.gender === "male").length;
+  const onlineNow           = allUsers.filter((u) => u.isOnline).length;
+  const coinsCirculating    = allUsers.reduce((sum, u) => sum + u.coinBalance, 0);
 
   res.json({
     totalUsers,
@@ -209,16 +241,16 @@ router.get("/discover", async (req, res): Promise<void> => {
     return;
   }
 
-  const pageNum = parseInt(page, 10);
+  const pageNum  = parseInt(page, 10);
   const limitNum = parseInt(limit, 10);
-  const offset = (pageNum - 1) * limitNum;
+  const offset   = (pageNum - 1) * limitNum;
 
   const [me] = await db
     .select()
     .from(usersTable)
     .where(eq(usersTable.firebaseUid, firebaseUid));
 
-  const myGender = me?.gender ?? "male";
+  const myGender   = me?.gender ?? "male";
   const showGender = myGender === "female" ? "male" : "female";
 
   const users = await db

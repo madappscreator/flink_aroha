@@ -98,19 +98,23 @@ export default function EditProfile() {
     }
 
     try {
+      // emailVerified is read by the server from the raw body to sync referral bonus eligibility.
+      const profileData = {
+        firebaseUid:       user.uid,
+        email:             user.email || "",
+        displayName:       form.displayName,
+        gender:            profile.gender as "male" | "female",
+        age:               profile.age,
+        bio:               form.bio,
+        photoUrl:          form.photoUrl,
+        location:          form.location,
+        callRatePerMinute: profile.gender === "female" ? parseInt(form.callRatePerMinute) || 50 : null,
+        interests:         form.interests,
+      };
       await upsertProfile.mutateAsync({
-        data: {
-          firebaseUid: user.uid,
-          email: user.email || "",
-          displayName: form.displayName,
-          gender: profile.gender as "male" | "female",
-          age: profile.age,
-          bio: form.bio,
-          photoUrl: form.photoUrl,
-          location: form.location,
-          callRatePerMinute: profile.gender === "female" ? parseInt(form.callRatePerMinute) || 50 : null,
-          interests: form.interests,
-        },
+        data: Object.assign(profileData, {
+          emailVerified: user.emailVerified ?? false,
+        }) as Parameters<typeof upsertProfile.mutateAsync>[0]["data"],
       });
       toast({ title: "Profile updated!", description: "Your changes have been saved." });
       setLocation("/profile/me");

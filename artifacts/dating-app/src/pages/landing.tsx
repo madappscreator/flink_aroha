@@ -1,0 +1,300 @@
+import { Link } from "wouter";
+import { Video, Coins, Gift, Shield, Zap, Users, Star, MessageSquare, TrendingUp, ChevronRight, CheckCircle2 } from "lucide-react";
+
+const BRAND_BG = "linear-gradient(160deg, #0A0015 0%, #14002A 55%, #1F0038 100%)";
+const GRAD = "linear-gradient(135deg, #FF8A00, #FF3D6D)";
+const GRAD_FULL = "linear-gradient(135deg, #FF8A00, #FF3D6D, #D100FF)";
+
+function GradientText({ children }: { children: React.ReactNode }) {
+  return (
+    <span style={{ background: GRAD_FULL, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
+      {children}
+    </span>
+  );
+}
+
+const features = [
+  {
+    icon: Video,
+    title: "Live HD Video Calls",
+    desc: "Crystal-clear Agora-powered video calls. Connect face-to-face with real people in seconds.",
+    color: "#FF8A00",
+  },
+  {
+    icon: Coins,
+    title: "Coin Economy",
+    desc: "Men purchase coins via Razorpay. Women earn coins from calls and gifts — redeemable as cash.",
+    color: "#FF3D6D",
+  },
+  {
+    icon: Gift,
+    title: "Virtual Gifts",
+    desc: "Send animated gifts during calls and chats. Hosts earn 40% of every gift's coin value.",
+    color: "#D100FF",
+  },
+  {
+    icon: Zap,
+    title: "Random Calls",
+    desc: "One free random 30-second call per day with a random online woman using a calling card.",
+    color: "#FF8A00",
+  },
+  {
+    icon: Star,
+    title: "Daily Streak Rewards",
+    desc: "Log in daily to build a 7-day streak. Men earn purchase discounts; women earn bonus coins.",
+    color: "#FF3D6D",
+  },
+  {
+    icon: MessageSquare,
+    title: "Real-Time Messaging",
+    desc: "Instant chat powered by Supabase Realtime. Message anyone you've connected with.",
+    color: "#D100FF",
+  },
+  {
+    icon: Shield,
+    title: "Safe & Verified",
+    desc: "Age verification, block/report system, post-call ratings, and automated moderation.",
+    color: "#FF8A00",
+  },
+  {
+    icon: TrendingUp,
+    title: "Earnings Dashboard",
+    desc: "Female hosts track earnings, call history, and request cash payouts from a dedicated dashboard.",
+    color: "#FF3D6D",
+  },
+  {
+    icon: Users,
+    title: "Referral Program",
+    desc: "Invite friends with a unique code. Earn 50 coins per successful referral; new users get 20 bonus coins.",
+    color: "#D100FF",
+  },
+];
+
+const howItWorksMen = [
+  "Create your account and complete age verification",
+  "Browse women's profiles on the Discover page",
+  "Buy coins securely via Razorpay",
+  "Start a live video call — coins deduct per minute",
+  "Rate your experience and build your history",
+];
+
+const howItWorksFemale = [
+  "Sign up and set up your host profile",
+  "Go online — men can discover and call you",
+  "Earn coins for every minute of video time",
+  "Collect gifts and bonuses from daily streaks",
+  "Request cash payouts once you hit the threshold",
+];
+
+const stats = [
+  { value: "HD", label: "Video Quality" },
+  { value: "24/7", label: "Availability" },
+  { value: "₹0.78", label: "Per Coin (cash rate)" },
+  { value: "7-Day", label: "Streak Rewards" },
+];
+
+export default function Landing() {
+  return (
+    <div style={{ background: BRAND_BG, minHeight: "100vh", fontFamily: "'Outfit', sans-serif", color: "#fff" }}>
+
+      {/* Nav */}
+      <nav style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(10,0,21,0.85)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 1.5rem", height: 64, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <img src="/logo-icon.png" alt="Flink Aroha" style={{ width: 36, height: 36, borderRadius: 10, objectFit: "cover", boxShadow: "0 0 12px rgba(255,138,0,0.4)" }} />
+            <img src="/logo-brand.png" alt="Flink Aroha" style={{ height: 22, objectFit: "contain" }} />
+          </div>
+          <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+            <Link href="/changelog">
+              <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, cursor: "pointer" }} className="hover:text-white transition-colors">
+                Changelog
+              </span>
+            </Link>
+            <Link href="/auth/login">
+              <button style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 700, padding: "0.5rem 1.25rem", borderRadius: 999, fontSize: 14, cursor: "pointer", boxShadow: "0 4px 16px rgba(255,61,109,0.3)" }}>
+                Sign In →
+              </button>
+            </Link>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero */}
+      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "6rem 1.5rem 4rem", textAlign: "center", position: "relative" }}>
+        {/* Background orbs */}
+        <div style={{ position: "absolute", top: "-10%", left: "10%", width: "40vw", height: "40vw", borderRadius: "50%", background: "radial-gradient(circle, rgba(255,138,0,0.10) 0%, transparent 70%)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", bottom: 0, right: "5%", width: "35vw", height: "35vw", borderRadius: "50%", background: "radial-gradient(circle, rgba(209,0,255,0.08) 0%, transparent 70%)", pointerEvents: "none" }} />
+
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(255,138,0,0.08)", border: "1px solid rgba(255,138,0,0.25)", borderRadius: 999, padding: "0.35rem 1rem", marginBottom: "2rem" }}>
+          <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#FF8A00", display: "inline-block", boxShadow: "0 0 8px #FF8A00" }} />
+          <span style={{ fontSize: 13, fontWeight: 600, color: "#FF8A00" }}>Now live — Real-time video connections</span>
+        </div>
+
+        <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 5rem)", fontWeight: 900, lineHeight: 1.1, marginBottom: "1.5rem" }}>
+          Connect. Spark.<br />
+          <GradientText>Vibe in Real Time.</GradientText>
+        </h1>
+        <p style={{ fontSize: "clamp(1rem, 2vw, 1.25rem)", color: "rgba(255,255,255,0.55)", maxWidth: 560, margin: "0 auto 2.5rem", lineHeight: 1.7 }}>
+          Flink Aroha brings people together through live HD video calls. Men spend coins to connect; women earn real money from every minute on camera.
+        </p>
+
+        <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
+          <Link href="/auth/login">
+            <button style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 800, padding: "1rem 2rem", borderRadius: 999, fontSize: 16, cursor: "pointer", boxShadow: "0 8px 32px rgba(255,61,109,0.4)", transition: "transform 0.2s" }}
+              onMouseOver={(e) => (e.currentTarget.style.transform = "translateY(-2px)")}
+              onMouseOut={(e) => (e.currentTarget.style.transform = "translateY(0)")}>
+              Get Started Free →
+            </button>
+          </Link>
+          <Link href="/changelog">
+            <button style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontWeight: 600, padding: "1rem 2rem", borderRadius: 999, fontSize: 16, cursor: "pointer" }}>
+              View Changelog
+            </button>
+          </Link>
+        </div>
+
+        {/* Stats bar */}
+        <div style={{ display: "flex", gap: "2rem", justifyContent: "center", flexWrap: "wrap", marginTop: "4rem", borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: "3rem" }}>
+          {stats.map(({ value, label }) => (
+            <div key={label} style={{ textAlign: "center" }}>
+              <div style={{ fontSize: "2rem", fontWeight: 900, background: GRAD_FULL, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>{value}</div>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", marginTop: 4 }}>{label}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Features Grid */}
+      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "4rem 1.5rem" }}>
+        <div style={{ textAlign: "center", marginBottom: "3rem" }}>
+          <h2 style={{ fontSize: "clamp(1.75rem, 4vw, 2.75rem)", fontWeight: 800 }}>
+            Everything you need to <GradientText>connect</GradientText>
+          </h2>
+          <p style={{ color: "rgba(255,255,255,0.45)", marginTop: "0.75rem", fontSize: 16 }}>
+            Built for real-time human connection — no filters, no bots, no gimmicks.
+          </p>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "1.25rem" }}>
+          {features.map(({ icon: Icon, title, desc, color }) => (
+            <div key={title} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 20, padding: "1.75rem", transition: "border-color 0.2s, transform 0.2s" }}
+              onMouseOver={(e) => { e.currentTarget.style.borderColor = `${color}40`; e.currentTarget.style.transform = "translateY(-2px)"; }}
+              onMouseOut={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.07)"; e.currentTarget.style.transform = "translateY(0)"; }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: `${color}18`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "1rem" }}>
+                <Icon size={22} color={color} />
+              </div>
+              <h3 style={{ fontWeight: 700, fontSize: 16, marginBottom: "0.5rem" }}>{title}</h3>
+              <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 14, lineHeight: 1.65 }}>{desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* How It Works */}
+      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "4rem 1.5rem" }}>
+        <div style={{ textAlign: "center", marginBottom: "3rem" }}>
+          <h2 style={{ fontSize: "clamp(1.75rem, 4vw, 2.75rem)", fontWeight: 800 }}>
+            How it <GradientText>works</GradientText>
+          </h2>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "2rem" }}>
+          {/* Men */}
+          <div style={{ background: "rgba(255,138,0,0.04)", border: "1px solid rgba(255,138,0,0.15)", borderRadius: 24, padding: "2rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: "1.5rem" }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(255,138,0,0.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>👤</div>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 18 }}>For Men</div>
+                <div style={{ color: "rgba(255,255,255,0.45)", fontSize: 13 }}>Connect with women live</div>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
+              {howItWorksMen.map((step, i) => (
+                <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <CheckCircle2 size={18} color="#FF8A00" style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 14, lineHeight: 1.5 }}>{step}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Women */}
+          <div style={{ background: "rgba(255,61,109,0.04)", border: "1px solid rgba(255,61,109,0.15)", borderRadius: 24, padding: "2rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: "1.5rem" }}>
+              <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(255,61,109,0.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>💰</div>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 18 }}>For Women</div>
+                <div style={{ color: "rgba(255,255,255,0.45)", fontSize: 13 }}>Earn real money on your schedule</div>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
+              {howItWorksFemale.map((step, i) => (
+                <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <CheckCircle2 size={18} color="#FF3D6D" style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 14, lineHeight: 1.5 }}>{step}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Coin Economy */}
+      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "4rem 1.5rem" }}>
+        <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 28, padding: "3rem", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "2rem" }}>
+          <div>
+            <h2 style={{ fontSize: "1.75rem", fontWeight: 800, marginBottom: "0.75rem" }}>
+              The <GradientText>Coin Economy</GradientText>
+            </h2>
+            <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 14, lineHeight: 1.7 }}>
+              A transparent, fair system where every coin spent goes back to the community.
+            </p>
+          </div>
+          {[
+            { emoji: "🪙", label: "1 Coin = ₹0.78 (cash rate)" },
+            { emoji: "📈", label: "Women earn 40% of call revenue" },
+            { emoji: "🎁", label: "30% bonus on first purchase" },
+            { emoji: "🔥", label: "5% streak discount for returning buyers" },
+            { emoji: "🎯", label: "Level-based call rates for hosts" },
+            { emoji: "💳", label: "Payout threshold: 50,000 coins" },
+          ].map(({ emoji, label }) => (
+            <div key={label} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ fontSize: 24 }}>{emoji}</span>
+              <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 14 }}>{label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "4rem 1.5rem 6rem" }}>
+        <div style={{ background: "linear-gradient(135deg, rgba(255,138,0,0.08), rgba(255,61,109,0.08), rgba(209,0,255,0.06))", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 28, padding: "4rem 2rem", textAlign: "center" }}>
+          <h2 style={{ fontSize: "clamp(1.75rem, 4vw, 2.75rem)", fontWeight: 800, marginBottom: "1rem" }}>
+            Ready to <GradientText>connect?</GradientText>
+          </h2>
+          <p style={{ color: "rgba(255,255,255,0.5)", marginBottom: "2rem", fontSize: 16 }}>
+            Join thousands of people already using Flink Aroha. Free to sign up.
+          </p>
+          <Link href="/auth/login">
+            <button style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 800, padding: "1rem 2.5rem", borderRadius: 999, fontSize: 18, cursor: "pointer", boxShadow: "0 8px 32px rgba(255,61,109,0.4)" }}>
+              Get Started Free
+            </button>
+          </Link>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer style={{ borderTop: "1px solid rgba(255,255,255,0.07)", padding: "2rem 1.5rem" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <img src="/logo-icon.png" alt="Flink Aroha" style={{ width: 28, height: 28, borderRadius: 8, objectFit: "cover" }} />
+            <span style={{ fontSize: 14, color: "rgba(255,255,255,0.4)" }}>© 2025 Flink Aroha. All rights reserved.</span>
+          </div>
+          <div style={{ display: "flex", gap: "1.5rem" }}>
+            <Link href="/changelog"><span style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", cursor: "pointer" }}>Changelog</span></Link>
+            <Link href="/auth/login"><span style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", cursor: "pointer" }}>Sign In</span></Link>
+          </div>
+        </div>
+      </footer>
+
+    </div>
+  );
+}

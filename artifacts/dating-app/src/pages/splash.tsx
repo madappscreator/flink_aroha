@@ -26,7 +26,7 @@ export default function Splash() {
 
     const timer = setTimeout(async () => {
       if (!user) {
-        setLocation("/auth/login");
+        setLocation("/landing");
       } else if (profile) {
         const dob = await getUserDob(user.uid);
         setLocation(dob ? "/discover" : "/age-gate");

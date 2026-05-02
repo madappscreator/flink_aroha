@@ -8,6 +8,8 @@ import { ThemeProvider } from "@/components/theme-provider";
 
 // Pages
 import Splash from "@/pages/splash";
+import Landing from "@/pages/landing";
+import Changelog from "@/pages/changelog";
 import Login from "@/pages/auth/login";
 import Onboarding from "@/pages/onboarding";
 import Discover from "@/pages/discover";
@@ -32,6 +34,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Splash} />
+      <Route path="/landing" component={Landing} />
+      <Route path="/changelog" component={Changelog} />
       <Route path="/auth/login" component={Login} />
       <Route path="/onboarding" component={Onboarding} />
       <Route path="/age-gate" component={AgeGate} />

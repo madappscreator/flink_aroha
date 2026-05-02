@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   MapPin, Edit2, LogOut, Video, Star, Users,
-  ChevronRight, Shield, Bell, HelpCircle, Copy, Share2, Gift, Ban,
+  ChevronRight, Shield, Bell, HelpCircle, Copy, Share2, Gift, Ban, ScrollText,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { resolvePhotoUrl } from "@/lib/photo-url";
@@ -104,6 +104,12 @@ export default function MyProfile() {
       label: "Privacy & Safety",
       description: "Control your visibility",
       action: () => {},
+    },
+    {
+      icon: ScrollText,
+      label: "What's New",
+      description: "Version history & changelog",
+      action: () => setLocation("/changelog"),
     },
     {
       icon: HelpCircle,

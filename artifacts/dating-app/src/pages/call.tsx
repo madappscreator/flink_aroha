@@ -54,6 +54,8 @@ export default function Call() {
   const agoraUid    = parseInt(params.current.get("agoraUid") || "0", 10);
   const peerName    = params.current.get("peerName") || "";
   const peerPhoto   = params.current.get("peerPhoto") || "";
+  const peerUid     = params.current.get("peerUid") || "";
+  const peerGender  = params.current.get("peerGender") || "female";
   const isRandom    = params.current.get("random") === "1";
   const maxSeconds  = parseInt(params.current.get("maxSeconds") || "0", 10);
   const callRate    = parseInt(params.current.get("callRate") || "45", 10); // coins/min
@@ -294,6 +296,11 @@ export default function Call() {
     }
     if (ranOut) {
       setRanOutOfCoins(true);
+    } else if (!skipReport && callId && peerUid && hasJoined && duration >= 10) {
+      // Navigate to post-call rating screen
+      const rp = new URLSearchParams({ callId, peerUid, peerName, peerGender });
+      if (peerPhoto) rp.set("peerPhoto", peerPhoto);
+      setLocation(`/rate-call?${rp.toString()}`);
     } else {
       setLocation("/discover");
     }

@@ -751,6 +751,10 @@ components:
           type: ["string", "null"]
         referredBy:
           type: ["string", "null"]
+        avgRating:
+          type: number
+        ratingCount:
+          type: integer
         createdAt:
           type: string
           format: date-time
@@ -769,6 +773,8 @@ components:
         - loginStreak
         - randomCallCards
         - videoCallCards
+        - avgRating
+        - ratingCount
         - createdAt
         - interests
 

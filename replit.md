@@ -19,6 +19,8 @@ A full-stack dating and video calling app where men purchase coins and spend the
 - **Random Call**: 30-second video call match with a random online woman
 - **Messaging**: Real-time chat via Supabase subscriptions
 - **Call History**: Both genders view past calls
+- **Post-Call Ratings**: After every call (≥10 s), both parties are sent to a rating screen. Men give 1–5 stars + optional comment (100 chars). Women give 1–5 stars + flag chips (respectful / uncomfortable / shared contact). Ratings stored in Firestore `ratings/{callId}_{raterUid}`; running average mirrored to Postgres `avg_rating` / `rating_count`. Women's average shown on Discover cards. Auto-flag: woman avg < 3.5 after 10+ calls → `low_rating: true` in Firestore. Auto-suspend: man flagged "uncomfortable" 3× → suspended 7 days.
+- **Admin Dashboard** (`/admin`): 5 tabs — Users (search/suspend/unsuspend), Reports (Firestore reports, review/dismiss/action), Withdrawals (approve/reject with reason), Flagged Accounts (clear/suspend), Revenue (platform earnings chart). Protected by `ADMIN_UIDS` env var.
 - **Call Signaling**: Supabase Realtime broadcast on `user:{firebaseUid}` channel — `incoming_call` event ringing modal (accept/decline) + `call_declined` event back to caller. Server generates two distinct numeric Agora UIDs (caller + callee) and matching tokens; client must `join()` with the same numeric uid the token was built for, otherwise Agora silently rejects.
 
 ## Stack

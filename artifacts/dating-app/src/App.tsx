@@ -24,6 +24,7 @@ import Layout from "@/components/layout";
 import AgeGate from "@/pages/age-gate";
 import BlockedUsers from "@/pages/blocked-users";
 import AdminDashboard from "@/pages/admin/index";
+import RateCall from "@/pages/rate-call";
 
 const queryClient = new QueryClient();
 
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/age-gate" component={AgeGate} />
       <Route path="/call/:channelName" component={Call} />
       <Route path="/admin" component={AdminDashboard} />
+      <Route path="/rate-call" component={RateCall} />
 
       {/* All layout pages — catch-all */}
       <Route>

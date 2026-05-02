@@ -5,6 +5,7 @@ import {
   integer,
   boolean,
   timestamp,
+  doublePrecision,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -33,6 +34,8 @@ export const usersTable = pgTable("users", {
   referredBy: text("referred_by"),
   emailVerified: boolean("email_verified").notNull().default(false),
   suspended: boolean("suspended").notNull().default(false),
+  avgRating: doublePrecision("avg_rating").notNull().default(0),
+  ratingCount: integer("rating_count").notNull().default(0),
   hasCompletedFirstAction: boolean("has_completed_first_action")
     .notNull()
     .default(false),

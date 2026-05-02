@@ -37,5 +37,7 @@ export interface UserProfile {
   referralCode?: string | null;
   /** @nullable */
   referredBy?: string | null;
+  avgRating: number;
+  ratingCount: number;
   createdAt: Date;
 }

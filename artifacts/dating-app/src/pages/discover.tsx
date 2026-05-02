@@ -9,7 +9,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MapPin, Video, Gift, Sparkles, Shuffle, Loader2, Clock } from "lucide-react";
+import { MapPin, Video, Gift, Sparkles, Shuffle, Loader2, Clock, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolvePhotoUrl } from "@/lib/photo-url";
 import { useToast } from "@/hooks/use-toast";
@@ -149,6 +149,7 @@ export default function Discover() {
         agoraUid:   String(match.agoraUid),
         peerName:   match.peerName,
         peerUid:    match.peerUid,
+        peerGender: "female",
         random:     "1",
         maxSeconds: String(match.durationSeconds),
       });
@@ -321,12 +322,23 @@ export default function Discover() {
                       </p>
                     )}
                   </div>
-                  {u.gender === "female" && (
-                    <div className="bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/10 flex items-center gap-1.5">
-                      <Video className="w-3.5 h-3.5 text-primary" />
-                      <span className="text-white font-medium text-sm">{u.effectiveCallRate ?? 45}</span>
-                    </div>
-                  )}
+                  <div className="flex flex-col items-end gap-1.5">
+                    {u.gender === "female" && (
+                      <div className="bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/10 flex items-center gap-1.5">
+                        <Video className="w-3.5 h-3.5 text-primary" />
+                        <span className="text-white font-medium text-sm">{u.effectiveCallRate ?? 45}</span>
+                      </div>
+                    )}
+                    {u.gender === "female" && u.ratingCount > 0 && (
+                      <div className="bg-black/50 backdrop-blur-sm rounded-full px-3 py-1 border border-white/10 flex items-center gap-1">
+                        <Star className="w-3 h-3 text-amber-400" fill="#fbbf24" />
+                        <span className="text-white text-xs font-medium">
+                          {u.avgRating.toFixed(1)}
+                        </span>
+                        <span className="text-white/50 text-xs">({u.ratingCount})</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </Card>

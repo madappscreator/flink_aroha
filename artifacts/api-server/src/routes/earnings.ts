@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, desc, inArray } from "drizzle-orm";
+import { and, eq, desc, inArray, lt } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -15,13 +15,11 @@ import {
 
 const router: IRouter = Router();
 
-// Conversion + withdrawal rules.
-const COIN_TO_INR = 0.78;
-const FIRST_WITHDRAWAL_MIN_COINS = 1500;
-const SUBSEQUENT_WITHDRAWAL_MIN_INR = 500;
-const SUBSEQUENT_WITHDRAWAL_MIN_COINS = Math.ceil(
-  SUBSEQUENT_WITHDRAWAL_MIN_INR / COIN_TO_INR
-);
+// ── Conversion + withdrawal rules ─────────────────────────────────────────────
+const COIN_TO_INR                    = 0.78;
+const FIRST_WITHDRAWAL_MIN_COINS     = 500;   // ₹390 payout
+const SUBSEQUENT_WITHDRAWAL_MIN_COINS = 200;   // ₹156 payout
+const WITHDRAWAL_COOLDOWN_MS         = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function minimumCoinsFor(firstWithdrawalCompleted: boolean): number {
   return firstWithdrawalCompleted
@@ -29,6 +27,51 @@ function minimumCoinsFor(firstWithdrawalCompleted: boolean): number {
     : FIRST_WITHDRAWAL_MIN_COINS;
 }
 
+// ── Firestore helpers (non-fatal mirrors) ─────────────────────────────────────
+const FS_PROJECT = process.env.FIREBASE_PROJECT_ID;
+const FS_KEY     = process.env.FIREBASE_API_KEY;
+const FS_BASE    = FS_PROJECT
+  ? `https://firestore.googleapis.com/v1/projects/${FS_PROJECT}/databases/(default)/documents`
+  : null;
+
+function fsStr(v: string)  { return { stringValue: v }; }
+function fsInt(v: number)  { return { integerValue: String(v) }; }
+function fsDbl(v: number)  { return { doubleValue: v }; }
+function fsTs(v: string)   { return { timestampValue: v }; }
+
+/**
+ * Mirror a withdrawal request to Firestore `withdrawal_requests/{id}`.
+ * Contains all fields required by the spec: uid, amount_coins, amount_inr,
+ * bank_details, pan, status, timestamp.
+ */
+async function mirrorWithdrawalToFirestore(opts: {
+  id: string;
+  uid: string;
+  coins: number;
+  amountInr: number;
+  pan: string | null;
+  bankDetails: string | null;
+  timestamp: string;
+}): Promise<void> {
+  if (!FS_BASE || !FS_KEY) return;
+  await fetch(`${FS_BASE}/withdrawal_requests/${opts.id}?key=${FS_KEY}`, {
+    method:  "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fields: {
+        uid:          fsStr(opts.uid),
+        amount_coins: fsInt(opts.coins),
+        amount_inr:   fsDbl(opts.amountInr),
+        pan:          fsStr(opts.pan ?? ""),
+        bank_details: fsStr(opts.bankDetails ?? ""),
+        status:       fsStr("pending"),
+        timestamp:    fsTs(opts.timestamp),
+      },
+    }),
+  }).catch(() => {}); // non-fatal
+}
+
+// ── GET /earnings/summary ─────────────────────────────────────────────────────
 router.get("/earnings/summary", async (req, res): Promise<void> => {
   const parsed = GetEarningsSummaryQueryParams.safeParse(req.query);
   if (!parsed.success) {
@@ -48,7 +91,6 @@ router.get("/earnings/summary", async (req, res): Promise<void> => {
     return;
   }
 
-  // All credit transactions for this user.
   const creditTxns = await db
     .select()
     .from(coinTransactionsTable)
@@ -59,7 +101,6 @@ router.get("/earnings/summary", async (req, res): Promise<void> => {
     .filter((t) => t.type === "credit")
     .reduce((sum, t) => sum + t.amount, 0);
 
-  // Call stats from the host (callee) perspective.
   const callsAsCallee = await db
     .select()
     .from(callRecordsTable)
@@ -82,17 +123,20 @@ router.get("/earnings/summary", async (req, res): Promise<void> => {
     .where(eq(withdrawalRequestsTable.firebaseUid, firebaseUid))
     .orderBy(desc(withdrawalRequestsTable.createdAt));
 
-  // Pending = anything not yet completed/rejected. These do NOT deduct coins
-  // from the wallet, but we surface them so the UI can prevent duplicates.
   const pendingWithdrawal = withdrawals
     .filter((w) => w.status === "pending" || w.status === "processing")
     .reduce((sum, w) => sum + w.coins, 0);
 
-  const firstWithdrawalCompleted = withdrawals.some(
-    (w) => w.status === "completed"
-  );
+  const firstWithdrawalCompleted = withdrawals.some((w) => w.status === "completed");
 
-  // KYC status (per-user uniqueness is enforced by schema).
+  // 7-day cooldown: expose when the next request is allowed
+  const mostRecent = withdrawals[0];
+  const withdrawalCooldownUntil =
+    mostRecent &&
+    Date.now() - mostRecent.createdAt.getTime() < WITHDRAWAL_COOLDOWN_MS
+      ? new Date(mostRecent.createdAt.getTime() + WITHDRAWAL_COOLDOWN_MS).toISOString()
+      : null;
+
   const [kyc] = await db
     .select()
     .from(userKycTable)
@@ -111,6 +155,7 @@ router.get("/earnings/summary", async (req, res): Promise<void> => {
     firstWithdrawalCompleted,
     minimumCoinsRequired: minimumCoinsFor(firstWithdrawalCompleted),
     coinToInrRate: COIN_TO_INR,
+    withdrawalCooldownUntil,
     withdrawalHistory: withdrawals.map((w) => ({
       ...w,
       id: String(w.id),
@@ -120,6 +165,7 @@ router.get("/earnings/summary", async (req, res): Promise<void> => {
   });
 });
 
+// ── POST /earnings/withdraw ───────────────────────────────────────────────────
 router.post("/earnings/withdraw", async (req, res): Promise<void> => {
   const parsed = RequestWithdrawalBody.safeParse(req.body);
   if (!parsed.success) {
@@ -139,15 +185,12 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     return;
   }
 
-  // Withdrawals are a host-side feature.
   if (user.gender !== "female") {
-    res.status(403).json({
-      error: "Withdrawals are only available for host accounts",
-    });
+    res.status(403).json({ error: "Withdrawals are only available for host accounts" });
     return;
   }
 
-  // KYC + bank verification must be approved before requesting payout.
+  // ── KYC gate ──────────────────────────────────────────────────────────────
   const [kyc] = await db
     .select()
     .from(userKycTable)
@@ -161,7 +204,7 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     return;
   }
 
-  // Block stacking multiple in-flight requests.
+  // ── Block stacked in-flight requests ─────────────────────────────────────
   const inFlight = await db
     .select()
     .from(withdrawalRequestsTable)
@@ -180,8 +223,33 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     return;
   }
 
-  // Determine the per-request minimum (first vs subsequent).
-  const completed = await db
+  // ── 7-day cooldown: max one withdrawal per 7 days ─────────────────────────
+  const sevenDaysAgo = new Date(Date.now() - WITHDRAWAL_COOLDOWN_MS);
+  const recentWithdrawals = await db
+    .select()
+    .from(withdrawalRequestsTable)
+    .where(
+      and(
+        eq(withdrawalRequestsTable.firebaseUid, firebaseUid),
+        // createdAt > sevenDaysAgo — using gt on timestamp col
+        lt(sevenDaysAgo, withdrawalRequestsTable.createdAt)
+      )
+    )
+    .orderBy(desc(withdrawalRequestsTable.createdAt))
+    .limit(1);
+
+  if (recentWithdrawals.length > 0) {
+    const lastAt = recentWithdrawals[0].createdAt;
+    const nextAllowed = new Date(lastAt.getTime() + WITHDRAWAL_COOLDOWN_MS);
+    res.status(429).json({
+      error: `You can only request one withdrawal per 7 days. Next allowed: ${nextAllowed.toISOString()}`,
+      nextWithdrawalAllowedAt: nextAllowed.toISOString(),
+    });
+    return;
+  }
+
+  // ── Minimum coins check ───────────────────────────────────────────────────
+  const allCompleted = await db
     .select()
     .from(withdrawalRequestsTable)
     .where(
@@ -191,7 +259,7 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
       )
     );
 
-  const firstWithdrawalCompleted = completed.length > 0;
+  const firstWithdrawalCompleted = allCompleted.length > 0;
   const minCoins = minimumCoinsFor(firstWithdrawalCompleted);
 
   if (coins < minCoins) {
@@ -199,7 +267,7 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     res.status(400).json({
       error: firstWithdrawalCompleted
         ? `Minimum withdrawal is ${minCoins} coins (~₹${minInr}).`
-        : `First withdrawal requires at least ${minCoins} coins.`,
+        : `First withdrawal requires at least ${minCoins} coins (~₹${minInr}).`,
     });
     return;
   }
@@ -210,21 +278,31 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
   }
 
   const amountInr = coins * COIN_TO_INR;
+  const now = new Date();
 
-  // IMPORTANT: do NOT deduct coins here. Coins are only deducted after an
-  // admin approves the request (status -> completed). Until then the request
-  // simply sits in `pending`.
+  // Coins are only deducted after admin approval (status → completed).
   const [withdrawal] = await db
     .insert(withdrawalRequestsTable)
     .values({
       firebaseUid,
       coins,
       amountInr: String(amountInr),
-      upiId: upiId ?? undefined,
+      upiId:       upiId       ?? undefined,
       bankAccount: bankAccount ?? undefined,
       status: "pending",
     })
     .returning();
+
+  // Mirror to Firestore withdrawal_requests collection (non-fatal)
+  mirrorWithdrawalToFirestore({
+    id:          String(withdrawal.id),
+    uid:         firebaseUid,
+    coins,
+    amountInr,
+    pan:         kyc.panNumber,
+    bankDetails: [kyc.bankAccountNumber, kyc.ifscCode].filter(Boolean).join(" / "),
+    timestamp:   now.toISOString(),
+  });
 
   res.json({
     ...withdrawal,

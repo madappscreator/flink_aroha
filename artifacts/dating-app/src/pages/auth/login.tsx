@@ -95,15 +95,25 @@ export default function Login() {
         <div className="absolute top-[-5%] left-[-5%] w-96 h-96 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(255,138,0,0.15) 0%, transparent 70%)" }} />
         <div className="absolute bottom-[-10%] right-[-5%] w-[30rem] h-[30rem] rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(209,0,255,0.12) 0%, transparent 70%)" }} />
 
-        {/* Logo */}
-        <div className="relative z-10 flex items-center gap-3">
-          <img src="/logo-icon.png" alt="Flink Aroha" className="w-10 h-10 rounded-xl object-cover" style={{ boxShadow: "0 0 16px rgba(255,138,0,0.4)" }} />
-          <img src="/logo-brand.png" alt="Flink Aroha" className="h-7 object-contain" />
+        {/* Large Brand Logo — centered in the panel */}
+        <div className="relative z-10 flex-1 flex items-center justify-center">
+          <div style={{ textAlign: "center" }}>
+            <img
+              src="/logo-brand-nobg.png"
+              alt="Flink Aroha"
+              style={{
+                width: "100%",
+                maxWidth: 420,
+                objectFit: "contain",
+                filter: "drop-shadow(0 0 32px rgba(255,138,0,0.35)) drop-shadow(0 0 64px rgba(209,0,255,0.2))",
+              }}
+            />
+          </div>
         </div>
 
         {/* Hero text */}
-        <div className="relative z-10 space-y-6">
-          <h2 className="text-5xl font-bold text-white leading-tight">
+        <div className="relative z-10 space-y-4">
+          <h2 className="text-4xl font-bold text-white leading-tight">
             Find your<br />
             <span style={{
               background: "linear-gradient(135deg, #FF8A00, #FF3D6D)",
@@ -114,18 +124,18 @@ export default function Login() {
               perfect vibe.
             </span>
           </h2>
-          <p className="text-white/60 text-lg max-w-sm leading-relaxed">
+          <p className="text-white/55 text-base max-w-sm leading-relaxed">
             Connect with real people through live video calls. Premium experiences, real connections.
           </p>
-        </div>
 
-        {/* Social proof */}
-        <div className="relative z-10 flex gap-3 flex-wrap">
-          {["10K+ Users", "HD Video", "Safe & Secure"].map((text) => (
-            <div key={text} className="px-4 py-2 rounded-full text-sm font-medium text-white/80" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)" }}>
-              {text}
-            </div>
-          ))}
+          {/* Social proof */}
+          <div className="flex gap-3 flex-wrap pt-2">
+            {["10K+ Users", "HD Video", "Safe & Secure"].map((text) => (
+              <div key={text} className="px-4 py-2 rounded-full text-sm font-medium text-white/80" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)" }}>
+                {text}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

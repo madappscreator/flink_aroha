@@ -10,5 +10,6 @@ import type { CoinTransaction } from "./coinTransaction";
 export interface CoinWallet {
   firebaseUid: string;
   balance: number;
+  walletFrozen: boolean;
   transactions: CoinTransaction[];
 }

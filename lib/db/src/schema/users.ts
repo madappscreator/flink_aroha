@@ -36,6 +36,8 @@ export const usersTable = pgTable("users", {
   suspended: boolean("suspended").notNull().default(false),
   avgRating: doublePrecision("avg_rating").notNull().default(0),
   ratingCount: integer("rating_count").notNull().default(0),
+  walletFrozen: boolean("wallet_frozen").notNull().default(false),
+  chargebackCount: integer("chargeback_count").notNull().default(0),
   hasCompletedFirstAction: boolean("has_completed_first_action")
     .notNull()
     .default(false),

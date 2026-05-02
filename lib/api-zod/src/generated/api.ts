@@ -180,6 +180,7 @@ export const GetCoinWalletQueryParams = zod.object({
 export const GetCoinWalletResponse = zod.object({
   firebaseUid: zod.string(),
   balance: zod.number(),
+  walletFrozen: zod.boolean(),
   transactions: zod.array(
     zod.object({
       id: zod.string(),
@@ -222,7 +223,7 @@ export const CreateCoinOrderResponse = zod.object({
 });
 
 /**
- * @summary Verify Razorpay payment and credit coins
+ * @summary Validate Razorpay client-side signature (coins credited by webhook)
  */
 export const VerifyCoinPaymentBody = zod.object({
   firebaseUid: zod.string(),
@@ -233,17 +234,17 @@ export const VerifyCoinPaymentBody = zod.object({
 });
 
 export const VerifyCoinPaymentResponse = zod.object({
-  firebaseUid: zod.string(),
-  balance: zod.number(),
-  transactions: zod.array(
-    zod.object({
-      id: zod.string(),
-      type: zod.enum(["purchase", "debit", "credit", "refund"]),
-      amount: zod.number(),
-      description: zod.string(),
-      createdAt: zod.coerce.date(),
-    }),
-  ),
+  ok: zod.boolean(),
+  status: zod.string(),
+});
+
+/**
+ * Called server-to-server by Razorpay. Verifies X-Razorpay-Signature with RAZORPAY_WEBHOOK_SECRET. Handles payment.captured (credits coins), payment.failed, refund.created, and payment.dispute.created events.
+
+ * @summary Razorpay webhook receiver (sole coin creditor)
+ */
+export const RazorpayWebhookResponse = zod.object({
+  ok: zod.boolean(),
 });
 
 /**

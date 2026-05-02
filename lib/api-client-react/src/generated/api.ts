@@ -50,6 +50,7 @@ import type {
   RandomMatchBody,
   RandomMatchResponse,
   RazorpayOrder,
+  RazorpayWebhook200,
   ReferralInfo,
   SendGiftBody,
   SendGiftResponse,
@@ -59,6 +60,7 @@ import type {
   UploadUrlResponse,
   UpsertProfileBody,
   UserProfile,
+  VerifyCoinPayment200,
   VerifyPaymentBody,
   WithdrawalRequest,
   WithdrawalRequestBody,
@@ -765,7 +767,7 @@ export const useCreateCoinOrder = <
 };
 
 /**
- * @summary Verify Razorpay payment and credit coins
+ * @summary Validate Razorpay client-side signature (coins credited by webhook)
  */
 export const getVerifyCoinPaymentUrl = () => {
   return `/api/coins/verify`;
@@ -774,8 +776,8 @@ export const getVerifyCoinPaymentUrl = () => {
 export const verifyCoinPayment = async (
   verifyPaymentBody: VerifyPaymentBody,
   options?: RequestInit,
-): Promise<CoinWallet> => {
-  return customFetch<CoinWallet>(getVerifyCoinPaymentUrl(), {
+): Promise<VerifyCoinPayment200> => {
+  return customFetch<VerifyCoinPayment200>(getVerifyCoinPaymentUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -828,7 +830,7 @@ export type VerifyCoinPaymentMutationBody = BodyType<VerifyPaymentBody>;
 export type VerifyCoinPaymentMutationError = ErrorType<unknown>;
 
 /**
- * @summary Verify Razorpay payment and credit coins
+ * @summary Validate Razorpay client-side signature (coins credited by webhook)
  */
 export const useVerifyCoinPayment = <
   TError = ErrorType<unknown>,
@@ -848,6 +850,89 @@ export const useVerifyCoinPayment = <
   TContext
 > => {
   return useMutation(getVerifyCoinPaymentMutationOptions(options));
+};
+
+/**
+ * Called server-to-server by Razorpay. Verifies X-Razorpay-Signature with RAZORPAY_WEBHOOK_SECRET. Handles payment.captured (credits coins), payment.failed, refund.created, and payment.dispute.created events.
+
+ * @summary Razorpay webhook receiver (sole coin creditor)
+ */
+export const getRazorpayWebhookUrl = () => {
+  return `/api/coins/webhook`;
+};
+
+export const razorpayWebhook = async (
+  options?: RequestInit,
+): Promise<RazorpayWebhook200> => {
+  return customFetch<RazorpayWebhook200>(getRazorpayWebhookUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRazorpayWebhookMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof razorpayWebhook>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof razorpayWebhook>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["razorpayWebhook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof razorpayWebhook>>,
+    void
+  > = () => {
+    return razorpayWebhook(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RazorpayWebhookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof razorpayWebhook>>
+>;
+
+export type RazorpayWebhookMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Razorpay webhook receiver (sole coin creditor)
+ */
+export const useRazorpayWebhook = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof razorpayWebhook>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof razorpayWebhook>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRazorpayWebhookMutationOptions(options));
 };
 
 /**

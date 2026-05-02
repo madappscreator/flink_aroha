@@ -4,7 +4,7 @@ import { useRazorpay } from "@/hooks/use-razorpay";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, History, Loader2, Ticket, Video, Wallet as WalletIcon } from "lucide-react";
+import { Flame, History, Loader2, Lock, Ticket, Video, Wallet as WalletIcon } from "lucide-react";
 import { format } from "date-fns";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -128,12 +128,31 @@ export default function Wallet() {
         </div>
       </div>
 
+      {/* Frozen wallet warning */}
+      {wallet?.walletFrozen && (
+        <div className="flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
+          <Lock className="w-5 h-5 mt-0.5 text-destructive shrink-0" />
+          <div>
+            <p className="font-semibold text-destructive text-sm">Wallet Frozen</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Your wallet has been frozen due to chargeback activity. Coin purchases are
+              disabled. Please contact support to resolve this.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Packages */}
       <div>
         <h2 className="text-xl font-serif font-semibold mb-4">Buy Coins</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {packages?.map((pkg) => (
-            <Card key={pkg.id} className={`relative overflow-hidden transition-all hover:shadow-md ${pkg.popular ? 'border-primary shadow-primary/10' : ''}`}>
+            <Card
+              key={pkg.id}
+              className={`relative overflow-hidden transition-all hover:shadow-md ${
+                pkg.popular ? "border-primary shadow-primary/10" : ""
+              } ${wallet?.walletFrozen ? "opacity-50 pointer-events-none" : ""}`}
+            >
               {pkg.popular && (
                 <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] font-bold px-3 py-1 rounded-bl-lg uppercase tracking-wider">
                   Popular
@@ -151,13 +170,19 @@ export default function Wallet() {
                     </span>
                   )}
                 </div>
-                <Button 
-                  className="w-full rounded-full" 
+                <Button
+                  className="w-full rounded-full"
                   variant={pkg.popular ? "default" : "outline"}
                   onClick={() => handlePurchase(pkg.id)}
-                  disabled={processingId === pkg.id}
+                  disabled={processingId === pkg.id || !!wallet?.walletFrozen}
                 >
-                  {processingId === pkg.id ? <Loader2 className="w-4 h-4 animate-spin" /> : `₹${pkg.priceInr}`}
+                  {processingId === pkg.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : wallet?.walletFrozen ? (
+                    <><Lock className="w-3 h-3 mr-1" /> Frozen</>
+                  ) : (
+                    `₹${pkg.priceInr}`
+                  )}
                 </Button>
               </CardContent>
             </Card>

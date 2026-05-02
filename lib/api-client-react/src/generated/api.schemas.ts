@@ -116,6 +116,7 @@ export interface CoinTransaction {
 export interface CoinWallet {
   firebaseUid: string;
   balance: number;
+  walletFrozen: boolean;
   transactions: CoinTransaction[];
 }
 
@@ -475,6 +476,15 @@ export type DiscoverUsersParams = {
 
 export type GetCoinWalletParams = {
   firebaseUid: string;
+};
+
+export type VerifyCoinPayment200 = {
+  ok: boolean;
+  status: string;
+};
+
+export type RazorpayWebhook200 = {
+  ok: boolean;
 };
 
 export type GetCallHistoryParams = {

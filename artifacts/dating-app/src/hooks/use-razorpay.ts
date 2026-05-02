@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useVerifyCoinPayment } from "@workspace/api-client-react";
 
@@ -9,27 +9,31 @@ declare global {
 }
 
 interface OrderData {
-  orderId: string;   // field name from API response
-  amount: number;    // in rupees (INR) — will be multiplied by 100 for paise
-  currency: string;
-  keyId: string;
-  packageId: string;
+  orderId:     string;
+  amount:      number;
+  currency:    string;
+  keyId:       string;
+  packageId:   string;
   firebaseUid: string;
+  coins?:      number;
 }
 
 export const useRazorpay = () => {
-  const { toast } = useToast();
+  const { toast }     = useToast();
   const verifyPayment = useVerifyCoinPayment();
+  const pollTimers    = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearPollTimers = () => {
+    pollTimers.current.forEach(clearTimeout);
+    pollTimers.current = [];
+  };
 
   const loadRazorpay = useCallback(() => {
     return new Promise<boolean>((resolve) => {
-      if (window.Razorpay) {
-        resolve(true);
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
+      if (window.Razorpay) { resolve(true); return; }
+      const script   = document.createElement("script");
+      script.src     = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload  = () => resolve(true);
       script.onerror = () => resolve(false);
       document.body.appendChild(script);
     });
@@ -44,58 +48,68 @@ export const useRazorpay = () => {
       }
 
       const options = {
-        key: orderData.keyId,
-        amount: orderData.amount * 100,   // convert rupees → paise
-        currency: orderData.currency,
-        name: "Flink Arora",              // updated app name
+        key:         orderData.keyId,
+        amount:      orderData.amount * 100,
+        currency:    orderData.currency,
+        name:        "Flink Arora",
         description: "Coin Purchase",
-        image: "",
-        order_id: orderData.orderId,      // use correct field name from API
+        image:       "",
+        order_id:    orderData.orderId,
         handler: async (response: {
-          razorpay_order_id: string;
+          razorpay_order_id:   string;
           razorpay_payment_id: string;
-          razorpay_signature: string;
+          razorpay_signature:  string;
         }) => {
           try {
+            // Validates client-side HMAC signature on our server.
+            // Coins are credited exclusively via the Razorpay webhook
+            // (payment.captured) — not here.
             await verifyPayment.mutateAsync({
               data: {
-                firebaseUid: orderData.firebaseUid,
-                packageId: orderData.packageId,
-                razorpayOrderId: response.razorpay_order_id,
+                firebaseUid:       orderData.firebaseUid,
+                packageId:         orderData.packageId,
+                razorpayOrderId:   response.razorpay_order_id,
                 razorpayPaymentId: response.razorpay_payment_id,
                 razorpaySignature: response.razorpay_signature,
               },
             });
+
             toast({
-              title: "Payment Successful! 🎉",
-              description: "Coins have been added to your wallet.",
+              title:       "Payment confirmed!",
+              description: "Your coins are being added — wallet updates in a moment.",
             });
+
+            // Immediate refresh (webhook may have already fired in production)
             if (onSuccess) onSuccess();
-          } catch (error) {
+
+            // Staggered follow-up refreshes to catch the webhook credit
+            clearPollTimers();
+            [3000, 8000, 18000, 30000].forEach((delay) => {
+              const t = setTimeout(() => { if (onSuccess) onSuccess(); }, delay);
+              pollTimers.current.push(t);
+            });
+
+          } catch {
             toast({
-              title: "Payment Verification Failed",
+              title:       "Payment Verification Failed",
               description: "Your payment was received but could not be verified. Contact support.",
-              variant: "destructive",
+              variant:     "destructive",
             });
           }
         },
         prefill: {},
-        theme: {
-          color: "#f97316",
-        },
+        theme: { color: "#f97316" },
         modal: {
-          ondismiss: () => {
-            // user closed modal — no action needed
-          },
+          ondismiss: () => { clearPollTimers(); },
         },
       };
 
       const rzp = new window.Razorpay(options);
       rzp.on("payment.failed", (response: { error: { description: string } }) => {
         toast({
-          title: "Payment Failed",
+          title:       "Payment Failed",
           description: response.error.description || "Please try again.",
-          variant: "destructive",
+          variant:     "destructive",
         });
       });
       rzp.open();

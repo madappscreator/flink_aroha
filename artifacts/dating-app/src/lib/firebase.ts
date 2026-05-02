@@ -9,8 +9,8 @@ const firebaseConfig = {
   authDomain:  ENV.FIREBASE_AUTH_DOMAIN,
   projectId:   ENV.FIREBASE_PROJECT_ID,
   appId:       ENV.FIREBASE_APP_ID,
-  // RTDB URL derived from projectId (default us-central region).
-  databaseURL: `https://${ENV.FIREBASE_PROJECT_ID}-default-rtdb.firebaseio.com`,
+  // RTDB URL — Asia Southeast 1 region (as reported by Firebase SDK warning).
+  databaseURL: `https://${ENV.FIREBASE_PROJECT_ID}-default-rtdb.asia-southeast1.firebasedatabase.app`,
 };
 
 const app = initializeApp(firebaseConfig);

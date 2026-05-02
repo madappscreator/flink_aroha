@@ -13,7 +13,12 @@ import {
 
 const router: IRouter = Router();
 
-const ADMIN_UIDS = (process.env.ADMIN_UIDS || "JZwbMLoMnlPevf2KderDc4EA7kq1").split(",");
+// ADMIN_UIDS: fast-path UIDs that bypass Firestore check.
+// Defaults include both the legacy admin UID and the current owner UID.
+const ADMIN_UIDS = (
+  process.env.ADMIN_UIDS ||
+  "JZwbMLoMnlPevf2KderDc4EA7kq1,XUKZljHKkOfEJN5bHS2gxVVRLur1"
+).split(",").map((u) => u.trim()).filter(Boolean);
 
 const FS_PROJECT = process.env.FIREBASE_PROJECT_ID;
 const FS_KEY     = process.env.FIREBASE_API_KEY;
@@ -21,16 +26,49 @@ const FS_BASE    = FS_PROJECT
   ? `https://firestore.googleapis.com/v1/projects/${FS_PROJECT}/databases/(default)/documents`
   : null;
 
+// ── Firestore admin check ──────────────────────────────────────────────────────
+// Returns true if the uid has isAdmin:true OR role:"admin" in Firestore users/{uid}.
+async function isFirestoreAdmin(uid: string): Promise<boolean> {
+  if (!FS_BASE || !FS_KEY) return false;
+  try {
+    const res  = await fetch(`${FS_BASE}/users/${uid}?key=${FS_KEY}`);
+    if (!res.ok) return false;
+    const doc  = (await res.json()) as { fields?: Record<string, any> };
+    const f    = doc.fields ?? {};
+    const adminFlag = f.isAdmin?.booleanValue === true;
+    const adminRole = f.role?.stringValue === "admin";
+    return adminFlag || adminRole;
+  } catch {
+    return false;
+  }
+}
+
 // ── Middleware ─────────────────────────────────────────────────────────────────
-function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+// Allows access if the uid is in ADMIN_UIDS (fast path) OR has isAdmin:true in Firestore.
+async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   const adminUid =
     (req.query.adminUid as string) ||
     (req.body?.adminUid as string);
-  if (!adminUid || !ADMIN_UIDS.includes(adminUid)) {
+
+  if (!adminUid) {
     res.status(403).json({ error: "Unauthorized" });
     return;
   }
-  next();
+
+  // Fast path: env-var allow-list
+  if (ADMIN_UIDS.includes(adminUid)) {
+    next();
+    return;
+  }
+
+  // Fallback: check Firestore for isAdmin:true / role:"admin"
+  const firestoreOk = await isFirestoreAdmin(adminUid);
+  if (firestoreOk) {
+    next();
+    return;
+  }
+
+  res.status(403).json({ error: "Unauthorized" });
 }
 
 // ── Firestore helpers ──────────────────────────────────────────────────────────

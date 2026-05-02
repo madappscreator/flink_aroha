@@ -4,6 +4,7 @@ import { signInWithGoogle } from "@/lib/firebase";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 import { useLocation } from "wouter";
 import { useGetMyProfile } from "@workspace/api-client-react";
+import { getUserDob } from "@/lib/firestore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +30,11 @@ export default function Login() {
   useEffect(() => {
     if (!loading && user && !profileLoading) {
       if (profile) {
-        setLocation("/discover");
+        // Check Firestore DOB — existing users who predate age-verification
+        // must complete the gate before entering the app.
+        getUserDob(user.uid).then((dob) => {
+          setLocation(dob ? "/discover" : "/age-gate");
+        });
       } else if (profileError) {
         setLocation("/onboarding");
       }

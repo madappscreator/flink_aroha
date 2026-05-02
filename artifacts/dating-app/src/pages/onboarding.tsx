@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Flame, AlertCircle, ChevronRight, ChevronLeft, Camera, Upload } from "lucide-react";
 import { UpsertProfileBodyGender } from "@workspace/api-client-react/src/generated/api.schemas";
 import { useUpload } from "@workspace/object-storage-web";
 import { useRef } from "react";
+import { saveUserDob } from "@/lib/firestore";
 
 const INTEREST_OPTIONS = [
   "Music", "Travel", "Fitness", "Art", "Photography",
@@ -49,6 +50,7 @@ export default function Onboarding() {
   });
 
   const [ageError, setAgeError] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { uploadFile, isUploading, progress } = useUpload({
     onSuccess: (response) => {
@@ -101,6 +103,13 @@ export default function Onboarding() {
       setAgeError("You must be 18 or older to use Flink Arora.");
       return false;
     }
+    if (!ageConfirmed) {
+      toast({
+        title: "Please confirm you are 18 or older to continue.",
+        variant: "destructive",
+      });
+      return false;
+    }
     setAgeError("");
     return true;
   };
@@ -145,6 +154,9 @@ export default function Onboarding() {
           applyReferralCode: formData.referralCode.trim() || null,
         },
       });
+      // Persist DOB in Firestore so the app can enforce age verification
+      // for all future sessions.
+      await saveUserDob(user.uid, formData.dob);
       setLocation("/discover");
     } catch (error) {
       toast({ title: "Failed to save profile", variant: "destructive" });
@@ -239,6 +251,25 @@ export default function Onboarding() {
                 </div>
               )}
             </div>
+
+            {/* Age confirmation checkbox — shown once a valid DOB is entered */}
+            {formData.dob && computedAge >= 18 && (
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-muted/40 border border-border">
+                <Checkbox
+                  id="age-confirm"
+                  checked={ageConfirmed}
+                  onCheckedChange={(v) => setAgeConfirmed(!!v)}
+                  className="mt-0.5"
+                />
+                <Label
+                  htmlFor="age-confirm"
+                  className="text-sm leading-relaxed cursor-pointer select-none"
+                >
+                  I confirm I am 18 years of age or older and agree to Flink
+                  Arora's Terms of Service.
+                </Label>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="location">City / Location</Label>

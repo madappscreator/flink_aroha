@@ -21,6 +21,7 @@ import Call from "@/pages/call";
 import History from "@/pages/history";
 import NotFound from "@/pages/not-found";
 import Layout from "@/components/layout";
+import AgeGate from "@/pages/age-gate";
 
 const queryClient = new QueryClient();
 
@@ -30,6 +31,7 @@ function Router() {
       <Route path="/" component={Splash} />
       <Route path="/auth/login" component={Login} />
       <Route path="/onboarding" component={Onboarding} />
+      <Route path="/age-gate" component={AgeGate} />
       <Route path="/call/:channelName" component={Call} />
 
       {/* All layout pages — catch-all */}

@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { useGetMyProfile } from "@workspace/api-client-react";
 import { Flame } from "lucide-react";
+import { getUserDob } from "@/lib/firestore";
 
 export default function Splash() {
   const { user, loading } = useAuth();
@@ -24,11 +25,13 @@ export default function Splash() {
     if (animPhase < 2) return;
     if (loading || (user && profileLoading)) return;
 
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       if (!user) {
         setLocation("/auth/login");
       } else if (profile) {
-        setLocation("/discover");
+        // Existing user — check they have completed age verification.
+        const dob = await getUserDob(user.uid);
+        setLocation(dob ? "/discover" : "/age-gate");
       } else {
         setLocation("/onboarding");
       }

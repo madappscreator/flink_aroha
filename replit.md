@@ -4,7 +4,7 @@
 
 A full-stack dating and video calling platform where men purchase coins and spend them on live HD video calls with women, who earn coins redeemable as real cash. Built on a pnpm monorepo with React+Vite frontend, Express 5 API, PostgreSQL+Drizzle ORM, Firebase Auth+Firestore, Supabase Realtime, and Agora RTC.
 
-**Current Version: 1.6.0** — See `/changelog` in the app for full version history.
+**Current Version: 1.7.0** — See `/changelog` in the app for full version history.
 
 ---
 
@@ -14,7 +14,12 @@ A full-stack dating and video calling platform where men purchase coins and spen
 |---|---|---|
 | `/` | Splash screen (auth check + redirect) | No |
 | `/landing` | Public marketing landing page | No |
+| `/users` | SEO landing page for male users | No |
+| `/hosts` | SEO landing page for female hosts | No |
+| `/blog` | Blog index | No |
+| `/blog/:slug` | Individual blog post | No |
 | `/changelog` | Version history & release notes | No |
+| `/guest-call` | **1 free 30-second video call, no login needed** | No |
 | `/auth/login` | Sign in / create account | No |
 | `/onboarding` | New user profile setup | Yes |
 | `/age-gate` | DOB verification (18+) | Yes |
@@ -23,10 +28,13 @@ A full-stack dating and video calling platform where men purchase coins and spen
 | `/profile/edit` | Edit profile info & photo | Yes |
 | `/profile/:uid` | View another user's profile | Yes |
 | `/wallet` | Coin balance + purchase packages | Yes (male) |
-| `/earnings` | Host earnings + payout requests | Yes (female) |
+| `/earnings` | Host earnings + KYC + payout requests | Yes (female) |
 | `/messages` | Real-time chat inbox | Yes |
 | `/history` | Call history | Yes |
 | `/blocked-users` | Manage blocked accounts | Yes |
+| `/notifications` | Notification preferences | Yes |
+| `/privacy-safety` | Privacy & safety settings | Yes |
+| `/help-support` | Help & support | Yes |
 | `/call/:channelName` | Live video call screen | Yes |
 | `/rate-call` | Post-call rating screen | Yes |
 | `/admin` | Admin dashboard | Yes + ADMIN_UIDS |
@@ -37,27 +45,53 @@ A full-stack dating and video calling platform where men purchase coins and spen
 
 ### Authentication
 - **Firebase Authentication**: Google Sign-In and Email/Password
-- **Age Verification**: DOB stored in Firestore `users/{uid}.dob`; enforced on every login via `/age-gate` for users who predate the gate
-- Unauthenticated visitors land on `/landing` (marketing page); splash screen handles routing
+- **Age Verification**: DOB stored in Firestore `users/{uid}.dob`; enforced on every login via `/age-gate`
+- Unauthenticated visitors land on `/landing`; splash screen handles routing
+- **Female hosts** are redirected to `/earnings` after onboarding to complete KYC before using the app
+
+### Guest Free Call (No Login)
+- Any visitor can try **1 free 30-second video call** without creating an account
+- Accessed via "Try Free Call" buttons on `/landing` and `/users`
+- Rate-limited to **1 call per IP address per 24 hours** (in-memory, resets on server restart)
+- Connects to a random KYC-verified online female host via Agora RTC
+- Host receives a standard incoming call notification ("Guest Caller")
+- After 30 seconds (or if no host accepts within 20 s), the call ends and a **sign-up CTA** is shown
+- localStorage key `guestCallUsed` prevents the call from being replayed in the same browser
+- API: `POST /api/guest-call/match` — no auth, returns Agora token + channel for a 30 s call
+
+### Host KYC Gate
+- **API enforcement**: `POST /api/random-call/match` uses a Drizzle subquery to filter — only KYC-**verified** female hosts are eligible as call candidates for male users
+- **Discover page banner**: Female users without verified KYC see a contextual banner:
+  - *Not submitted* → gradient "Submit KYC" banner linking to `/earnings`
+  - *Pending* → yellow "Under Review" info card
+  - *Rejected* → red alert with "Resubmit KYC" button
+- **Onboarding redirect**: Female users are redirected to `/earnings` after completing onboarding so KYC is the natural next step
 
 ### Profiles
 - Fields: displayName, gender, age (computed from DOB), bio, photoUrl, location, interests, level
 - Photo upload via Replit Object Storage (`@workspace/object-storage-web`)
-- Women's call rate: `45 + (level × 10)` coins/min; level set by admin
+- Women's call rate: `35 + (level × 10)` coins/min; level set by admin
 - `PUT /api/users/profile` upserts profile; `GET /api/users/profile?firebaseUid=…` fetches it
 
 ### Discover
 - Browse female profiles (for male users) or all users (for female hosts)
 - Online status from Firebase RTDB + Postgres `is_online`; last-seen display
 - Daily reward banner (if unclaimed streak reward available)
-- Random call CTA with server-enforced 5-min cooldown
+- Random call CTA with server-enforced 5-min cooldown + streak penalty system
 
 ### Video Calling (Agora RTC)
 - `POST /api/calls/token` → generates two distinct numeric Agora UIDs + tokens (caller + callee)
 - `POST /api/calls/end` → calculates duration, deducts coins, credits host earnings (40% share)
 - Billing: `Math.ceil(durationSeconds / 60) × callRate` coins deducted
 - Caller must join with the exact numeric UID their token was minted for
-- Random call: `POST /api/random-call/match` finds an online woman; uses 1 calling card
+- Random call: `POST /api/random-call/match` finds an online, KYC-verified woman; uses 1 calling card
+- Guest call: `POST /api/guest-call/match` — no auth, 30-second limited trial
+
+### Random Call System
+- `POST /api/random-call/match` — finds an online KYC-verified female; 5-min post-call cooldown
+- `POST /api/random-call/decline` — records decline; 3+ declines/hour → 30-min streak penalty
+- `GET /api/random-call/cooldown` — returns current cooldown status for a user
+- Only KYC-verified female hosts appear as match candidates
 
 ### Call Signaling (Supabase Realtime)
 - Broadcast channel: `user:{firebaseUid}`
@@ -68,20 +102,21 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - `GET /api/coins/wallet` — balance + transaction history
 - `GET /api/coins/packages` — available purchase packages
 - `POST /api/coins/order` — creates Razorpay order; applies streak discount if active
-- `POST /api/coins/verify` — **primary coin creditor**: verifies HMAC signature then immediately credits coins (idempotent via Firestore `processed_payments/{paymentId}`)
-- `POST /api/coins/webhook` — **backup creditor**: fires on `payment.captured` event; idempotency guard prevents double-credit if verify already ran
+- `POST /api/coins/verify` — **primary coin creditor**: verifies HMAC signature then credits coins (idempotent via Firestore `processed_payments/{paymentId}`)
+- `POST /api/coins/webhook` — **backup creditor**: fires on `payment.captured`; idempotency guard prevents double-credit
 - First purchase: +30% bonus coins; sets `hasEverPurchased=true`
 - Streak discount: `streakDiscountPct` consumed on successful verify
 - Wallet frozen after 2 chargebacks: purchase buttons disabled, lock banner shown
-- Capacitor Browser checkout opens external tab (Play Store WebView compliance)
-- Frontend polls balance after checkout: 3s/8s/18s/30s staggered retries
 
-### Earnings Dashboard (Female users)
+### Earnings Dashboard + KYC (Female users)
 - Coin balance with INR equivalent (₹0.78/coin)
-- Request payouts via `POST /api/earnings/withdrawal`
-- KYC required: PAN, bank account, IFSC, optional UPI (`POST /api/kyc/submit`)
-- Min payout: first ≥ 1500 coins; subsequent ≥ 642 coins (≈₹500)
+- **KYC form**: PAN number, bank account, IFSC code, optional UPI ID (`POST /api/kyc/submit`)
+- KYC statuses: `not_submitted → pending → verified | rejected`
+- Admin approves/rejects KYC in the admin dashboard (Withdrawals tab)
+- Request payouts via `POST /api/earnings/withdrawal` (requires `kycStatus === "verified"`)
+- Min payout: first withdrawal ≥ 500 coins; subsequent ≥ 200 coins
 - One in-flight withdrawal at a time; coins not deducted until admin approves
+- 7-day cooldown between withdrawal requests
 
 ### Daily Streak System (Gender-split)
 | Day | Female Reward | Male Reward |
@@ -95,7 +130,7 @@ A full-stack dating and video calling platform where men purchase coins and spen
 | 7 | 5 coins + 3 video cards | 5% discount + 3 video cards |
 
 ### Calling Cards
-- **Random Call Cards**: 1 awarded free daily; 1 consumed per random call match
+- **Random Call Cards**: 1 awarded free daily (`lastRandomCardDate` column prevents double-granting); 1 consumed per random call match
 - **Video Call Cards**: Bonus tickets earned on Day 7 streak; used before coins for video calls
 
 ### Gift System
@@ -109,9 +144,9 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - `GET /api/referrals/info?firebaseUid=…` returns code + stats
 
 ### Messaging (Supabase Realtime)
-- Messages stored in Supabase `messages` table (see SQL setup below)
+- Messages stored in Supabase `messages` table
 - Real-time via Supabase channel subscription per conversation
-- `sender_name` stored inline (no join needed on render)
+- `sender_name` and `receiver_name` stored inline (no join needed on render)
 
 ### Online Presence (Firebase RTDB)
 - `usePresence` hook: sets `onDisconnect().update({online:false})` before `online:true`
@@ -133,27 +168,33 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - Blocked users filtered from Discover feed client-side
 - Reports stored in Firestore `reports` collection
 
+### SEO & Analytics
+- `/users`, `/hosts`, `/blog`, `/blog/:slug` — fully SEO-optimised public pages
+- `useSEO` hook injects `<title>`, `<meta>`, Open Graph, Twitter Card tags dynamically
+- `analytics.ts` — GA4 `gtag` integration with typed `trackEvent(name, params)`
+- `robots.txt` and `sitemap.xml` in `public/` for crawlers
+- JSON-LD schemas (`WebSite`, `Organization`) in `index.html`
+
 ---
 
 ## Admin Dashboard (`/admin`)
 
-**Access control**: Two-layer check — fast path via `ADMIN_UIDS` env var, fallback via Firestore `users/{uid}.isAdmin === true || role === "admin"`. Client-side also checks Firestore before rendering the dashboard.
+**Access control**: Two-layer check — fast path via `ADMIN_UIDS` env var, fallback via Firestore `users/{uid}.isAdmin === true || role === "admin"`.
 
 ### Tabs
 
 | Tab | Functionality |
 |---|---|
 | **Users** | Search by name/email, view profiles, suspend (7-day), unsuspend |
-| **Reports** | View Firestore reports, mark reviewed, dismiss, or take action (suspend user) |
-| **Withdrawals** | List pending payout requests; approve (triggers coin deduction) or reject with reason |
+| **Reports** | View Firestore reports, mark reviewed, dismiss, or take action |
+| **Withdrawals** | List pending payout requests; **approve KYC**, approve/reject withdrawals |
 | **Flagged Accounts** | Review auto-flagged low-rating women; clear flag or suspend |
 | **Revenue** | Platform earnings chart — daily coin spend vs host payout breakdown |
 
 ### Setting Up Admin Access
 1. In Firebase Console → Firestore → `users/{uid}` document, set `isAdmin: true` and `role: "admin"`
-2. Optionally add the UID to the `ADMIN_UIDS` environment secret for the fast path: `UID1,UID2`
+2. Optionally add the UID to the `ADMIN_UIDS` environment secret: `UID1,UID2`
 3. Navigate to `/admin` — unauthorised users are redirected to `/discover`
-4. Any new admin only needs step 1 (Firestore) — no code or env var change required
 
 ---
 
@@ -161,9 +202,7 @@ A full-stack dating and video calling platform where men purchase coins and spen
 
 ### Firebase Console Setup
 1. **Create a Firebase project** at https://console.firebase.google.com
-2. **Authentication** → Sign-in method → Enable:
-   - Google (configure OAuth consent screen)
-   - Email/Password
+2. **Authentication** → Sign-in method → Enable Google and Email/Password
 3. **Add your domain** to Authentication → Settings → Authorized Domains
 4. **Firestore Database** → Create database in production mode
 5. **Realtime Database** → Create database; note the URL
@@ -172,12 +211,13 @@ A full-stack dating and video calling platform where men purchase coins and spen
 
 | Collection | Purpose |
 |---|---|
-| `users/{uid}` | Profile cache: displayName, photoUrl, isAdmin, gender, dob |
+| `users/{uid}` | Profile cache: displayName, photoUrl, isAdmin, gender, dob, kyc (mirrored) |
 | `users/{uid}/blocked` | Blocked user ID list |
 | `ratings/{callId}_{raterUid}` | Post-call rating records |
 | `reports` | User-submitted reports |
 | `processed_payments/{paymentId}` | Razorpay idempotency guard |
 | `payment_issues/{paymentId}` | Failed payments / refunds / disputes |
+| `withdrawal_requests/{id}` | Mirrored withdrawal request data |
 
 ### Firestore Security Rules (recommended)
 ```
@@ -335,7 +375,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 | Backend | Express 5 (artifacts/api-server) |
 | Database | PostgreSQL + Drizzle ORM (Replit built-in) |
 | Realtime DB | Firebase Realtime Database (presence) |
-| Document DB | Firebase Firestore (ratings, reports, payments) |
+| Document DB | Firebase Firestore (ratings, reports, payments, KYC mirror) |
 | Auth | Firebase Authentication |
 | Messaging | Supabase Realtime |
 | Video | Agora RTC SDK |
@@ -373,21 +413,21 @@ pnpm --filter @workspace/dating-app run dev
 artifacts/
   dating-app/          # React + Vite frontend
     src/
-      pages/           # Route components (landing, changelog, discover, wallet…)
+      pages/           # Route components (landing, users, hosts, blog, guest-call, discover…)
       components/      # Shared UI (layout, theme-provider, block-report-menu…)
-      lib/             # Firebase, Firestore, auth-context, photo-url, utils
+      lib/             # Firebase, Firestore, auth-context, photo-url, utils, analytics
       hooks/           # use-razorpay, use-presence, use-toast
-    public/            # logo-icon.png, logo-brand.png, favicon
+    public/            # logo-icon.png, logo-brand.png, robots.txt, sitemap.xml
 
   api-server/          # Express 5 API
     src/
-      routes/          # coins, calls, users, random-call, earnings, kyc, referrals…
-      lib/             # db, firebase-admin, agora, razorpay, supabase
+      routes/          # coins, calls, users, random-call, guest-call, earnings, kyc, referrals…
+      lib/             # db, firebase-admin, agora, razorpay, supabase, signaling
 
 lib/
   api-spec/            # OpenAPI 3.1 spec → codegen source
   api-client-react/    # Generated: React Query hooks
-  db/                  # Drizzle schema + migrations
+  db/                  # Drizzle schema + migrations (usersTable, userKycTable, …)
   object-storage-web/  # Client-side upload hook (Replit Object Storage)
 ```
 
@@ -401,18 +441,46 @@ lib/
 - Host (female) earnings: **40%** of coins spent on their calls
 - Platform retains: **60%** of coin spend
 - Gift split: **40%** to recipient, **60%** platform
-- Payout minimum: first withdrawal ≥ 1500 coins; subsequent ≥ 642 coins
+- Payout minimum: first withdrawal ≥ 500 coins; subsequent ≥ 200 coins
 
 ---
 
-## Withdrawal / KYC Flow
+## KYC & Host Onboarding Flow
 
-1. Female user submits KYC: PAN + bank account + IFSC + optional UPI (`POST /api/kyc/submit`)
-2. Admin verifies KYC: status transitions `pending → verified | rejected`
+1. Female user completes signup + onboarding → automatically redirected to `/earnings`
+2. User fills in KYC form: full legal name, PAN, bank account number, IFSC, optional UPI ID
+3. `POST /api/kyc/submit` validates fields (PAN regex, IFSC regex, account number format) and sets `status = "pending"`
+4. KYC data mirrored to Firestore `users/{uid}.kyc` for admin visibility
+5. Admin reviews and approves/rejects KYC in the admin Withdrawals tab
+6. On approval (`status = "verified"`): host appears as a candidate in random call matching, withdrawals unlock
+7. Host sees real-time KYC status banner on their Discover page
+8. `POST /api/earnings/withdrawal` enforced: requires `kycVerified = true`
+
+---
+
+## Guest Call Flow
+
+1. Visitor clicks "Try Free Call" on `/landing` or `/users`
+2. Navigated to `/guest-call` (no auth required)
+3. Click "Start Free Call" → camera/mic permission requested
+4. `POST /api/guest-call/match` — server checks IP rate limit, finds a random KYC-verified online host, generates Agora tokens, signals the host via Supabase Realtime ("Guest Caller")
+5. Guest joins the Agora channel; 30-second countdown begins
+6. If host accepts: both video feeds appear; call runs for up to 30 seconds
+7. If host doesn't join within 20 s: call auto-ends
+8. After call ends → sign-up CTA screen ("Create a free account for unlimited calls")
+9. `localStorage.guestCallUsed` + server IP cooldown prevent more than 1 free call per device/IP per day
+
+---
+
+## Withdrawal Flow
+
+1. Female user submits KYC (`POST /api/kyc/submit`) → `status = "pending"`
+2. Admin verifies KYC: `pending → verified | rejected`
 3. Verified user requests payout (`POST /api/earnings/withdrawal`)
 4. Admin reviews in Withdrawals tab → approves (coins deducted) or rejects with reason
 5. One in-flight request allowed at a time (409 if `pending`/`processing` exists)
 6. Coins not deducted until admin marks `completed`
+7. 7-day cooldown between withdrawal requests
 
 ---
 
@@ -423,6 +491,6 @@ lib/
 - **Background**: Deep purple near-black (`#0A0015` → `#1F0038`)
 - **Primary gradient**: Orange → Pink → Magenta (`#FF8A00` → `#FF3D6D` → `#D100FF`)
 - **Font**: Outfit (Google Fonts)
-- **Logo files**: `artifacts/dating-app/public/logo-icon.png` (app icon), `logo-brand.png` (wordmark)
+- **Logo files**: `artifacts/dating-app/public/logo-icon.png` (app icon), `logo-brand.png` (wordmark), `logo-brand-nobg.png` (transparent)
 - **CSS utilities**: `.btn-brand`, `.gradient-text`, `.glass-card`, `.card-hover`, `.online-dot`
-- **Theme**: Always dark (ThemeProvider defaultTheme="dark", storageKey "soulcall-ui-theme")
+- **Theme**: Always dark (ThemeProvider defaultTheme="dark")

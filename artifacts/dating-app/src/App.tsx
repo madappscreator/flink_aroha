@@ -23,6 +23,7 @@ import NotFound from "@/pages/not-found";
 import Layout from "@/components/layout";
 import AgeGate from "@/pages/age-gate";
 import BlockedUsers from "@/pages/blocked-users";
+import AdminDashboard from "@/pages/admin/index";
 
 const queryClient = new QueryClient();
 
@@ -34,6 +35,7 @@ function Router() {
       <Route path="/onboarding" component={Onboarding} />
       <Route path="/age-gate" component={AgeGate} />
       <Route path="/call/:channelName" component={Call} />
+      <Route path="/admin" component={AdminDashboard} />
 
       {/* All layout pages — catch-all */}
       <Route>

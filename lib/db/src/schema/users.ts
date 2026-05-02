@@ -32,6 +32,7 @@ export const usersTable = pgTable("users", {
   referralCode: text("referral_code"),
   referredBy: text("referred_by"),
   emailVerified: boolean("email_verified").notNull().default(false),
+  suspended: boolean("suspended").notNull().default(false),
   hasCompletedFirstAction: boolean("has_completed_first_action")
     .notNull()
     .default(false),

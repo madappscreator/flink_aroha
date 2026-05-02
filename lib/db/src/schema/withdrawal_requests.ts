@@ -17,6 +17,7 @@ export const withdrawalRequestsTable = pgTable("withdrawal_requests", {
   upiId: text("upi_id"),
   bankAccount: text("bank_account"),
   status: text("status").notNull().default("pending"), // pending, processing, completed, rejected
+  rejectionReason: text("rejection_reason"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

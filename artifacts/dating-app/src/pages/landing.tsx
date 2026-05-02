@@ -1,5 +1,7 @@
 import { Link } from "wouter";
-import { Video, Coins, Gift, Shield, Zap, Users, Star, MessageSquare, TrendingUp, ChevronRight, CheckCircle2 } from "lucide-react";
+import { Video, Coins, Gift, Shield, Zap, Users, Star, MessageSquare, TrendingUp, CheckCircle2 } from "lucide-react";
+import { useSEO } from "@/lib/seo";
+import { trackEvent } from "@/lib/analytics";
 
 const BRAND_BG = "linear-gradient(160deg, #0A0015 0%, #14002A 55%, #1F0038 100%)";
 const GRAD = "linear-gradient(135deg, #FF8A00, #FF3D6D)";
@@ -94,21 +96,37 @@ const stats = [
 ];
 
 export default function Landing() {
+  useSEO({
+    title: "Flink Aroha — Real-Time Video Calling & Live Interaction App",
+    description:
+      "Join Flink Aroha for live HD video and audio calls. Connect instantly with real people, earn money as a host, or try a free random video chat. India's best video calling app.",
+    keywords:
+      "video calling app, live video chat, real-time calling app, random video call app, earn money video calling app, video call earning app, talk to strangers video call",
+    path: "/landing",
+  });
+
   return (
     <div style={{ background: BRAND_BG, minHeight: "100vh", fontFamily: "'Outfit', sans-serif", color: "#fff" }}>
 
       {/* Nav */}
-      <nav style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(10,0,21,0.85)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+      <nav style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(10,0,21,0.92)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
         <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 1.5rem", height: 64, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: "-0.01em" }}>
             Flink <span style={{ background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>Aroha</span>
           </span>
-          <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-            <Link href="/changelog">
-              <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, cursor: "pointer" }} className="hover:text-white transition-colors">
-                Changelog
-              </span>
-            </Link>
+          <div style={{ display: "flex", gap: "1.25rem", alignItems: "center" }}>
+            {[
+              { href: "/users", label: "For Users" },
+              { href: "/hosts", label: "For Hosts" },
+              { href: "/blog", label: "Blog" },
+              { href: "/changelog", label: "Changelog" },
+            ].map(({ href, label }) => (
+              <Link key={href} href={href}>
+                <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, cursor: "pointer" }} className="hidden sm:inline hover:!text-white transition-colors">
+                  {label}
+                </span>
+              </Link>
+            ))}
             <Link href="/auth/login">
               <button style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 700, padding: "0.5rem 1.25rem", borderRadius: 999, fontSize: 14, cursor: "pointer", boxShadow: "0 4px 16px rgba(255,61,109,0.3)" }}>
                 Sign In →
@@ -145,24 +163,29 @@ export default function Landing() {
         </div>
 
         <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 5rem)", fontWeight: 900, lineHeight: 1.1, marginBottom: "1.5rem" }}>
-          Connect. Spark.<br />
-          <GradientText>Vibe in Real Time.</GradientText>
+          Real-Time Video Calling
+          <br />
+          <GradientText>&amp; Live Interaction</GradientText>
         </h1>
-        <p style={{ fontSize: "clamp(1rem, 2vw, 1.25rem)", color: "rgba(255,255,255,0.55)", maxWidth: 560, margin: "0 auto 2.5rem", lineHeight: 1.7 }}>
-          Flink Aroha brings people together through live HD video calls. Men spend coins to connect; women earn real money from every minute on camera.
+        <p style={{ fontSize: "clamp(1rem, 2vw, 1.25rem)", color: "rgba(255,255,255,0.55)", maxWidth: 580, margin: "0 auto 2.5rem", lineHeight: 1.7 }}>
+          Connect face-to-face through HD live video calls. Men spend coins to meet real women; women earn real money from every minute on camera. One free call every day.
         </p>
 
         <div style={{ display: "flex", gap: "1rem", justifyContent: "center", flexWrap: "wrap" }}>
           <Link href="/auth/login">
-            <button style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 800, padding: "1rem 2rem", borderRadius: 999, fontSize: 16, cursor: "pointer", boxShadow: "0 8px 32px rgba(255,61,109,0.4)", transition: "transform 0.2s" }}
+            <button
+              onClick={() => trackEvent("cta_click", { source: "landing_hero", cta: "start_free_call" })}
+              style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 800, padding: "1rem 2rem", borderRadius: 999, fontSize: 16, cursor: "pointer", boxShadow: "0 8px 32px rgba(255,61,109,0.4)", transition: "transform 0.2s" }}
               onMouseOver={(e) => (e.currentTarget.style.transform = "translateY(-2px)")}
               onMouseOut={(e) => (e.currentTarget.style.transform = "translateY(0)")}>
-              Get Started Free →
+              Start Free Call →
             </button>
           </Link>
-          <Link href="/changelog">
-            <button style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontWeight: 600, padding: "1rem 2rem", borderRadius: 999, fontSize: 16, cursor: "pointer" }}>
-              View Changelog
+          <Link href="/hosts">
+            <button
+              onClick={() => trackEvent("cta_click", { source: "landing_hero", cta: "become_host" })}
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontWeight: 600, padding: "1rem 2rem", borderRadius: 999, fontSize: 16, cursor: "pointer" }}>
+              Become a Host
             </button>
           </Link>
         </div>
@@ -288,23 +311,50 @@ export default function Landing() {
             Join thousands of people already using Flink Aroha. Free to sign up.
           </p>
           <Link href="/auth/login">
-            <button style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 800, padding: "1rem 2.5rem", borderRadius: 999, fontSize: 18, cursor: "pointer", boxShadow: "0 8px 32px rgba(255,61,109,0.4)" }}>
-              Get Started Free
+            <button
+              onClick={() => trackEvent("cta_click", { source: "landing_bottom", cta: "get_started" })}
+              style={{ background: GRAD, border: 0, color: "#fff", fontWeight: 800, padding: "1rem 2.5rem", borderRadius: 999, fontSize: 18, cursor: "pointer", boxShadow: "0 8px 32px rgba(255,61,109,0.4)" }}>
+              Start Free Call →
+            </button>
+          </Link>
+          <Link href="/hosts">
+            <button style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontWeight: 600, padding: "1rem 2rem", borderRadius: 999, fontSize: 16, cursor: "pointer" }}>
+              Become a Host
             </button>
           </Link>
         </div>
       </section>
 
       {/* Footer */}
-      <footer style={{ borderTop: "1px solid rgba(255,255,255,0.07)", padding: "2rem 1.5rem" }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <img src="/logo-icon.png" alt="Flink Aroha" style={{ width: 28, height: 28, borderRadius: 8, objectFit: "cover" }} />
-            <span style={{ fontSize: 14, color: "rgba(255,255,255,0.4)" }}>© 2025 Flink Aroha. All rights reserved.</span>
+      <footer style={{ borderTop: "1px solid rgba(255,255,255,0.07)", padding: "2.5rem 1.5rem" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "2rem", marginBottom: "2rem" }}>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: 15, marginBottom: "0.5rem" }}>
+                Flink <span style={{ background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>Aroha</span>
+              </div>
+              <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 13, lineHeight: 1.6 }}>India's real-time video calling platform.</p>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.35)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "0.75rem" }}>Platform</div>
+              {[{ href: "/users", label: "For Users" }, { href: "/hosts", label: "For Hosts" }, { href: "/blog", label: "Blog" }, { href: "/changelog", label: "Changelog" }].map(({ href, label }) => (
+                <Link key={href} href={href}><div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, marginBottom: "0.35rem", cursor: "pointer" }}>{label}</div></Link>
+              ))}
+            </div>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.35)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "0.75rem" }}>Account</div>
+              {[{ href: "/auth/login", label: "Sign In" }, { href: "/auth/login", label: "Create Account" }, { href: "/hosts", label: "Become a Host" }].map(({ href, label }) => (
+                <Link key={label} href={href}><div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, marginBottom: "0.35rem", cursor: "pointer" }}>{label}</div></Link>
+              ))}
+            </div>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.35)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "0.75rem" }}>Contact</div>
+              <a href="mailto:support@flinkaroha.com" style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, display: "block", textDecoration: "none" }}>support@flinkaroha.com</a>
+            </div>
           </div>
-          <div style={{ display: "flex", gap: "1.5rem" }}>
-            <Link href="/changelog"><span style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", cursor: "pointer" }}>Changelog</span></Link>
-            <Link href="/auth/login"><span style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", cursor: "pointer" }}>Sign In</span></Link>
+          <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: "1.5rem", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
+            <span style={{ fontSize: 12, color: "rgba(255,255,255,0.25)" }}>© 2025 Flink Aroha. All rights reserved.</span>
+            <span style={{ fontSize: 12, color: "rgba(255,255,255,0.25)" }}>Real-Time Video Calling &amp; Earning · India</span>
           </div>
         </div>
       </footer>

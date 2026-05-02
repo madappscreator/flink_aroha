@@ -9,6 +9,10 @@ import { ThemeProvider } from "@/components/theme-provider";
 // Pages
 import Splash from "@/pages/splash";
 import Landing from "@/pages/landing";
+import UsersPage from "@/pages/users";
+import HostsPage from "@/pages/hosts";
+import BlogIndex from "@/pages/blog/index";
+import BlogPost from "@/pages/blog/post";
 import Changelog from "@/pages/changelog";
 import Login from "@/pages/auth/login";
 import Onboarding from "@/pages/onboarding";
@@ -38,6 +42,10 @@ function Router() {
     <Switch>
       <Route path="/" component={Splash} />
       <Route path="/landing" component={Landing} />
+      <Route path="/users" component={UsersPage} />
+      <Route path="/hosts" component={HostsPage} />
+      <Route path="/blog" component={BlogIndex} />
+      <Route path="/blog/:slug" component={BlogPost} />
       <Route path="/changelog" component={Changelog} />
       <Route path="/auth/login" component={Login} />
       <Route path="/onboarding" component={Onboarding} />

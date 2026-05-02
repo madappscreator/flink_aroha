@@ -1,0 +1,209 @@
+Upgrade my existing web app to include full SEO optimization, landing pages, and conversion-focused UI.
+
+====================================
+GOAL
+====================================
+
+1. Rank for high-intent keywords (video calling, live chat, earning app)
+2. Convert visitors into:
+   - Users (callers)
+   - Hosts (earners)
+3. Make the web app easily accessible and fast
+
+====================================
+CORE KEYWORDS (USE NATURALLY)
+====================================
+
+Primary:
+- video calling app
+- live video chat
+- real-time calling app
+- random video call app
+
+Earning:
+- earn money video calling app
+- video call earning app
+- online earning chat app
+
+Engagement:
+- talk to strangers video call
+- instant video chat online
+
+====================================
+1. CREATE LANDING PAGES
+====================================
+
+Create the following routes:
+
+/ (Home)
+/users
+/hosts
+/blog
+
+------------------------------------
+HOME PAGE
+------------------------------------
+- Hero section:
+  - Headline: "Real-Time Video Calling & Live Interaction"
+  - Subtext: short value proposition
+  - CTA buttons:
+    - "Start Free Call"
+    - "Become a Host"
+
+- Show features:
+  - Video calling
+  - Audio calling
+  - Real-time chat
+  - Secure platform
+
+- Show how it works (3 steps)
+
+- Add trust section:
+  - Secure payments
+  - Fast connection
+  - Verified profiles
+
+------------------------------------
+/users PAGE
+------------------------------------
+Target: users who want to call
+
+Include:
+- Benefits
+- How to start calling
+- Pricing (coins)
+- CTA: "Get Free Coins & Start"
+
+------------------------------------
+/hosts PAGE
+------------------------------------
+Target: people who want to earn
+
+Include:
+- "Earn money through video calls"
+- Steps to become host
+- Earnings explanation
+- CTA: "Apply as Host"
+
+------------------------------------
+/blog PAGE
+------------------------------------
+Create blog layout with sample posts:
+
+- "Best Video Calling Apps in India"
+- "How to Earn Money from Video Calls"
+- "Top Random Video Chat Apps"
+
+Each blog:
+- SEO optimized
+- H1, H2 structure
+- 800–1200 words placeholder content
+
+====================================
+2. SEO IMPLEMENTATION
+====================================
+
+Add meta tags dynamically for each page:
+
+Example (Home):
+- title: "Flink Aroha – Real-Time Video Calling App"
+- description: "Join Flink Aroha for live video and audio calls. Connect instantly and chat in real-time."
+
+Add:
+- Open Graph tags
+- Twitter card tags
+
+------------------------------------
+ADD STRUCTURED DATA (JSON-LD)
+------------------------------------
+
+- Organization schema
+- Website schema
+
+====================================
+3. TECHNICAL SEO
+====================================
+
+Create:
+
+/sitemap.xml
+/robots.txt
+
+robots.txt:
+- allow all crawling
+- block admin routes
+
+sitemap:
+- include all pages
+
+------------------------------------
+PERFORMANCE
+------------------------------------
+- Optimize images
+- Lazy load assets
+- Ensure fast load (<2.5s)
+
+====================================
+4. UI/UX (MATCH BRAND)
+====================================
+
+- Dark theme (#0A0015 → #1F0038)
+- Gradient accents (orange → pink)
+- Rounded cards
+- Glow effects on CTA buttons
+
+------------------------------------
+CTA DESIGN
+------------------------------------
+- Primary buttons:
+  - "Start Free Call"
+  - "Get Free Coins"
+  - "Become a Host"
+
+- Sticky bottom CTA for mobile
+
+====================================
+5. CONVERSION FEATURES
+====================================
+
+- Show free coin offer on homepage
+- Highlight limited free trial calls
+- Add urgency:
+  - "Limited free calls daily"
+
+- Add quick entry:
+  - Login / Start without friction
+
+====================================
+6. ANALYTICS (IMPORTANT)
+====================================
+
+Integrate:
+
+- Google Analytics (GA4)
+- Track:
+  - Page visits
+  - CTA clicks
+  - Signups
+
+====================================
+7. DEPLOYMENT READY
+====================================
+
+Ensure:
+- Mobile responsive
+- SEO-friendly URLs
+- Clean navigation
+- No broken links
+
+====================================
+DELIVERABLE
+====================================
+
+- Fully working landing pages
+- SEO optimized structure
+- Blog system ready
+- Conversion-focused UI
+- Fast loading and mobile friendly
+
+Do NOT overcomplicate. Focus on clean, high-conversion implementation.

@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+
+# Block private/admin routes
+Disallow: /admin
+Disallow: /api/
+Disallow: /discover
+Disallow: /wallet
+Disallow: /earnings
+Disallow: /messages
+Disallow: /history
+Disallow: /profile/me
+Disallow: /profile/edit
+Disallow: /notifications
+Disallow: /privacy-safety
+Disallow: /onboarding
+Disallow: /age-gate
+
+Sitemap: https://flinkaroha.replit.app/sitemap.xml

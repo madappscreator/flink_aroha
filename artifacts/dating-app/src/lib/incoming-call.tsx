@@ -40,10 +40,6 @@ export type CallDeclinedPayload = {
 };
 
 type IncomingCallContextValue = {
-  /**
-   * Subscribe to call_declined events for the current user (used by the caller's call screen).
-   * Returns an unsubscribe function.
-   */
   onCallDeclined: (cb: (payload: CallDeclinedPayload) => void) => () => void;
 };
 
@@ -63,12 +59,10 @@ export function IncomingCallProvider({ children }: { children: ReactNode }) {
   const declinedListenersRef = useRef<Set<(p: CallDeclinedPayload) => void>>(new Set());
   const ringTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Subscribe to user:{uid} channel for incoming_call + call_declined events
   useEffect(() => {
     if (!user?.uid) return;
 
     const channelName = `user:${user.uid}`;
-    console.log("[Signaling] Subscribing to", channelName);
 
     const channel = supabase.channel(channelName, {
       config: { broadcast: { self: false } },
@@ -76,28 +70,22 @@ export function IncomingCallProvider({ children }: { children: ReactNode }) {
 
     channel
       .on("broadcast", { event: "incoming_call" }, ({ payload }) => {
-        console.log("[Signaling] incoming_call received", payload);
         const p = payload as IncomingCallPayload;
         setIncoming(p);
         if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
         ringTimeoutRef.current = setTimeout(() => {
-          console.log("[Signaling] ring timeout — auto-dismiss");
           setIncoming(null);
         }, RING_TIMEOUT_MS);
       })
       .on("broadcast", { event: "call_declined" }, ({ payload }) => {
-        console.log("[Signaling] call_declined received", payload);
         const p = payload as CallDeclinedPayload;
         declinedListenersRef.current.forEach((cb) => cb(p));
       })
-      .subscribe((status) => {
-        console.log("[Signaling] channel status", channelName, status);
-      });
+      .subscribe();
 
     channelRef.current = channel;
 
     return () => {
-      console.log("[Signaling] Unsubscribing from", channelName);
       if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
       supabase.removeChannel(channel);
       channelRef.current = null;
@@ -108,16 +96,15 @@ export function IncomingCallProvider({ children }: { children: ReactNode }) {
     if (!incoming) return;
     if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
     const params = new URLSearchParams({
-      token: incoming.agoraToken,
-      callId: incoming.callId,
+      token:    incoming.agoraToken,
+      callId:   incoming.callId,
       agoraUid: String(incoming.agoraUid),
       peerName: incoming.callerName,
-      peerUid: incoming.callerUid,
+      peerUid:  incoming.callerUid,
     });
     if (incoming.callerPhoto) params.set("peerPhoto", incoming.callerPhoto);
     if (incoming.isRandom) params.set("random", "1");
     if (incoming.maxDurationSeconds) params.set("maxSeconds", String(incoming.maxDurationSeconds));
-    console.log("[Signaling] Accepted, navigating to call", incoming.channelName);
     setIncoming(null);
     setLocation(`/call/${incoming.channelName}?${params.toString()}`);
   };
@@ -125,27 +112,37 @@ export function IncomingCallProvider({ children }: { children: ReactNode }) {
   const decline = async () => {
     if (!incoming || !user?.uid) return;
     if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
-    const callId = incoming.callId;
-    const callerUid = incoming.callerUid;
+
+    const { callId, callerUid, isRandom } = incoming;
+    const womanUid = user.uid;
     setIncoming(null);
-    console.log("[Signaling] Declining call", callId, "→ caller", callerUid);
+
+    // Req 3 & 4: For random calls, notify the server so it can record the
+    // declined_pair (24h block) and update the man's decline streak.
+    if (isRandom) {
+      fetch("/api/random-call/decline", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ callId, manUid: callerUid, womanUid }),
+      }).catch(() => {}); // fire-and-forget; non-fatal
+    }
+
+    // Signal the caller's call screen via Supabase Realtime
     const ch = supabase.channel(`user:${callerUid}`, {
       config: { broadcast: { self: false } },
     });
     try {
       await new Promise<void>((resolve) => {
-        ch.subscribe((status) => {
-          if (status === "SUBSCRIBED") resolve();
-        });
+        ch.subscribe((status) => { if (status === "SUBSCRIBED") resolve(); });
         setTimeout(resolve, 2000);
       });
       await ch.send({
-        type: "broadcast",
-        event: "call_declined",
+        type:    "broadcast",
+        event:   "call_declined",
         payload: { callId, reason: "declined" } satisfies CallDeclinedPayload,
       });
-    } catch (err) {
-      console.error("[Signaling] Failed to send call_declined", err);
+    } catch {
+      // ignore
     } finally {
       supabase.removeChannel(ch);
     }
@@ -153,9 +150,7 @@ export function IncomingCallProvider({ children }: { children: ReactNode }) {
 
   const onCallDeclined = (cb: (p: CallDeclinedPayload) => void) => {
     declinedListenersRef.current.add(cb);
-    return () => {
-      declinedListenersRef.current.delete(cb);
-    };
+    return () => { declinedListenersRef.current.delete(cb); };
   };
 
   const photoUrl = incoming?.callerPhoto ? resolvePhotoUrl(incoming.callerPhoto) : undefined;

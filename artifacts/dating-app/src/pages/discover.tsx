@@ -9,18 +9,36 @@ import {
 import { Link, useLocation } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MapPin, Video, Gift, Sparkles, Shuffle, Loader2 } from "lucide-react";
+import { MapPin, Video, Gift, Sparkles, Shuffle, Loader2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolvePhotoUrl } from "@/lib/photo-url";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getBlockedUserIds } from "@/lib/firestore";
+
+interface CooldownStatus {
+  onCooldown: boolean;
+  cooldownUntil?: string;
+  remainingSeconds?: number;
+  reason?: "post_call" | "declined_streak";
+}
+
+function formatCooldown(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
 
 export default function Discover() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
+
+  // ── Cooldown state ──────────────────────────────────────────────────────
+  const [cooldown, setCooldown] = useState<CooldownStatus>({ onCooldown: false });
+  const [localSecondsLeft, setLocalSecondsLeft] = useState(0);
+  const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -31,12 +49,58 @@ export default function Discover() {
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid } }
   );
+  const isFemale = profile?.gender === "female";
+
+  // ── Fetch cooldown status from server ────────────────────────────────────
+  useEffect(() => {
+    if (!user?.uid || isFemale) return;
+
+    const fetchCooldown = async () => {
+      try {
+        const res = await fetch(`/api/random-call/cooldown?firebaseUid=${user.uid}`);
+        if (!res.ok) return;
+        const data: CooldownStatus = await res.json();
+        setCooldown(data);
+        if (data.onCooldown && data.remainingSeconds !== undefined) {
+          setLocalSecondsLeft(data.remainingSeconds);
+        }
+      } catch {
+        // silently ignore fetch errors
+      }
+    };
+
+    fetchCooldown();
+    // Poll every 15 s — fine-grained countdown runs locally below
+    const poll = setInterval(fetchCooldown, 15_000);
+    return () => clearInterval(poll);
+  }, [user?.uid, isFemale]);
+
+  // ── Local countdown tick ─────────────────────────────────────────────────
+  useEffect(() => {
+    if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
+
+    if (!cooldown.onCooldown || localSecondsLeft <= 0) return;
+
+    cooldownTimerRef.current = setInterval(() => {
+      setLocalSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(cooldownTimerRef.current!);
+          setCooldown({ onCooldown: false });
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1_000);
+
+    return () => {
+      if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
+    };
+  }, [cooldown.onCooldown, cooldown.cooldownUntil]);
 
   const { data: rawUsers, isLoading } = useDiscoverUsers(
     { firebaseUid: user?.uid || "", page: 1, limit: 20 },
     { query: { enabled: !!user?.uid } }
   );
-
   const users = rawUsers?.filter((u) => !blockedIds.has(u.firebaseUid));
 
   const { data: rewardStatus, refetch: refetchReward } = useGetDailyRewardStatus(
@@ -45,7 +109,7 @@ export default function Discover() {
   );
 
   const claimReward = useClaimDailyReward();
-  const findMatch = useFindRandomCallMatch();
+  const findMatch   = useFindRandomCallMatch();
 
   const handleClaim = async () => {
     if (!user) return;
@@ -62,24 +126,50 @@ export default function Discover() {
 
   const handleRandomCall = async () => {
     if (!user) return;
+
+    // Client-side early check to avoid the spinner if we know we're on cooldown.
+    // The server enforces this authoritatively regardless.
+    if (cooldown.onCooldown && localSecondsLeft > 0) {
+      const msg = cooldown.reason === "declined_streak"
+        ? "Please try again later"
+        : `Wait ${formatCooldown(localSecondsLeft)} before your next random call`;
+      toast({ title: msg, variant: "destructive" });
+      return;
+    }
+
     try {
       const match = await findMatch.mutateAsync({ data: { firebaseUid: user.uid } });
+      // Start local 5-min cooldown immediately after a successful match
+      setCooldown({ onCooldown: true, reason: "post_call", remainingSeconds: 300 });
+      setLocalSecondsLeft(300);
+
       const params = new URLSearchParams({
-        token: match.token,
-        callId: match.callId,
-        agoraUid: String(match.agoraUid),
-        peerName: match.peerName,
-        peerUid: match.peerUid,
-        random: "1",
+        token:      match.token,
+        callId:     match.callId,
+        agoraUid:   String(match.agoraUid),
+        peerName:   match.peerName,
+        peerUid:    match.peerUid,
+        random:     "1",
         maxSeconds: String(match.durationSeconds),
       });
       if (match.peerPhoto) params.set("peerPhoto", match.peerPhoto);
       setLocation(`/call/${match.channelName}?${params.toString()}`);
     } catch (err: unknown) {
-      const e = err as { response?: { status?: number } };
-      if (e.response?.status === 404) {
+      const e = err as { response?: { status?: number; data?: CooldownStatus & { error?: string } } };
+      const status = e.response?.status;
+      const data   = e.response?.data;
+
+      if (status === 429 && data?.onCooldown) {
+        // Server-authoritative cooldown response
+        setCooldown(data as CooldownStatus);
+        setLocalSecondsLeft(data.remainingSeconds ?? 0);
+        const msg = data.reason === "declined_streak"
+          ? "Please try again later"
+          : `Wait ${formatCooldown(data.remainingSeconds ?? 0)} before your next random call`;
+        toast({ title: msg, variant: "destructive" });
+      } else if (status === 404) {
         toast({ title: "Nobody available right now", description: "Try again in a moment.", variant: "destructive" });
-      } else if (e.response?.status === 402) {
+      } else if (status === 402) {
         toast({ title: "No calling cards left today", variant: "destructive" });
       } else {
         toast({ title: "Could not find a match", variant: "destructive" });
@@ -90,14 +180,12 @@ export default function Discover() {
   if (profileLoading || isLoading) {
     return (
       <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {[1,2,3,4,5,6].map(i => (
+        {[1, 2, 3, 4, 5, 6].map((i) => (
           <Skeleton key={i} className="aspect-[3/4] w-full rounded-2xl" />
         ))}
       </div>
     );
   }
-
-  const isFemale = profile?.gender === "female";
 
   if (users?.length === 0) {
     return (
@@ -110,6 +198,8 @@ export default function Discover() {
       </div>
     );
   }
+
+  const isStreakPenalty = cooldown.onCooldown && cooldown.reason === "declined_streak";
 
   return (
     <div className="p-4 sm:p-6 pb-24 space-y-6">
@@ -154,26 +244,45 @@ export default function Discover() {
 
       {/* Random call CTA */}
       {!isFemale && (
-        <Card className="border-none shadow-md bg-card/60 overflow-hidden">
+        <Card className={`border-none shadow-md overflow-hidden ${isStreakPenalty ? "bg-red-500/10 border border-red-500/20" : "bg-card/60"}`}>
           <CardContent className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="w-11 h-11 rounded-full bg-violet-500/15 flex items-center justify-center shrink-0">
-                <Shuffle className="w-5 h-5 text-violet-500" />
+              <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${isStreakPenalty ? "bg-red-500/15" : "bg-violet-500/15"}`}>
+                {cooldown.onCooldown
+                  ? <Clock className={`w-5 h-5 ${isStreakPenalty ? "text-red-500" : "text-violet-500"}`} />
+                  : <Shuffle className="w-5 h-5 text-violet-500" />
+                }
               </div>
               <div>
-                <p className="font-bold">Try a Random Call</p>
-                <p className="text-sm text-muted-foreground">Free 30s call with a random online woman. Uses 1 card.</p>
+                <p className="font-bold">
+                  {isStreakPenalty ? "Please try again later" : "Try a Random Call"}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {cooldown.onCooldown && localSecondsLeft > 0
+                    ? isStreakPenalty
+                      ? `Too many declined calls — available in ${formatCooldown(localSecondsLeft)}`
+                      : `Next random call available in ${formatCooldown(localSecondsLeft)}`
+                    : "Free 30s call with a random online woman. Uses 1 card."}
+                </p>
               </div>
             </div>
             <Button
-              variant="outline"
+              variant={isStreakPenalty ? "destructive" : "outline"}
               onClick={handleRandomCall}
-              disabled={findMatch.isPending}
+              disabled={findMatch.isPending || (cooldown.onCooldown && localSecondsLeft > 0)}
               className="rounded-full"
               data-testid="button-random-call"
             >
-              {findMatch.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Shuffle className="w-4 h-4 mr-2" />}
-              Find Match
+              {findMatch.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : cooldown.onCooldown && localSecondsLeft > 0 ? (
+                <Clock className="w-4 h-4 mr-2" />
+              ) : (
+                <Shuffle className="w-4 h-4 mr-2" />
+              )}
+              {cooldown.onCooldown && localSecondsLeft > 0
+                ? formatCooldown(localSecondsLeft)
+                : "Find Match"}
             </Button>
           </CardContent>
         </Card>
@@ -184,17 +293,16 @@ export default function Discover() {
           <Link key={u.id} href={`/profile/${u.firebaseUid}`}>
             <Card className="group overflow-hidden rounded-3xl border-none shadow-sm hover:shadow-xl transition-all cursor-pointer relative aspect-[3/4] bg-muted block">
               {u.photoUrl ? (
-                <img 
-                  src={resolvePhotoUrl(u.photoUrl)} 
-                  alt={u.displayName} 
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
+                <img
+                  src={resolvePhotoUrl(u.photoUrl)}
+                  alt={u.displayName}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
                   <span className="text-4xl font-serif opacity-30">{u.displayName.charAt(0)}</span>
                 </div>
               )}
-              
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-6">
                 <div className="flex justify-between items-end">
                   <div>
@@ -213,8 +321,7 @@ export default function Discover() {
                       </p>
                     )}
                   </div>
-                  
-                  {u.gender === 'female' && (
+                  {u.gender === "female" && (
                     <div className="bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5 border border-white/10 flex items-center gap-1.5">
                       <Video className="w-3.5 h-3.5 text-primary" />
                       <span className="text-white font-medium text-sm">{u.effectiveCallRate ?? 45}</span>

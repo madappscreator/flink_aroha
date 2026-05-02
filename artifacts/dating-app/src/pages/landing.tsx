@@ -100,10 +100,9 @@ export default function Landing() {
       {/* Nav */}
       <nav style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(10,0,21,0.85)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
         <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 1.5rem", height: 64, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <img src="/logo-icon.png" alt="Flink Aroha" style={{ width: 36, height: 36, borderRadius: 10, objectFit: "cover", boxShadow: "0 0 12px rgba(255,138,0,0.4)" }} />
-            <img src="/logo-brand.png" alt="Flink Aroha" style={{ height: 22, objectFit: "contain" }} />
-          </div>
+          <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: "-0.01em" }}>
+            Flink <span style={{ background: GRAD, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>Aroha</span>
+          </span>
           <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
             <Link href="/changelog">
               <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, cursor: "pointer" }} className="hover:text-white transition-colors">
@@ -120,10 +119,25 @@ export default function Landing() {
       </nav>
 
       {/* Hero */}
-      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "6rem 1.5rem 4rem", textAlign: "center", position: "relative" }}>
+      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "5rem 1.5rem 4rem", textAlign: "center", position: "relative" }}>
         {/* Background orbs */}
         <div style={{ position: "absolute", top: "-10%", left: "10%", width: "40vw", height: "40vw", borderRadius: "50%", background: "radial-gradient(circle, rgba(255,138,0,0.10) 0%, transparent 70%)", pointerEvents: "none" }} />
         <div style={{ position: "absolute", bottom: 0, right: "5%", width: "35vw", height: "35vw", borderRadius: "50%", background: "radial-gradient(circle, rgba(209,0,255,0.08) 0%, transparent 70%)", pointerEvents: "none" }} />
+
+        {/* Large brand logo — hero centrepiece */}
+        <div style={{ position: "relative", zIndex: 1, marginBottom: "2.5rem", display: "flex", justifyContent: "center" }}>
+          <img
+            src="/logo-brand-nobg.png"
+            alt="Flink Aroha"
+            style={{
+              width: "100%",
+              maxWidth: 520,
+              objectFit: "contain",
+              display: "block",
+              filter: "drop-shadow(0 0 48px rgba(255,138,0,0.30)) drop-shadow(0 0 96px rgba(209,0,255,0.18))",
+            }}
+          />
+        </div>
 
         <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(255,138,0,0.08)", border: "1px solid rgba(255,138,0,0.25)", borderRadius: 999, padding: "0.35rem 1rem", marginBottom: "2rem" }}>
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#FF8A00", display: "inline-block", boxShadow: "0 0 8px #FF8A00" }} />

@@ -1,4 +1,4 @@
-# Flink Arora — Dating + Video Calling App
+# Flink Aroha — Dating + Video Calling App
 
 ## Overview
 

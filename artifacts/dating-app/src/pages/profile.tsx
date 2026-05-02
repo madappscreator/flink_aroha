@@ -160,7 +160,7 @@ export default function Profile() {
           </div>
         ) : (
           <div className="w-full h-[55vh] md:h-[65vh] bg-gradient-to-br from-orange-400/20 to-violet-600/20 flex items-center justify-center">
-            <span className="text-9xl font-bold opacity-20" style={{ fontFamily: "'Playfair Display', serif" }}>
+            <span className="text-9xl font-bold opacity-20">
               {profile.displayName.charAt(0)}
             </span>
           </div>
@@ -176,7 +176,6 @@ export default function Profile() {
               <div className="flex items-center gap-2.5 mb-1.5">
                 <h1
                   className="text-4xl font-bold text-foreground drop-shadow-lg"
-                  style={{ fontFamily: "'Playfair Display', serif" }}
                 >
                   {profile.displayName}
                   {profile.age ? `, ${profile.age}` : ""}

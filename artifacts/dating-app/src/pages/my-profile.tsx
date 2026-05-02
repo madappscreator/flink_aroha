@@ -35,9 +35,9 @@ export default function MyProfile() {
 
   const handleShare = async () => {
     if (!referral?.referralCode) return;
-    const text = `Join me on Flink Arora! Use my code ${referral.referralCode} to get 20 bonus coins.`;
+    const text = `Join me on Flink Aroha! Use my code ${referral.referralCode} to get 20 bonus coins.`;
     if (navigator.share) {
-      try { await navigator.share({ title: "Flink Arora", text }); } catch {}
+      try { await navigator.share({ title: "Flink Aroha", text }); } catch {}
     } else {
       navigator.clipboard.writeText(text);
       toast({ title: "Invite copied!" });
@@ -140,7 +140,7 @@ export default function MyProfile() {
       <div className="pt-16 px-4 sm:px-6 space-y-6">
         {/* Name & Info */}
         <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>
+          <h1 className="text-2xl font-bold">
             {profile.displayName}
             {profile.age ? `, ${profile.age}` : ""}
           </h1>
@@ -277,7 +277,7 @@ export default function MyProfile() {
         </Button>
 
         <p className="text-center text-xs text-muted-foreground pb-4">
-          Flink Arora v1.0 · Made with ❤️
+          Flink Aroha v1.0 · Made with ❤️
         </p>
       </div>
     </div>

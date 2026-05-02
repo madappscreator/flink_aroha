@@ -220,7 +220,7 @@ export default function Messages() {
   return (
     <div className="p-4 sm:p-6 pb-24">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold mb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
+        <h1 className="text-3xl font-bold mb-1">
           Messages
         </h1>
         <p className="text-muted-foreground text-sm">Your conversations</p>

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Flame, AlertCircle, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { saveUserDob } from "@/lib/firestore";
 import { useToast } from "@/hooks/use-toast";
 
@@ -46,7 +46,7 @@ export default function AgeGate() {
       return;
     }
     if (age < 18) {
-      setAgeError("You must be 18 or older to use Flink Arora.");
+      setAgeError("You must be 18 or older to use Flink Aroha.");
       return;
     }
     if (!confirmed) {
@@ -86,12 +86,8 @@ export default function AgeGate() {
       <div className="relative z-10 w-full max-w-md">
         {/* Logo */}
         <div className="flex items-center gap-3 mb-10">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-400 to-violet-600 flex items-center justify-center shadow-lg">
-            <Flame className="w-5 h-5 text-white" />
-          </div>
-          <span className="text-2xl font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Flink Arora
-          </span>
+          <img src="/logo-icon.png" alt="Flink Aroha" className="w-10 h-10 rounded-xl object-cover" style={{ boxShadow: "0 0 14px rgba(255,138,0,0.3)" }} />
+          <img src="/logo-brand.png" alt="Flink Aroha" className="h-7 object-contain" />
         </div>
 
         {/* Card */}
@@ -107,7 +103,7 @@ export default function AgeGate() {
           </div>
 
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Flink Arora is an adult platform. We need to confirm your age before
+            Flink Aroha is an adult platform. We need to confirm your age before
             you can access the app.
           </p>
 

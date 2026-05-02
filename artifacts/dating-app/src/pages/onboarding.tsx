@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Flame, AlertCircle, ChevronRight, ChevronLeft, Camera, Upload } from "lucide-react";
+import { Loader2, AlertCircle, ChevronRight, ChevronLeft, Camera, Upload } from "lucide-react";
 import { UpsertProfileBodyGender } from "@workspace/api-client-react/src/generated/api.schemas";
 import { useUpload } from "@workspace/object-storage-web";
 import { useRef } from "react";
@@ -100,7 +100,7 @@ export default function Onboarding() {
       return false;
     }
     if (computedAge < 18) {
-      setAgeError("You must be 18 or older to use Flink Arora.");
+      setAgeError("You must be 18 or older to use Flink Aroha.");
       return false;
     }
     if (!ageConfirmed) {
@@ -134,7 +134,7 @@ export default function Onboarding() {
       return;
     }
     if (computedAge < 18) {
-      setAgeError("You must be 18 or older to use Flink Arora.");
+      setAgeError("You must be 18 or older to use Flink Aroha.");
       setStep(1);
       return;
     }
@@ -171,12 +171,8 @@ export default function Onboarding() {
     <div className="min-h-screen bg-background flex flex-col">
       {/* Header */}
       <div className="flex items-center gap-3 px-6 py-5 border-b border-border bg-card/60 backdrop-blur-sm">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-violet-600 flex items-center justify-center">
-          <Flame className="w-4 h-4 text-white" />
-        </div>
-        <span className="text-xl font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>
-          Flink Arora
-        </span>
+        <img src="/logo-icon.png" alt="Flink Aroha" className="w-8 h-8 rounded-lg object-cover" />
+        <img src="/logo-brand.png" alt="Flink Aroha" className="h-5 object-contain" />
       </div>
 
       {/* Progress */}
@@ -192,7 +188,7 @@ export default function Onboarding() {
           ))}
         </div>
         <p className="text-sm text-muted-foreground mb-1">Step {step} of {totalSteps}</p>
-        <h1 className="text-2xl font-bold mb-6" style={{ fontFamily: "'Playfair Display', serif" }}>
+        <h1 className="text-2xl font-bold mb-6">
           {step === 1 ? "Who are you?" : step === 2 ? "Tell us more" : "Your interests"}
         </h1>
       </div>

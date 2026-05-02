@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
 import { doc, getDoc } from "firebase/firestore";
 import { db as firestoreDb } from "@/lib/firebase";
-import { Flame, Loader2, Users, Flag, FileText, Banknote, TrendingUp, LogOut, Shield } from "lucide-react";
+import { Loader2, Users, Flag, FileText, Banknote, TrendingUp, LogOut, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UsersTab from "./users-tab";
 import ReportsTab from "./reports-tab";
@@ -62,12 +62,8 @@ export default function AdminDashboard() {
       {/* Header */}
       <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-screen-2xl mx-auto px-4 h-14 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-violet-600 flex items-center justify-center">
-            <Flame className="w-4 h-4 text-white" />
-          </div>
-          <span className="font-bold text-base" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Flink Arora
-          </span>
+          <img src="/logo-icon.png" alt="Flink Aroha" className="w-8 h-8 rounded-lg object-cover" />
+          <span className="font-bold text-base">Flink Aroha</span>
           <div className="flex items-center gap-1 ml-1 px-2 py-0.5 rounded-full bg-violet-500/10 border border-violet-500/20">
             <Shield className="w-3 h-3 text-violet-400" />
             <span className="text-xs font-medium text-violet-400">Admin</span>

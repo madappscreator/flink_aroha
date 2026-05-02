@@ -123,7 +123,7 @@ export const useRazorpay = () => {
         key:         orderData.keyId,
         amount:      orderData.amount * 100,
         currency:    orderData.currency,
-        name:        "Flink Arora",
+        name:        "Flink Aroha",
         description: "Coin Purchase",
         image:       "",
         order_id:    orderData.orderId,

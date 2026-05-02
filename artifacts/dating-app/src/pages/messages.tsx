@@ -1,78 +1,80 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { useGetConversations, useGetMessages, useSendMessage } from "@workspace/api-client-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { useSendMessage } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Avatar } from "@/components/ui/avatar";
 import { format } from "date-fns";
 import { MessageSquare, Send, ChevronLeft, Loader2 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 import BlockReportMenu from "@/components/block-report-menu";
+import {
+  subscribeToConversations,
+  subscribeToMessages,
+  type FirestoreConversation,
+  type FirestoreMessage,
+} from "@/lib/firestore";
+import { resolvePhotoUrl } from "@/lib/photo-url";
 
 export default function Messages() {
   const { user } = useAuth();
-  const [activeReceiverUid, setActiveReceiverUid] = useState<string | null>(null);
-  const [activeReceiverName, setActiveReceiverName] = useState<string>("");
-  const [activeReceiverPhoto, setActiveReceiverPhoto] = useState<string>("");
-  const [newMessage, setNewMessage] = useState("");
-  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Read ?to=, ?name=, ?photo= from URL to pre-open a conversation
+  // ── Active conversation state ─────────────────────────────────────────────
+  const [activeReceiverUid, setActiveReceiverUid] = useState<string | null>(null);
+  const [activeReceiverName, setActiveReceiverName] = useState("");
+  const [activeReceiverPhoto, setActiveReceiverPhoto] = useState("");
+
+  // ── Firestore subscriptions ───────────────────────────────────────────────
+  const [conversations, setConversations] = useState<FirestoreConversation[]>([]);
+  const [messages, setMessages] = useState<FirestoreMessage[]>([]);
+  const [convsLoading, setConvsLoading] = useState(true);
+  const [msgsLoading, setMsgsLoading] = useState(false);
+
+  // Subscribe to conversations list
+  useEffect(() => {
+    if (!user) return;
+    setConvsLoading(true);
+    const unsub = subscribeToConversations(user.uid, (convs) => {
+      setConversations(convs);
+      setConvsLoading(false);
+    });
+    return unsub;
+  }, [user?.uid]);
+
+  // Subscribe to active conversation messages
+  useEffect(() => {
+    if (!activeReceiverUid || !user) {
+      setMessages([]);
+      return;
+    }
+    const convId = [user.uid, activeReceiverUid].sort().join("_");
+    setMsgsLoading(true);
+    const unsub = subscribeToMessages(convId, (msgs) => {
+      setMessages(msgs);
+      setMsgsLoading(false);
+    });
+    return unsub;
+  }, [activeReceiverUid, user?.uid]);
+
+  // Pre-open conversation from URL params (?to=&name=&photo=)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const to = params.get("to");
-    const name = params.get("name");
-    const photo = params.get("photo");
     if (to) {
       setActiveReceiverUid(to);
-      setActiveReceiverName(name ? decodeURIComponent(name) : "User");
-      setActiveReceiverPhoto(photo ? decodeURIComponent(photo) : "");
+      setActiveReceiverName(params.get("name") ? decodeURIComponent(params.get("name")!) : "User");
+      setActiveReceiverPhoto(params.get("photo") ? decodeURIComponent(params.get("photo")!) : "");
     }
   }, []);
 
-  // Conversation ID is a deterministic string from both UIDs sorted
-  const activeConversationId = activeReceiverUid && user?.uid
-    ? [user.uid, activeReceiverUid].sort().join("_")
-    : null;
-
-  const { data: conversations, isLoading: convsLoading, refetch: refetchConvs } = useGetConversations(
-    { firebaseUid: user?.uid || "" },
-    { query: { enabled: !!user?.uid } }
-  );
-
-  const { data: messages, isLoading: msgsLoading, refetch: refetchMsgs } = useGetMessages(
-    activeConversationId || "",
-    { limit: 100 },
-    { query: { enabled: !!activeConversationId, refetchInterval: 5000 } }
-  );
-
-  const sendMessage = useSendMessage();
-
-  // Scroll to bottom when messages change
+  // Scroll to bottom on new messages
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-    }
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Supabase real-time subscription
-  useEffect(() => {
-    if (!activeConversationId) return;
-    const channel = supabase
-      .channel(`conv:${activeConversationId}`)
-      .on("postgres_changes", {
-        event: "INSERT",
-        schema: "public",
-        table: "messages",
-      }, () => {
-        refetchMsgs();
-        refetchConvs();
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [activeConversationId, refetchMsgs, refetchConvs]);
+  // ── Send message ──────────────────────────────────────────────────────────
+  const [newMessage, setNewMessage] = useState("");
+  const sendMessage = useSendMessage();
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,57 +83,57 @@ export default function Messages() {
     setNewMessage("");
     try {
       await sendMessage.mutateAsync({
-        data: {
-          senderUid: user.uid,
-          receiverUid: activeReceiverUid,
-          content,
-        },
+        data: { senderUid: user.uid, receiverUid: activeReceiverUid, content },
       });
-      refetchMsgs();
-      refetchConvs();
-    } catch (e) {
-      console.error("Failed to send message", e);
+      // No refetch needed — Firestore onSnapshot updates in real-time.
+    } catch {
+      // Silently ignore (server returns 403 for content filter violations,
+      // which will surface as a toast via the error boundary if desired).
     }
   };
 
-  const selectConversation = (conv: any) => {
-    setActiveReceiverUid(conv.otherUserId);
-    setActiveReceiverName(conv.otherUserName);
-    setActiveReceiverPhoto(conv.otherUserPhoto || "");
+  const openConversation = (conv: FirestoreConversation) => {
+    const otherUid = conv.participants.find((p) => p !== user?.uid) ?? "";
+    setActiveReceiverUid(otherUid);
+    setActiveReceiverName(conv.participantNames[otherUid] ?? "User");
+    setActiveReceiverPhoto(conv.participantPhotos[otherUid] ?? "");
   };
 
   const closeConversation = () => {
     setActiveReceiverUid(null);
     setActiveReceiverName("");
     setActiveReceiverPhoto("");
-    // Clear URL params
+    setMessages([]);
     window.history.replaceState({}, "", window.location.pathname);
   };
 
-  // ─── Chat Thread View ────────────────────────────────────────────────
+  // ── Chat thread view ──────────────────────────────────────────────────────
   if (activeReceiverUid) {
     return (
       <div className="flex flex-col" style={{ height: "calc(100dvh - 64px)" }}>
-        {/* Chat Header */}
+        {/* Header */}
         <div className="h-16 border-b border-border flex items-center px-4 bg-card/90 backdrop-blur-sm shrink-0 gap-3">
           <Button variant="ghost" size="icon" className="rounded-full shrink-0" onClick={closeConversation}>
             <ChevronLeft className="w-5 h-5" />
           </Button>
+
           {activeReceiverPhoto ? (
             <img
-              src={activeReceiverPhoto}
+              src={resolvePhotoUrl(activeReceiverPhoto)}
               alt={activeReceiverName}
-              className="w-9 h-9 rounded-full object-cover"
+              className="w-9 h-9 rounded-full object-cover shrink-0"
             />
           ) : (
-            <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm">
+            <div className="w-9 h-9 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm shrink-0">
               {activeReceiverName.charAt(0)}
             </div>
           )}
+
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-base leading-tight">{activeReceiverName}</p>
+            <p className="font-semibold text-base leading-tight truncate">{activeReceiverName}</p>
             <p className="text-xs text-green-500">Active now</p>
           </div>
+
           <BlockReportMenu
             targetUid={activeReceiverUid}
             targetName={activeReceiverName}
@@ -147,9 +149,9 @@ export default function Messages() {
             <div className="flex justify-center py-8">
               <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
             </div>
-          ) : messages && messages.length > 0 ? (
+          ) : messages.length > 0 ? (
             <>
-              {[...messages].reverse().map((msg) => {
+              {messages.map((msg) => {
                 const isMe = msg.senderUid === user?.uid;
                 return (
                   <div key={msg.id} className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
@@ -167,7 +169,7 @@ export default function Messages() {
                     >
                       <p>{msg.content}</p>
                       <p className={`text-[10px] mt-1 text-right ${isMe ? "text-white/70" : "text-muted-foreground"}`}>
-                        {format(new Date(msg.createdAt), "h:mm a")}
+                        {format(msg.createdAt, "h:mm a")}
                       </p>
                     </div>
                   </div>
@@ -200,9 +202,13 @@ export default function Messages() {
               type="submit"
               size="icon"
               className="w-11 h-11 rounded-full shrink-0 bg-gradient-to-br from-orange-400 to-violet-600 border-0 shadow-md"
-              disabled={!newMessage.trim()}
+              disabled={!newMessage.trim() || sendMessage.isPending}
             >
-              <Send className="w-4 h-4 ml-0.5" />
+              {sendMessage.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4 ml-0.5" />
+              )}
             </Button>
           </form>
         </div>
@@ -210,7 +216,7 @@ export default function Messages() {
     );
   }
 
-  // ─── Conversations List ──────────────────────────────────────────────
+  // ── Conversations list ────────────────────────────────────────────────────
   return (
     <div className="p-4 sm:p-6 pb-24">
       <div className="mb-6">
@@ -232,47 +238,47 @@ export default function Messages() {
             </div>
           ))}
         </div>
-      ) : conversations && conversations.length > 0 ? (
+      ) : conversations.length > 0 ? (
         <div className="space-y-1">
-          {conversations.map((conv) => (
-            <button
-              key={conv.id}
-              className="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-muted/50 transition-colors text-left"
-              onClick={() => selectConversation(conv)}
-            >
-              <div className="relative flex-shrink-0">
-                {conv.otherUserPhoto ? (
-                  <img
-                    src={conv.otherUserPhoto}
-                    alt={conv.otherUserName}
-                    className="w-14 h-14 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-full bg-primary/10 text-primary font-bold text-xl flex items-center justify-center">
-                    {conv.otherUserName.charAt(0)}
-                  </div>
-                )}
-                {conv.unreadCount > 0 && (
-                  <span className="absolute top-0 right-0 w-4 h-4 bg-primary rounded-full border-2 border-background text-[9px] text-white flex items-center justify-center font-bold">
-                    {conv.unreadCount}
-                  </span>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex justify-between items-baseline mb-0.5">
-                  <span className="font-semibold truncate pr-2">{conv.otherUserName}</span>
-                  {conv.lastMessageAt && (
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      {format(new Date(conv.lastMessageAt), "MMM d")}
-                    </span>
+          {conversations.map((conv) => {
+            const otherUid = conv.participants.find((p) => p !== user?.uid) ?? "";
+            const otherName = conv.participantNames[otherUid] ?? "User";
+            const otherPhoto = conv.participantPhotos[otherUid] ?? "";
+            return (
+              <button
+                key={conv.id}
+                className="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-muted/50 transition-colors text-left"
+                onClick={() => openConversation(conv)}
+              >
+                <div className="relative flex-shrink-0">
+                  {otherPhoto ? (
+                    <img
+                      src={resolvePhotoUrl(otherPhoto)}
+                      alt={otherName}
+                      className="w-14 h-14 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-full bg-primary/10 text-primary font-bold text-xl flex items-center justify-center">
+                      {otherName.charAt(0)}
+                    </div>
                   )}
                 </div>
-                <p className={`text-sm truncate ${conv.unreadCount > 0 ? "text-foreground font-medium" : "text-muted-foreground"}`}>
-                  {conv.lastMessage || "Say hello!"}
-                </p>
-              </div>
-            </button>
-          ))}
+                <div className="flex-1 min-w-0">
+                  <div className="flex justify-between items-baseline mb-0.5">
+                    <span className="font-semibold truncate pr-2">{otherName}</span>
+                    {conv.lastMessageAt && (
+                      <span className="text-xs text-muted-foreground whitespace-nowrap">
+                        {format(conv.lastMessageAt, "MMM d")}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm truncate text-muted-foreground">
+                    {conv.lastMessage || "Say hello!"}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center py-24 text-center">

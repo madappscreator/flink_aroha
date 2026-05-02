@@ -9,6 +9,10 @@ import {
   addDoc,
   query,
   where,
+  orderBy,
+  limit,
+  onSnapshot,
+  type Unsubscribe,
 } from "firebase/firestore";
 import { db } from "./firebase";
 
@@ -128,4 +132,102 @@ export async function submitReport(opts: {
   if (reportsSnap.size >= 3) {
     await setDoc(doc(db, USERS_COL, reportedUid), { flagged: true }, { merge: true });
   }
+}
+
+// ─── Messages (Firestore real-time) ──────────────────────────────────────────
+
+export interface FirestoreMessage {
+  id: string;
+  conversationId: string;
+  senderUid: string;
+  senderName: string;
+  content: string;
+  createdAt: Date;
+}
+
+export interface FirestoreConversation {
+  id: string;
+  participants: string[];
+  participantNames: Record<string, string>;
+  participantPhotos: Record<string, string>;
+  lastMessage: string;
+  lastMessageAt: Date | null;
+  lastMessageSenderUid: string;
+}
+
+/**
+ * Subscribe to a user's conversations list.
+ * Results are sorted client-side (newest first) to avoid requiring a
+ * composite Firestore index on participants + lastMessageAt.
+ */
+export function subscribeToConversations(
+  uid: string,
+  callback: (convs: FirestoreConversation[]) => void
+): Unsubscribe {
+  const q = query(
+    collection(db, "conversations"),
+    where("participants", "array-contains", uid)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const convs: FirestoreConversation[] = snap.docs.map((d) => {
+        const data = d.data();
+        const raw = data.lastMessageAt;
+        let lastMessageAt: Date | null = null;
+        if (raw) {
+          // Firestore Timestamp has .toDate(); ISO strings need new Date()
+          lastMessageAt = typeof raw.toDate === "function" ? raw.toDate() : new Date(raw);
+        }
+        return {
+          id: d.id,
+          participants: (data.participants as string[]) ?? [],
+          participantNames: (data.participantNames as Record<string, string>) ?? {},
+          participantPhotos: (data.participantPhotos as Record<string, string>) ?? {},
+          lastMessage: (data.lastMessage as string) ?? "",
+          lastMessageAt,
+          lastMessageSenderUid: (data.lastMessageSenderUid as string) ?? "",
+        };
+      });
+      // Sort newest first client-side
+      convs.sort((a, b) => (b.lastMessageAt?.getTime() ?? 0) - (a.lastMessageAt?.getTime() ?? 0));
+      callback(convs);
+    },
+    () => callback([]) // on error, return empty
+  );
+}
+
+/**
+ * Subscribe to messages in a conversation (oldest first, capped at 100).
+ */
+export function subscribeToMessages(
+  conversationId: string,
+  callback: (msgs: FirestoreMessage[]) => void
+): Unsubscribe {
+  const q = query(
+    collection(db, "conversations", conversationId, "messages"),
+    orderBy("createdAt", "asc"),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const msgs: FirestoreMessage[] = snap.docs.map((d) => {
+        const data = d.data();
+        const raw = data.createdAt;
+        const createdAt =
+          raw && typeof raw.toDate === "function" ? raw.toDate() : new Date(raw ?? 0);
+        return {
+          id: d.id,
+          conversationId,
+          senderUid: (data.senderUid as string) ?? "",
+          senderName: (data.senderName as string) ?? "",
+          content: (data.content as string) ?? "",
+          createdAt,
+        };
+      });
+      callback(msgs);
+    },
+    () => callback([])
+  );
 }

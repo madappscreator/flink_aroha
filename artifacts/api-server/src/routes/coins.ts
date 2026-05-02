@@ -354,7 +354,7 @@ router.get("/coins/checkout-page", (_req, res): void => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Flink Arora — Complete Payment</title>
+  <title>Flink Aroha — Complete Payment</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0a0a0a;color:#fff}
@@ -447,6 +447,10 @@ router.get("/coins/checkout-page", (_req, res): void => {
 });
 
 // ── POST /coins/verify ────────────────────────────────────────────────────────
+// Verifies the client-side Razorpay signature and credits coins immediately.
+// The webhook (payment.captured) also calls creditCoinsForPayment — the
+// Firestore idempotency guard ensures coins are only ever credited once even
+// if both paths fire.
 
 router.post("/coins/verify", async (req, res): Promise<void> => {
   const parsed = VerifyCoinPaymentBody.safeParse(req.body);
@@ -455,8 +459,9 @@ router.post("/coins/verify", async (req, res): Promise<void> => {
     return;
   }
 
-  const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = parsed.data;
+  const { firebaseUid, packageId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = parsed.data;
 
+  // 1. Verify the payment signature
   const keySecret         = process.env.RAZORPAY_KEY_SECRET || "";
   const expectedSignature = crypto
     .createHmac("sha256", keySecret)
@@ -464,16 +469,28 @@ router.post("/coins/verify", async (req, res): Promise<void> => {
     .digest("hex");
 
   if (expectedSignature !== razorpaySignature) {
+    req.log.warn({ razorpayOrderId, razorpayPaymentId }, "Coin verify: invalid signature");
     res.status(400).json({ error: "Invalid payment signature" });
     return;
   }
 
-  req.log.info(
-    { orderId: razorpayOrderId, paymentId: razorpayPaymentId },
-    "Client payment signature verified — awaiting webhook credit"
-  );
+  req.log.info({ razorpayOrderId, razorpayPaymentId, firebaseUid }, "Coin verify: signature valid — crediting coins");
 
-  res.json({ ok: true, status: "pending" });
+  // 2. Credit coins (idempotent — safe to call from webhook too)
+  try {
+    const { alreadyProcessed, totalCoins } = await creditCoinsForPayment(
+      req.log,
+      firebaseUid,
+      razorpayPaymentId,
+      razorpayOrderId,
+      packageId
+    );
+
+    res.json({ ok: true, status: "credited", alreadyProcessed, totalCoins });
+  } catch (err: any) {
+    req.log.error({ err, firebaseUid, razorpayPaymentId }, "Coin verify: failed to credit coins");
+    res.status(500).json({ error: "Failed to credit coins. Please contact support.", paymentId: razorpayPaymentId });
+  }
 });
 
 // ── POST /coins/webhook ───────────────────────────────────────────────────────

@@ -21,9 +21,26 @@ interface Version {
 
 const VERSIONS: Version[] = [
   {
-    version: "1.5.0",
+    version: "1.6.0",
     date: "May 2, 2026",
     tag: "latest",
+    summary: "Production hardening — instant coin crediting, Firestore-based admin auth, RTDB region fix, security patches.",
+    changes: [
+      { type: "fix",      text: "Coin purchases now credited instantly: /coins/verify credits directly after signature check — no webhook dependency" },
+      { type: "fix",      text: "Firebase Realtime Database URL corrected to Asia Southeast 1 region — fixes presence/online status" },
+      { type: "fix",      text: "Checkout page brand name typo fixed (Arora → Aroha)" },
+      { type: "feature",  text: "Admin API now accepts any user with isAdmin:true in Firestore — no need to manually update ADMIN_UIDS env var" },
+      { type: "feature",  text: "Referral share message now includes the app link (landing page URL) for WhatsApp/SMS shares" },
+      { type: "feature",  text: "Live Razorpay keys active in production — real payments enabled" },
+      { type: "security", text: "14 dependency vulnerabilities patched: picomatch ReDoS, path-to-regexp DoS, lodash code injection, brace-expansion, yaml stack overflow, postcss XSS, uuid bounds check" },
+      { type: "improvement", text: "ADMIN_UIDS default includes both legacy and current owner UIDs for seamless admin access" },
+      { type: "improvement", text: "Webhook remains as idempotent backup — safe to fire even if verify already credited coins" },
+    ],
+  },
+  {
+    version: "1.5.0",
+    date: "May 2, 2026",
+    tag: "stable",
     summary: "Full UI rebrand to Flink Aroha — premium dark purple theme, new logo, Outfit font.",
     changes: [
       { type: "feature", text: "Brand renamed from 'Flink Arora' to 'Flink Aroha' across all surfaces" },

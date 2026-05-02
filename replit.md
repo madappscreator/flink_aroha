@@ -4,7 +4,7 @@
 
 A full-stack dating and video calling platform where men purchase coins and spend them on live HD video calls with women, who earn coins redeemable as real cash. Built on a pnpm monorepo with React+Vite frontend, Express 5 API, PostgreSQL+Drizzle ORM, Firebase Auth+Firestore, Supabase Realtime, and Agora RTC.
 
-**Current Version: 1.5.0** — See `/changelog` in the app for full version history.
+**Current Version: 1.6.0** — See `/changelog` in the app for full version history.
 
 ---
 
@@ -68,9 +68,10 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - `GET /api/coins/wallet` — balance + transaction history
 - `GET /api/coins/packages` — available purchase packages
 - `POST /api/coins/order` — creates Razorpay order; applies streak discount if active
-- `POST /api/coins/webhook` — **sole coin creditor**; HMAC-verified; idempotent via Firestore
+- `POST /api/coins/verify` — **primary coin creditor**: verifies HMAC signature then immediately credits coins (idempotent via Firestore `processed_payments/{paymentId}`)
+- `POST /api/coins/webhook` — **backup creditor**: fires on `payment.captured` event; idempotency guard prevents double-credit if verify already ran
 - First purchase: +30% bonus coins; sets `hasEverPurchased=true`
-- Streak discount: `streakDiscountPct` consumed on webhook success
+- Streak discount: `streakDiscountPct` consumed on successful verify
 - Wallet frozen after 2 chargebacks: purchase buttons disabled, lock banner shown
 - Capacitor Browser checkout opens external tab (Play Store WebView compliance)
 - Frontend polls balance after checkout: 3s/8s/18s/30s staggered retries
@@ -136,7 +137,7 @@ A full-stack dating and video calling platform where men purchase coins and spen
 
 ## Admin Dashboard (`/admin`)
 
-**Access control**: Protected by `ADMIN_UIDS` environment variable (comma-separated Firebase UIDs). Check done server-side; page also verifies client-side from Firestore `users/{uid}.isAdmin`.
+**Access control**: Two-layer check — fast path via `ADMIN_UIDS` env var, fallback via Firestore `users/{uid}.isAdmin === true || role === "admin"`. Client-side also checks Firestore before rendering the dashboard.
 
 ### Tabs
 
@@ -149,10 +150,10 @@ A full-stack dating and video calling platform where men purchase coins and spen
 | **Revenue** | Platform earnings chart — daily coin spend vs host payout breakdown |
 
 ### Setting Up Admin Access
-1. Get the Firebase UID of the admin user (visible in Firebase Console > Auth)
-2. Set the `ADMIN_UIDS` environment secret: `UID1,UID2,UID3`
-3. Optionally set `isAdmin: true` in Firestore `users/{uid}` for the client-side check
-4. Navigate to `/admin` in the app — unauthorized users are redirected to `/discover`
+1. In Firebase Console → Firestore → `users/{uid}` document, set `isAdmin: true` and `role: "admin"`
+2. Optionally add the UID to the `ADMIN_UIDS` environment secret for the fast path: `UID1,UID2`
+3. Navigate to `/admin` — unauthorised users are redirected to `/discover`
+4. Any new admin only needs step 1 (Firestore) — no code or env var change required
 
 ---
 

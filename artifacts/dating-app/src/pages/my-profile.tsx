@@ -98,13 +98,13 @@ export default function MyProfile() {
       icon: Bell,
       label: "Notifications",
       description: "Manage alerts",
-      action: () => {},
+      action: () => setLocation("/notifications"),
     },
     {
       icon: Shield,
       label: "Privacy & Safety",
       description: "Control your visibility",
-      action: () => {},
+      action: () => setLocation("/privacy-safety"),
     },
     {
       icon: ScrollText,
@@ -116,7 +116,7 @@ export default function MyProfile() {
       icon: HelpCircle,
       label: "Help & Support",
       description: "FAQ & contact us",
-      action: () => {},
+      action: () => setLocation("/help-support"),
     },
   ];
 

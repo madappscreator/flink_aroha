@@ -27,6 +27,9 @@ import AgeGate from "@/pages/age-gate";
 import BlockedUsers from "@/pages/blocked-users";
 import AdminDashboard from "@/pages/admin/index";
 import RateCall from "@/pages/rate-call";
+import Notifications from "@/pages/notifications";
+import PrivacySafety from "@/pages/privacy-safety";
+import HelpSupport from "@/pages/help-support";
 
 const queryClient = new QueryClient();
 
@@ -56,6 +59,9 @@ function Router() {
             <Route path="/messages" component={Messages} />
             <Route path="/history" component={History} />
             <Route path="/blocked-users" component={BlockedUsers} />
+            <Route path="/notifications" component={Notifications} />
+            <Route path="/privacy-safety" component={PrivacySafety} />
+            <Route path="/help-support" component={HelpSupport} />
             <Route component={NotFound} />
           </Switch>
         </Layout>

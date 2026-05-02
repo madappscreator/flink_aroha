@@ -36,6 +36,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useCallSignaling } from "@/lib/incoming-call";
 import { resolvePhotoUrl } from "@/lib/photo-url";
 import { useRazorpay } from "@/hooks/use-razorpay";
+import { doc, onSnapshot } from "firebase/firestore";
+import { db as firestoreDb } from "@/lib/firebase";
 
 export default function Call() {
   const { channelName } = useParams<{ channelName: string }>();
@@ -167,6 +169,25 @@ export default function Call() {
       setCountdown(null);
     }
   }, [timeRemainingSeconds, countdown]);
+
+  // ── Server-driven disconnect (billing ticker signals via Firestore) ─────────
+  // The billing ticker on the server sets status = 'ended_insufficient_balance'
+  // when the caller runs out of coins. We watch the call session doc in real
+  // time and disconnect immediately when that happens, without trusting any
+  // client-side timer for the authoritative disconnect decision.
+  useEffect(() => {
+    if (!callId || isRandom) return;
+    const callDocRef = doc(firestoreDb, "calls", callId);
+    const unsub = onSnapshot(callDocRef, (snap) => {
+      if (!snap.exists()) return;
+      const status = snap.data()?.status as string | undefined;
+      if (status === "ended_insufficient_balance" && !endingRef.current) {
+        handleEndCall(true, true); // skipReport=true (server already billed), ranOut=true
+      }
+    });
+    return unsub;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callId, isRandom]);
 
   // ── Peer declined listener ────────────────────────────────────────────────
   useEffect(() => {

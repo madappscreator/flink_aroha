@@ -21,9 +21,41 @@ interface Version {
 
 const VERSIONS: Version[] = [
   {
+    version: "1.8.0",
+    date: "May 3, 2026",
+    tag: "latest",
+    summary: "PayPal payment gateway — replaced Stripe with PayPal Orders API v2. Instant coin crediting on return from PayPal checkout.",
+    changes: [
+      { type: "feature",     text: "PayPal Orders API v2 replaces Stripe — no SDK, pure REST; works worldwide" },
+      { type: "feature",     text: "POST /api/coins/capture: captures PayPal order and credits coins synchronously when user returns from PayPal" },
+      { type: "feature",     text: "Processing payment spinner shown on wallet while PayPal capture completes — exact coin count displayed in success toast" },
+      { type: "feature",     text: "PayPal webhook at /api/paypal/webhook — PAYMENT.CAPTURE.COMPLETED acts as idempotent backup credit" },
+      { type: "feature",     text: "PAYMENT.CAPTURE.REVERSED and CUSTOMER.DISPUTE.CREATED webhooks logged to payment_issues for admin review" },
+      { type: "improvement", text: "use-paypal.ts hook replaces use-stripe.ts — same redirect interface (Capacitor browser, in-call new-tab, and standard redirect)" },
+      { type: "improvement", text: "Removed Razorpay and Stripe packages — zero payment SDK dependencies" },
+      { type: "improvement", text: "PAYPAL_MODE env var: set to 'sandbox' for testing, defaults to live" },
+      { type: "fix",         text: "All public pages (landing, users, help-support, blog) updated — no remaining Stripe or Razorpay references" },
+    ],
+  },
+  {
+    version: "1.7.0",
+    date: "May 3, 2026",
+    summary: "International expansion — USD pricing, Stripe Checkout, international KYC, and PayPal/SWIFT host payouts.",
+    changes: [
+      { type: "feature",     text: "Stripe Checkout Sessions replace Razorpay — coin purchases now priced in USD globally" },
+      { type: "feature",     text: "COIN_TO_USD = $0.01 — 5 packages from $0.99 (50 coins) to $12.99 (1,500 coins + 250 bonus)" },
+      { type: "feature",     text: "International KYC: full name, country, PayPal email or bank account + SWIFT/BIC code" },
+      { type: "feature",     text: "Host payouts via PayPal or international wire transfer — replaces INR bank/UPI model" },
+      { type: "feature",     text: "In-call top-up opens Stripe in a new window — call screen stays live" },
+      { type: "improvement", text: "Earnings dashboard shows USD equivalent ($0.01/coin) instead of INR" },
+      { type: "improvement", text: "Admin Withdrawals panel updated with amountUsd, payoutInfo, paypalEmail, countryCode columns" },
+      { type: "improvement", text: "Wallet polls for balance update after checkout: 500 ms / 3 s / 8 s staggered retries" },
+      { type: "fix",         text: "Removed all ₹ and Razorpay branding from all content and SEO pages" },
+    ],
+  },
+  {
     version: "1.6.0",
     date: "May 2, 2026",
-    tag: "latest",
     summary: "Production hardening — instant coin crediting, Firestore-based admin auth, RTDB region fix, security patches.",
     changes: [
       { type: "fix",      text: "Coin purchases now credited instantly: /coins/verify credits directly after signature check — no webhook dependency" },
@@ -31,7 +63,7 @@ const VERSIONS: Version[] = [
       { type: "fix",      text: "Checkout page brand name typo fixed (Arora → Aroha)" },
       { type: "feature",  text: "Admin API now accepts any user with isAdmin:true in Firestore — no need to manually update ADMIN_UIDS env var" },
       { type: "feature",  text: "Referral share message now includes the app link (landing page URL) for WhatsApp/SMS shares" },
-      { type: "feature",  text: "Live Razorpay keys active in production — real payments enabled" },
+      { type: "feature",  text: "Live payment keys active in production — real payments enabled" },
       { type: "security", text: "14 dependency vulnerabilities patched: picomatch ReDoS, path-to-regexp DoS, lodash code injection, brace-expansion, yaml stack overflow, postcss XSS, uuid bounds check" },
       { type: "improvement", text: "ADMIN_UIDS default includes both legacy and current owner UIDs for seamless admin access" },
       { type: "improvement", text: "Webhook remains as idempotent backup — safe to fire even if verify already credited coins" },
@@ -40,7 +72,6 @@ const VERSIONS: Version[] = [
   {
     version: "1.5.0",
     date: "May 2, 2026",
-    tag: "stable",
     summary: "Full UI rebrand to Flink Aroha — premium dark purple theme, new logo, Outfit font.",
     changes: [
       { type: "feature", text: "Brand renamed from 'Flink Arora' to 'Flink Aroha' across all surfaces" },

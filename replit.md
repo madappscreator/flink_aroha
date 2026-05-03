@@ -4,7 +4,7 @@
 
 A full-stack dating and video calling platform where men purchase coins and spend them on live HD video calls with women, who earn coins redeemable as real cash. Built on a pnpm monorepo with React+Vite frontend, Express 5 API, PostgreSQL+Drizzle ORM, Firebase Auth+Firestore, Supabase Realtime, and Agora RTC.
 
-**Current Version: 1.7.0** — See `/changelog` in the app for full version history.
+**Current Version: 1.8.0** — See `/changelog` in the app for full version history.
 
 ---
 
@@ -219,7 +219,7 @@ A full-stack dating and video calling platform where men purchase coins and spen
 | `users/{uid}/blocked` | Blocked user ID list |
 | `ratings/{callId}_{raterUid}` | Post-call rating records |
 | `reports` | User-submitted reports |
-| `processed_payments/{paymentId}` | Razorpay idempotency guard |
+| `processed_payments/{paymentId}` | Payment idempotency guard (PayPal capture IDs) |
 | `payment_issues/{paymentId}` | Failed payments / refunds / disputes |
 | `withdrawal_requests/{id}` | Mirrored withdrawal request data |
 

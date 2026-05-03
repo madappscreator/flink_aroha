@@ -506,4 +506,14 @@ router.post("/coins/capture", async (req, res): Promise<void> => {
   }
 });
 
+// ── GET /coins/paypal-client-id ───────────────────────────────────────────────
+// Returns the PayPal client ID for the JS SDK. The client ID is a public key
+// (safe to expose) — the secret never leaves the server.
+router.get("/coins/paypal-client-id", (_req, res) => {
+  res.json({
+    clientId: process.env.PAYPAL_CLIENT_ID ?? null,
+    mode:     process.env.PAYPAL_MODE ?? "live",
+  });
+});
+
 export default router;

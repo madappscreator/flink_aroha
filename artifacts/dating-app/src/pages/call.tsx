@@ -5,7 +5,6 @@ import {
   useEndCall,
   useGetMyProfile,
   useGetCoinPackages,
-  useCreateCoinOrder,
 } from "@workspace/api-client-react";
 import AgoraRTC, {
   IAgoraRTCClient,
@@ -14,12 +13,6 @@ import AgoraRTC, {
 } from "agora-rtc-sdk-ng";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import {
   PhoneOff,
   Video,
@@ -35,7 +28,7 @@ import { ENV } from "@/lib/env";
 import { useToast } from "@/hooks/use-toast";
 import { useCallSignaling } from "@/lib/incoming-call";
 import { resolvePhotoUrl } from "@/lib/photo-url";
-import { usePaypal } from "@/hooks/use-paypal";
+import { PayPalTopUpSheet } from "@/components/paypal-topup-sheet";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db as firestoreDb } from "@/lib/firebase";
 
@@ -45,8 +38,6 @@ export default function Call() {
   const { user } = useAuth();
   const { toast } = useToast();
   const { onCallDeclined } = useCallSignaling();
-  const { openCheckout } = usePaypal();
-
   // ── URL params (stable, parsed once on mount) ───────────────────────────
   const params = useRef<URLSearchParams>(new URLSearchParams(window.location.search));
   const token       = params.current.get("token") || "";
@@ -82,7 +73,6 @@ export default function Call() {
   const [showTopUpSheet, setShowTopUpSheet]     = useState(false);
   const [countdown, setCountdown]               = useState<number | null>(null);
   const [ranOutOfCoins, setRanOutOfCoins]        = useState(false);
-  const [processingPkg, setProcessingPkg]       = useState<string | null>(null);
 
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -92,7 +82,6 @@ export default function Call() {
     { query: { enabled: !!user?.uid, refetchInterval: 30_000, staleTime: 0 } }
   );
   const { data: packages } = useGetCoinPackages();
-  const createOrder = useCreateCoinOrder();
   const endCallMutation = useEndCall();
 
   // Capture initial balance the moment the call is joined
@@ -306,23 +295,10 @@ export default function Call() {
     }
   };
 
-  const handleTopUp = async (packageId: string) => {
-    if (!user) return;
-    setProcessingPkg(packageId);
-    try {
-      const order = await createOrder.mutateAsync({
-        data: { firebaseUid: user.uid, packageId },
-      });
-      await openCheckout(order.checkoutUrl, async () => {
-        await refetchProfile();
-        setShowTopUpSheet(false);
-        toast({ title: "Coins added!", description: "You're all set — keep calling." });
-      });
-    } catch {
-      toast({ title: "Payment failed", variant: "destructive" });
-    } finally {
-      setProcessingPkg(null);
-    }
+  const handleTopUpSuccess = async (coinsAdded: number, packageName: string) => {
+    setShowTopUpSheet(false);
+    await refetchProfile();
+    toast({ title: `+${coinsAdded} coins added!`, description: `${packageName} complete — keep calling.` });
   };
 
   const toggleMic = () => {
@@ -337,56 +313,50 @@ export default function Call() {
   const remainingSeconds = maxSeconds > 0 ? Math.max(0, maxSeconds - duration) : null;
   const resolvedPeerPhoto = peerPhoto ? resolvePhotoUrl(peerPhoto) : undefined;
 
-  // Quick top-up packages: cheapest 3
-  const topupPackages = packages
-    ? [...packages].sort((a, b) => a.priceUsd - b.priceUsd).slice(0, 3)
-    : [];
-
   // ── Ran-out screen ────────────────────────────────────────────────────────
   if (ranOutOfCoins) {
     return (
-      <div className="fixed inset-0 bg-black z-50 flex flex-col items-center justify-center p-8 gap-6 text-white">
-        <div className="text-center">
-          <div className="w-20 h-20 rounded-full bg-orange-500/20 flex items-center justify-center mx-auto mb-5">
-            <Coins className="w-10 h-10 text-orange-400" />
+      <>
+        <div className="fixed inset-0 bg-black z-50 flex flex-col items-center justify-center p-8 gap-6 text-white">
+          <div className="text-center">
+            <div className="w-20 h-20 rounded-full bg-orange-500/20 flex items-center justify-center mx-auto mb-5">
+              <Coins className="w-10 h-10 text-orange-400" />
+            </div>
+            <h2 className="text-2xl font-bold mb-2">Your coins ran out</h2>
+            <p className="text-white/60 text-sm">Top up to call {peerName || "again"}.</p>
           </div>
-          <h2 className="text-2xl font-bold mb-2">Your coins ran out</h2>
-          <p className="text-white/60 text-sm">Top up to call {peerName || "again"}.</p>
+
+          <Button
+            className="bg-orange-500 hover:bg-orange-600 text-white rounded-full px-8 h-12 text-base font-semibold gap-2 shadow-lg"
+            onClick={() => setShowTopUpSheet(true)}
+          >
+            <Zap className="w-4 h-4" />
+            Top Up with PayPal
+          </Button>
+
+          <Button
+            variant="ghost"
+            className="text-white/50 hover:text-white/80"
+            onClick={() => setLocation("/discover")}
+          >
+            Back to Discover
+          </Button>
         </div>
 
-        <div className="w-full max-w-sm space-y-3">
-          {topupPackages.map((pkg) => (
-            <button
-              key={pkg.id}
-              onClick={() => handleTopUp(pkg.id)}
-              disabled={!!processingPkg}
-              className="w-full flex items-center justify-between bg-white/10 hover:bg-white/20 transition-colors rounded-2xl px-5 py-4 border border-white/10"
-            >
-              <div className="text-left">
-                <p className="font-bold text-lg">{pkg.coins + pkg.bonusCoins} coins</p>
-                {pkg.bonusCoins > 0 && (
-                  <p className="text-xs text-orange-400">+{pkg.bonusCoins} bonus</p>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                {processingPkg === pkg.id ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-white/60" />
-                ) : (
-                  <span className="text-lg font-bold text-orange-400">${pkg.priceUsd.toFixed(2)}</span>
-                )}
-              </div>
-            </button>
-          ))}
-        </div>
-
-        <Button
-          variant="ghost"
-          className="text-white/50 hover:text-white/80"
-          onClick={() => setLocation("/discover")}
-        >
-          Back to Discover
-        </Button>
-      </div>
+        <PayPalTopUpSheet
+          open={showTopUpSheet}
+          onOpenChange={setShowTopUpSheet}
+          packages={packages ?? []}
+          callRate={callRate}
+          timeRemainingSeconds={null}
+          userId={user?.uid ?? ""}
+          onSuccess={async (coins, name) => {
+            setShowTopUpSheet(false);
+            await refetchProfile();
+            toast({ title: `+${coins} coins added!`, description: `${name} complete.` });
+          }}
+        />
+      </>
     );
   }
 
@@ -518,56 +488,16 @@ export default function Call() {
         </Button>
       </div>
 
-      {/* ── Quick Top Up bottom sheet ── */}
-      <Sheet open={showTopUpSheet} onOpenChange={setShowTopUpSheet}>
-        <SheetContent side="bottom" className="rounded-t-3xl pb-8">
-          <SheetHeader className="mb-5">
-            <SheetTitle className="flex items-center gap-2 text-xl">
-              <Zap className="w-5 h-5 text-orange-500" />
-              Quick Top Up
-            </SheetTitle>
-            {timeRemainingSeconds !== null && (
-              <p className="text-sm text-muted-foreground text-left">
-                {timeRemainingSeconds <= 0
-                  ? "Your balance has run out."
-                  : `You have ~${timeRemainingMins}m ${timeRemainingSeconds % 60}s left at current balance.`}
-              </p>
-            )}
-          </SheetHeader>
-
-          <div className="space-y-3">
-            {topupPackages.map((pkg) => (
-              <button
-                key={pkg.id}
-                onClick={() => handleTopUp(pkg.id)}
-                disabled={!!processingPkg}
-                className="w-full flex items-center justify-between bg-muted/50 hover:bg-muted transition-colors rounded-2xl px-5 py-4 border border-border"
-              >
-                <div className="text-left">
-                  <p className="font-bold text-lg">{pkg.coins} coins</p>
-                  {pkg.bonusCoins > 0 && (
-                    <p className="text-xs text-orange-500 font-medium">+{pkg.bonusCoins} bonus</p>
-                  )}
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    ≈ {Math.floor((pkg.coins + pkg.bonusCoins) / callRate)} more minutes
-                  </p>
-                </div>
-                <div className="text-right">
-                  {processingPkg === pkg.id ? (
-                    <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-                  ) : (
-                    <span className="text-xl font-bold text-orange-500">${pkg.priceUsd.toFixed(2)}</span>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-
-          <p className="text-xs text-muted-foreground text-center mt-5">
-            The call stays active while you top up.
-          </p>
-        </SheetContent>
-      </Sheet>
+      {/* ── In-call PayPal top-up sheet ── */}
+      <PayPalTopUpSheet
+        open={showTopUpSheet}
+        onOpenChange={setShowTopUpSheet}
+        packages={packages ?? []}
+        callRate={callRate}
+        timeRemainingSeconds={timeRemainingSeconds}
+        userId={user?.uid ?? ""}
+        onSuccess={handleTopUpSuccess}
+      />
     </div>
   );
 }

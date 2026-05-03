@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { RtcTokenBuilder, RtcRole } from "agora-token";
 import {
   db,
@@ -14,6 +14,7 @@ import {
   recordDeclinedPair,
   filterOutDeclinedPairs,
 } from "../lib/firestore-random-call";
+import { getBlockExclusionList } from "../lib/firestore-blocks";
 
 const router: IRouter = Router();
 
@@ -271,6 +272,9 @@ router.post("/random-call/match", async (req, res): Promise<void> => {
           .where(eq(userKycTable.status, "verified"))
       : null;
 
+  // Mutual block exclusion — fail-open on Firestore error
+  const blockedUids = await getBlockExclusionList(parsed.data.firebaseUid);
+
   const candidates = await db
     .select()
     .from(usersTable)
@@ -281,6 +285,9 @@ router.post("/random-call/match", async (req, res): Promise<void> => {
         ne(usersTable.firebaseUid, parsed.data.firebaseUid),
         kycVerifiedFemaleUids
           ? inArray(usersTable.firebaseUid, kycVerifiedFemaleUids)
+          : undefined,
+        blockedUids.length > 0
+          ? notInArray(usersTable.firebaseUid, blockedUids)
           : undefined
       )
     )

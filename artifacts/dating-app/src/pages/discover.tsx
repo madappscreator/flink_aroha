@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { resolvePhotoUrl } from "@/lib/photo-url";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect, useRef } from "react";
-import { getBlockedUserIds } from "@/lib/firestore";
+
 
 interface CooldownStatus {
   onCooldown: boolean;
@@ -35,17 +35,10 @@ export default function Discover() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
-
   // ── Cooldown state ──────────────────────────────────────────────────────
   const [cooldown, setCooldown] = useState<CooldownStatus>({ onCooldown: false });
   const [localSecondsLeft, setLocalSecondsLeft] = useState(0);
   const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    if (!user) return;
-    getBlockedUserIds(user.uid).then((ids) => setBlockedIds(new Set(ids)));
-  }, [user]);
 
   const { data: profile, isLoading: profileLoading, refetch: refetchProfile } = useGetMyProfile(
     { firebaseUid: user?.uid || "" },
@@ -111,7 +104,7 @@ export default function Discover() {
     { firebaseUid: user?.uid || "", page: 1, limit: 20 },
     { query: { enabled: !!user?.uid } }
   );
-  const users = rawUsers?.filter((u) => !blockedIds.has(u.firebaseUid));
+  const users = rawUsers;
 
   const { data: rewardStatus, refetch: refetchReward } = useGetDailyRewardStatus(
     { firebaseUid: user?.uid || "" },

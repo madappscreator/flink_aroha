@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ne } from "drizzle-orm";
+import { eq, and, ne, notInArray } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -14,6 +14,7 @@ import {
 } from "@workspace/api-zod";
 import { recordReferralSignup } from "../lib/firestore-referrals";
 import { updateFirestoreOnlineStatus } from "../lib/firestore-users";
+import { getBlockExclusionList } from "../lib/firestore-blocks";
 
 const router: IRouter = Router();
 
@@ -289,10 +290,21 @@ router.get("/discover", async (req, res): Promise<void> => {
   const myGender   = me?.gender ?? "male";
   const showGender = myGender === "female" ? "male" : "female";
 
+  // Fetch mutual block exclusion list (fail-open — empty array on any error)
+  const excludedUids = await getBlockExclusionList(firebaseUid);
+
   const users = await db
     .select()
     .from(usersTable)
-    .where(and(eq(usersTable.gender, showGender), ne(usersTable.firebaseUid, firebaseUid)))
+    .where(
+      and(
+        eq(usersTable.gender, showGender),
+        ne(usersTable.firebaseUid, firebaseUid),
+        excludedUids.length > 0
+          ? notInArray(usersTable.firebaseUid, excludedUids)
+          : undefined
+      )
+    )
     .limit(limitNum)
     .offset(offset);
 

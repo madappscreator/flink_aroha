@@ -28,7 +28,8 @@ A full-stack dating and video calling platform where men purchase coins and spen
 | `/profile/edit` | Edit profile info and photo | Yes |
 | `/profile/:uid` | View another user's profile | Yes |
 | `/wallet` | Coin balance + purchase packages (male users) | Yes |
-| `/earnings` | Host earnings + KYC + payout requests (female users) | Yes |
+| `/earnings` | Host earnings + KYC banner + payout requests (female users) | Yes |
+| `/kyc` | Multi-step KYC verification wizard (female users) | Yes |
 | `/messages` | Real-time chat inbox | Yes |
 | `/history` | Call history | Yes |
 | `/blocked-users` | Manage blocked accounts | Yes |
@@ -216,8 +217,9 @@ A full-stack dating and video calling platform where men purchase coins and spen
 | Tab | Functionality |
 |---|---|
 | **Users** | Search by name or email; view profiles; suspend (7-day ban); unsuspend |
+| **KYC** | Review Supabase KYC submissions — view PAN, DOB, address, bank details, document photos; approve or reject with reason |
 | **Reports** | View Firestore reports; mark reviewed; dismiss or take action |
-| **Withdrawals** | List pending KYC submissions; approve or reject KYC; list pending withdrawal requests; approve or reject payouts |
+| **Withdrawals** | List pending withdrawal requests; approve or reject payouts; shows bank details |
 | **Flagged Accounts** | Review auto-flagged low-rating female hosts; clear flag or suspend |
 | **Revenue** | Platform earnings chart — daily coin spend vs host payout breakdown |
 
@@ -230,58 +232,73 @@ A full-stack dating and video calling platform where men purchase coins and spen
 
 ## KYC & Host Onboarding Flow
 
-KYC (Know Your Customer) is required for all female hosts before they can receive payouts or appear in call matching. It is a **manual admin review** process — there is no automated third-party ID verification service.
+KYC (Know Your Customer) is required for all female hosts before they can receive payouts. It is a **manual admin review** process. Rich KYC data is stored in Supabase; a lightweight status mirror is kept in Postgres `user_kyc` for withdrawal gate checks.
 
-### What the Host Submits
+### Supabase Setup Required
 
-| Field | Required | Notes |
-|---|---|---|
-| Full legal name | Yes | Minimum 2 characters |
-| Country | Yes | Free-text country name |
-| Bank account number | Conditional | Required if no payout email |
-| SWIFT / BIC / payout info | Conditional | Required if using bank wire |
-| Payout email | Conditional | Alternative to bank wire (e.g. PayPal) |
+Run `kyc-setup.sql` (in project root) in Supabase SQL Editor, then create a **private** Storage bucket named `kyc-documents`.
 
-At least one valid payout route must be provided: **payout email** OR **bank account + SWIFT/BIC**.
+#### Supabase Tables
 
-### Submission Flow
+| Table | Purpose |
+|---|---|
+| `kyc_profiles` | Personal info: name, PAN, DOB, address, status |
+| `kyc_documents` | Document upload records (paths in Storage) |
+| `bank_accounts` | Bank account no., IFSC, UPI ID, verified flag |
 
-1. Female user completes signup and onboarding → automatically redirected to `/earnings`
-2. User fills in the KYC form on the Earnings page and submits
-3. `POST /api/kyc/submit` validates fields and inserts a row in `user_kyc` with `status = "pending"`
-4. KYC details mirrored to Firestore `users/{uid}.kyc` for real-time admin visibility
-5. Host sees a yellow "KYC pending" banner on their Discover page until reviewed
-6. If rejected: red banner shows the rejection reason; host can correct and resubmit (resets to `pending`)
-7. Verified hosts: appear in random/guest call matching; withdrawal button unlocks
+### Host KYC Wizard (`/kyc`) — 4 Steps
 
-### Admin Verification Process
+1. **Personal Info** — Full legal name, PAN number (validated `ABCDE1234F`), Date of Birth (18+ check)
+2. **Address** — Line 1, Line 2, City, State, Pincode (6-digit, validated)
+3. **Documents** — Upload PAN card photo + selfie; direct browser-to-Supabase Storage upload via signed URLs
+4. **Bank Details** — Account holder name, account number (with confirmation), IFSC (auto-fetches bank name via Razorpay IFSC API), UPI ID (optional)
 
-- Admin opens **Admin Dashboard → Withdrawals tab**
-- Pending KYC submissions listed with all submitted details
-- Admin clicks **Approve** or **Reject** (rejection requires a reason shown to the host)
-- Status transitions: `not_submitted → pending → verified | rejected`
-- Verification is manual — the admin checks the submitted name and banking details
+After all 4 steps are complete, host clicks "Submit for Review" → status set to `under_review`.
 
-### Recommended Verification Steps
+### Status Flow
 
-1. **Name check** — confirm the full name looks genuine (not a pseudonym or placeholder)
-2. **Payout validity** — confirm the bank account number or payout email is plausible and correctly formatted
-3. **Country match** — verify the country is consistent with the banking details provided
-4. **Profile review** — optionally cross-reference with the host's profile photo and display name
-5. **Approve or Reject** — if anything looks suspicious or incomplete, reject with a clear reason
+```
+not_started → incomplete → ready_to_submit → under_review → verified
+                                                          → rejected (can resubmit)
+```
+
+Postgres `user_kyc.status` is synced on each admin action (pending / verified / rejected) to gate withdrawals.
+
+### Admin KYC Tab
+
+- Lists all submissions with expandable rows showing all personal, address, bank data
+- **View document** buttons open signed 5-minute URLs to PAN card photo and selfie
+- **Approve** — sets Supabase `status = "verified"`, `bank_accounts.verified = true`, syncs Postgres
+- **Reject** — sets Supabase `status = "rejected"` with reason shown to host, syncs Postgres
 
 ### KYC Status Effects
 
-| Status | Can appear in calls? | Can withdraw? | Banner shown |
-|---|---|---|---|
-| `not_submitted` | No | No | Gradient "Submit KYC" prompt |
-| `pending` | No | No | Yellow "Under review" notice |
-| `verified` | Yes | Yes | None |
-| `rejected` | No | No | Red alert with rejection reason + resubmit button |
+| Status | Can withdraw? | Earnings banner |
+|---|---|---|
+| `not_started` / `incomplete` | No | Gradient "Start KYC" button linking to `/kyc` |
+| `under_review` / `pending` | No | Yellow "Under review" notice |
+| `verified` | Yes | Green shield |
+| `rejected` | No | Red alert with reason + "Resubmit" button |
 
 ### API Endpoints
-- `GET /api/kyc/status?firebaseUid=` — returns current KYC record (or empty shell if never submitted)
-- `POST /api/kyc/submit` — creates or updates KYC record; female users only; 409 if already pending or verified
+
+**V2 (Supabase-backed):**
+- `GET /api/kyc/v2/status?firebaseUid=` — full status (profile, bank, docs, overallStatus)
+- `POST /api/kyc/v2/profile` — upsert personal info + address; validates PAN, age 18+, pincode
+- `POST /api/kyc/v2/bank` — upsert bank details; validates IFSC format, 9-18 digit account no.
+- `POST /api/kyc/v2/document/upload-url` — creates Supabase Storage signed upload URL (5 min TTL)
+- `POST /api/kyc/v2/document/confirm` — records upload path in `kyc_documents`
+- `POST /api/kyc/v2/submit` — validates all sections complete, sets `under_review`, syncs Postgres
+
+**Legacy (Postgres-backed, kept for compat):**
+- `GET /api/kyc/status?firebaseUid=` — tries Supabase first, falls back to Postgres
+- `POST /api/kyc/submit` — writes to Postgres `user_kyc` directly
+
+**Admin:**
+- `GET /api/admin/kyc?adminUid=` — list all KYC submissions (joined bank + doc types + display names)
+- `GET /api/admin/kyc/:uid/documents?adminUid=` — signed download URLs per doc type
+- `PUT /api/admin/kyc/:uid/approve` — approve (verified + bank verified + Postgres sync)
+- `PUT /api/admin/kyc/:uid/reject` — reject with reason (Postgres sync)
 
 ---
 
@@ -387,6 +404,10 @@ service cloud.firestore {
 1. Create a project at https://supabase.com
 2. Run the SQL below in the SQL Editor
 3. Project Settings → API → copy URL, anon key, service role key
+
+### KYC Tables SQL
+
+Run `kyc-setup.sql` (project root) in Supabase SQL Editor. Also create a private bucket named `kyc-documents` in Supabase Storage.
 
 ### Messages Table SQL
 ```sql

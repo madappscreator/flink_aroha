@@ -96,7 +96,7 @@ export default function WithdrawalsTab({ adminUid }: { adminUid: string }) {
         <div className="text-xs text-muted-foreground">{w.firebaseUid.slice(0, 8)}…</div>
       </td>
       <td className="px-4 py-3 text-right font-mono text-sm">{w.coins.toLocaleString()}</td>
-      <td className="px-4 py-3 text-right font-mono text-sm">${parseFloat(w.amountUsd).toFixed(2)}</td>
+      <td className="px-4 py-3 text-right font-mono text-sm">₹{parseFloat(w.amountUsd).toFixed(2)}</td>
       <td className="px-4 py-3 text-xs text-muted-foreground">
         <div className="font-medium">{w.fullName || "—"}</div>
         {w.payoutEmail && <div>Payout: {w.payoutEmail}</div>}
@@ -184,7 +184,7 @@ export default function WithdrawalsTab({ adminUid }: { adminUid: string }) {
             <DialogTitle>Reject withdrawal</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Rejecting ${rejectTarget ? parseFloat(rejectTarget.amountUsd).toFixed(2) : ""} request
+            Rejecting ₹{rejectTarget ? parseFloat(rejectTarget.amountUsd).toFixed(2) : ""} request
             from <strong>{rejectTarget?.displayName}</strong>.
           </p>
           <Textarea
@@ -215,7 +215,7 @@ function TableHead() {
       <tr>
         <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">User</th>
         <th className="text-right px-4 py-3 font-medium text-muted-foreground text-sm">Coins</th>
-        <th className="text-right px-4 py-3 font-medium text-muted-foreground text-sm">Amount (USD)</th>
+        <th className="text-right px-4 py-3 font-medium text-muted-foreground text-sm">Amount (INR)</th>
         <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">Payout Details</th>
         <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">Date</th>
         <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">Status</th>

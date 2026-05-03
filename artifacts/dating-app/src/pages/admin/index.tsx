@@ -3,20 +3,22 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
 import { doc, getDoc } from "firebase/firestore";
 import { db as firestoreDb } from "@/lib/firebase";
-import { Loader2, Users, Flag, FileText, Banknote, TrendingUp, LogOut, Shield } from "lucide-react";
+import { Loader2, Users, Flag, FileText, Banknote, TrendingUp, LogOut, Shield, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UsersTab from "./users-tab";
 import ReportsTab from "./reports-tab";
 import WithdrawalsTab from "./withdrawals-tab";
 import FlaggedTab from "./flagged-tab";
 import RevenueTab from "./revenue-tab";
+import KycTab from "./kyc-tab";
 
 const TABS = [
-  { id: "users",       label: "Users",       icon: Users     },
-  { id: "reports",     label: "Reports",     icon: FileText  },
-  { id: "withdrawals", label: "Withdrawals", icon: Banknote  },
-  { id: "flagged",     label: "Flagged",     icon: Flag      },
-  { id: "revenue",     label: "Revenue",     icon: TrendingUp },
+  { id: "users",       label: "Users",       icon: Users      },
+  { id: "kyc",         label: "KYC",         icon: ShieldCheck },
+  { id: "reports",     label: "Reports",     icon: FileText   },
+  { id: "withdrawals", label: "Withdrawals", icon: Banknote   },
+  { id: "flagged",     label: "Flagged",     icon: Flag       },
+  { id: "revenue",     label: "Revenue",     icon: TrendingUp  },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -102,6 +104,7 @@ export default function AdminDashboard() {
       {/* Content */}
       <div className="flex-1 max-w-screen-2xl mx-auto w-full px-4 py-6">
         {activeTab === "users"       && <UsersTab       adminUid={uid} />}
+        {activeTab === "kyc"         && <KycTab         adminUid={uid} />}
         {activeTab === "reports"     && <ReportsTab     adminUid={uid} />}
         {activeTab === "withdrawals" && <WithdrawalsTab adminUid={uid} />}
         {activeTab === "flagged"     && <FlaggedTab     adminUid={uid} />}

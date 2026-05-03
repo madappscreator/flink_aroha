@@ -1,223 +1,393 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable, userKycTable } from "@workspace/db";
-import { SubmitKycBody, GetKycStatusQueryParams } from "@workspace/api-zod";
+import { getSupabaseClient, KYC_BUCKET } from "../lib/supabase";
 
 const router: IRouter = Router();
 
-const FS_PROJECT = process.env.FIREBASE_PROJECT_ID;
-const FS_KEY     = process.env.FIREBASE_API_KEY;
-const FS_BASE    = FS_PROJECT
-  ? `https://firestore.googleapis.com/v1/projects/${FS_PROJECT}/databases/(default)/documents`
-  : null;
+// ── Validation ────────────────────────────────────────────────────────────────
+const PAN_RE   = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const IFSC_RE  = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const ACCNO_RE = /^[0-9]{9,18}$/;
+const PIN_RE   = /^[1-9][0-9]{5}$/;
+const ALLOWED_DOC_TYPES = ["pan_card", "selfie", "address_proof"] as const;
 
-async function mirrorKycToFirestore(opts: {
-  uid: string;
-  status: string;
-  fullName: string;
-  countryCode: string;
-  bankAccountNumber: string;
-  payoutInfo: string;
-  payoutEmail: string | null;
+function ageFromDob(dob: string): number {
+  const d   = new Date(dob);
+  const now = new Date();
+  let age   = now.getFullYear() - d.getFullYear();
+  const m   = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+  return age;
+}
+
+// ── Sync KYC status back to Postgres (for withdrawal checks) ─────────────────
+async function syncToPostgres(opts: {
+  firebaseUid:   string;
+  fullName:      string;
+  panNumber:     string;
+  accountNumber: string;
+  ifscCode:      string;
+  upiId:         string;
+  status:        string;
+  rejectionReason?: string | null;
 }): Promise<void> {
-  if (!FS_BASE || !FS_KEY) return;
-
-  const url =
-    `${FS_BASE}/users/${opts.uid}` +
-    `?updateMask.fieldPaths=kyc&key=${FS_KEY}`;
-
-  await fetch(url, {
-    method:  "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      fields: {
-        kyc: {
-          mapValue: {
-            fields: {
-              status:            { stringValue: opts.status },
-              fullName:          { stringValue: opts.fullName },
-              countryCode:       { stringValue: opts.countryCode },
-              bankAccountNumber: { stringValue: opts.bankAccountNumber },
-              payoutInfo:        { stringValue: opts.payoutInfo },
-              payoutEmail:       { stringValue: opts.payoutEmail ?? "" },
-              submittedAt:       { timestampValue: new Date().toISOString() },
-            },
-          },
-        },
-      },
-    }),
-  }).catch(() => {}); // non-fatal mirror
-}
-
-function emptyKyc(firebaseUid: string) {
-  return {
-    firebaseUid,
-    submitted:         false,
-    status:            null,
-    fullName:          null,
-    countryCode:       null,
-    bankAccountNumber: null,
-    payoutInfo:        null,
-    payoutEmail:       null,
-    rejectionReason:   null,
-    createdAt:         null,
+  const vals = {
+    firebaseUid:       opts.firebaseUid,
+    fullName:          opts.fullName,
+    countryCode:       opts.panNumber,       // column: pan_number
+    bankAccountNumber: opts.accountNumber,
+    payoutInfo:        opts.ifscCode,        // column: ifsc_code
+    payoutEmail:       opts.upiId || null,   // column: upi_id
+    status:            opts.status,
+    rejectionReason:   opts.rejectionReason ?? null,
+    updatedAt:         new Date(),
   };
+  const [existing] = await db.select({ id: userKycTable.id })
+    .from(userKycTable)
+    .where(eq(userKycTable.firebaseUid, opts.firebaseUid));
+  if (existing) {
+    await db.update(userKycTable).set(vals).where(eq(userKycTable.firebaseUid, opts.firebaseUid));
+  } else {
+    await db.insert(userKycTable).values(vals);
+  }
 }
 
-// ── GET /kyc/status ───────────────────────────────────────────────────────────
+// ── Helper: overall status from parts ────────────────────────────────────────
+function computeOverallStatus(profile: Record<string, unknown> | null, bank: Record<string, unknown> | null, docs: Array<{ doc_type: string }>): string {
+  if (!profile) return "not_started";
+  const s = String(profile.status ?? "pending");
+  if (s === "verified" || s === "rejected" || s === "under_review") return s;
+  const hasPanCard = docs.some((d) => d.doc_type === "pan_card");
+  const hasSelfie  = docs.some((d) => d.doc_type === "selfie");
+  const hasBank    = !!bank;
+  return hasPanCard && hasSelfie && hasBank ? "ready_to_submit" : "incomplete";
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// LEGACY ENDPOINTS (kept for backward compat with generated hooks)
+// ══════════════════════════════════════════════════════════════════════════════
+
 router.get("/kyc/status", async (req, res): Promise<void> => {
-  const parsed = GetKycStatusQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
+  const uid = String(req.query.firebaseUid ?? "");
+  if (!uid) { res.status(400).json({ error: "firebaseUid required" }); return; }
+
+  // Try Supabase first
+  try {
+    const sb = getSupabaseClient();
+    const [profileRes, bankRes, docsRes] = await Promise.all([
+      sb.from("kyc_profiles").select("*").eq("firebase_uid", uid).maybeSingle(),
+      sb.from("bank_accounts").select("*").eq("firebase_uid", uid).maybeSingle(),
+      sb.from("kyc_documents").select("doc_type").eq("firebase_uid", uid),
+    ]);
+    if (profileRes.data) {
+      const p = profileRes.data as Record<string, unknown>;
+      const b = bankRes.data as Record<string, unknown> | null;
+      const docs = (docsRes.data ?? []) as Array<{ doc_type: string }>;
+      res.json({
+        firebaseUid:       uid,
+        submitted:         true,
+        status:            p.status,
+        fullName:          p.full_name,
+        countryCode:       p.pan_number,
+        bankAccountNumber: b?.account_number ?? null,
+        payoutInfo:        b?.ifsc_code ?? null,
+        payoutEmail:       b?.upi_id ?? null,
+        rejectionReason:   p.rejection_reason ?? null,
+        createdAt:         p.created_at,
+        docTypes:          docs.map((d) => d.doc_type),
+        bankVerified:      b?.verified ?? false,
+        overallStatus:     computeOverallStatus(p, b, docs),
+      });
+      return;
+    }
+  } catch {
+    // fall through to Postgres
   }
 
-  const { firebaseUid } = parsed.data;
-
-  const [kyc] = await db
-    .select()
-    .from(userKycTable)
-    .where(eq(userKycTable.firebaseUid, firebaseUid));
-
+  // Postgres fallback
+  const [kyc] = await db.select().from(userKycTable).where(eq(userKycTable.firebaseUid, uid));
   if (!kyc) {
-    res.json(emptyKyc(firebaseUid));
+    res.json({ firebaseUid: uid, submitted: false, status: null, fullName: null, countryCode: null, bankAccountNumber: null, payoutInfo: null, payoutEmail: null, rejectionReason: null, createdAt: null, overallStatus: "not_started" });
     return;
   }
-
   res.json({
-    firebaseUid:       kyc.firebaseUid,
-    submitted:         true,
-    status:            kyc.status,
-    fullName:          kyc.fullName,
-    countryCode:       kyc.countryCode,
+    firebaseUid:   kyc.firebaseUid,
+    submitted:     true,
+    status:        kyc.status,
+    fullName:      kyc.fullName,
+    countryCode:   kyc.countryCode,
     bankAccountNumber: kyc.bankAccountNumber,
-    payoutInfo:        kyc.payoutInfo,
-    payoutEmail:       kyc.payoutEmail,
-    rejectionReason:   kyc.rejectionReason,
-    createdAt:         kyc.createdAt.toISOString(),
+    payoutInfo:    kyc.payoutInfo,
+    payoutEmail:   kyc.payoutEmail,
+    rejectionReason: kyc.rejectionReason,
+    createdAt:     kyc.createdAt.toISOString(),
+    overallStatus: kyc.status ?? "not_started",
   });
 });
 
-// ── POST /kyc/submit ──────────────────────────────────────────────────────────
+// Legacy submit — still usable but new UI uses v2 endpoints
 router.post("/kyc/submit", async (req, res): Promise<void> => {
-  const parsed = SubmitKycBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
+  const { firebaseUid, fullName, countryCode, bankAccountNumber, payoutInfo, payoutEmail } = req.body as Record<string, string>;
+  if (!firebaseUid || !fullName) { res.status(400).json({ error: "Missing required fields" }); return; }
 
-  const { firebaseUid, fullName, countryCode, bankAccountNumber, payoutInfo, payoutEmail } =
-    parsed.data;
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.firebaseUid, firebaseUid));
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+  if (user.gender !== "female") { res.status(403).json({ error: "KYC is only required for host accounts" }); return; }
 
-  const [user] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.firebaseUid, firebaseUid));
+  const [existing] = await db.select().from(userKycTable).where(eq(userKycTable.firebaseUid, firebaseUid));
+  if (existing && existing.status === "verified") { res.status(409).json({ error: "Your KYC is already verified." }); return; }
 
-  if (!user) {
-    res.status(404).json({ error: "User not found" });
-    return;
-  }
-
-  if (user.gender !== "female") {
-    res.status(403).json({ error: "KYC is only required for host accounts" });
-    return;
-  }
-
-  const cleanFullName    = fullName.trim();
-  const cleanCountry     = (countryCode ?? "").trim();
-  const cleanBankAccount = (bankAccountNumber ?? "").trim();
-  const cleanPayoutInfo  = (payoutInfo ?? "").trim();
-  const cleanPayoutEmail = payoutEmail?.trim() || null;
-
-  if (cleanFullName.length < 2) {
-    res.status(400).json({ error: "Please enter your full legal name" });
-    return;
-  }
-
-  if (!cleanCountry) {
-    res.status(400).json({ error: "Please enter your country" });
-    return;
-  }
-
-  // Must have at least a payout email OR bank account + payout info (SWIFT/BIC)
-  const hasPayoutEmail = !!cleanPayoutEmail;
-  const hasBankWire    = !!(cleanBankAccount && cleanPayoutInfo);
-
-  if (!hasPayoutEmail && !hasBankWire) {
-    res.status(400).json({
-      error: "Please provide either a payout email or bank account details (account number + SWIFT/BIC code)",
-    });
-    return;
-  }
-
-  const [existing] = await db
-    .select()
-    .from(userKycTable)
-    .where(eq(userKycTable.firebaseUid, firebaseUid));
-
-  if (existing && existing.status !== "rejected") {
-    res.status(409).json({
-      error:
-        existing.status === "verified"
-          ? "Your KYC is already verified."
-          : "Your KYC is already submitted and pending review.",
-    });
-    return;
-  }
-
+  const vals = {
+    firebaseUid,
+    fullName:          fullName.trim(),
+    countryCode:       (countryCode ?? "").trim(),
+    bankAccountNumber: (bankAccountNumber ?? "").trim(),
+    payoutInfo:        (payoutInfo ?? "").trim(),
+    payoutEmail:       payoutEmail?.trim() || null,
+    status:            "pending" as const,
+    rejectionReason:   null,
+    updatedAt:         new Date(),
+  };
   let row;
   if (existing) {
-    [row] = await db
-      .update(userKycTable)
-      .set({
-        fullName:          cleanFullName,
-        countryCode:       cleanCountry,
-        bankAccountNumber: cleanBankAccount,
-        payoutInfo:        cleanPayoutInfo,
-        payoutEmail:       cleanPayoutEmail,
-        status:            "pending",
-        rejectionReason:   null,
-        updatedAt:         new Date(),
-      })
-      .where(eq(userKycTable.firebaseUid, firebaseUid))
-      .returning();
+    [row] = await db.update(userKycTable).set(vals).where(eq(userKycTable.firebaseUid, firebaseUid)).returning();
   } else {
-    [row] = await db
-      .insert(userKycTable)
-      .values({
-        firebaseUid,
-        fullName:          cleanFullName,
-        countryCode:       cleanCountry,
-        bankAccountNumber: cleanBankAccount,
-        payoutInfo:        cleanPayoutInfo,
-        payoutEmail:       cleanPayoutEmail,
-      })
-      .returning();
+    [row] = await db.insert(userKycTable).values(vals).returning();
+  }
+  res.json({ firebaseUid: row.firebaseUid, submitted: true, status: row.status, fullName: row.fullName, rejectionReason: row.rejectionReason, createdAt: row.createdAt.toISOString() });
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// V2 ENDPOINTS — Enhanced KYC with Supabase
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── GET /kyc/v2/status ────────────────────────────────────────────────────────
+router.get("/kyc/v2/status", async (req, res): Promise<void> => {
+  const uid = String(req.query.firebaseUid ?? "");
+  if (!uid) { res.status(400).json({ error: "firebaseUid required" }); return; }
+
+  try {
+    const sb = getSupabaseClient();
+    const [profileRes, bankRes, docsRes] = await Promise.all([
+      sb.from("kyc_profiles").select("*").eq("firebase_uid", uid).maybeSingle(),
+      sb.from("bank_accounts").select("*").eq("firebase_uid", uid).maybeSingle(),
+      sb.from("kyc_documents").select("id, doc_type, file_name, uploaded_at").eq("firebase_uid", uid),
+    ]);
+    const profile = profileRes.data as Record<string, unknown> | null;
+    const bank    = bankRes.data as Record<string, unknown> | null;
+    const docs    = (docsRes.data ?? []) as Array<{ doc_type: string; file_name: string; uploaded_at: string }>;
+
+    res.json({
+      profile,
+      bank,
+      docs,
+      overallStatus: computeOverallStatus(profile, bank, docs),
+    });
+  } catch (err) {
+    res.status(503).json({ error: "Supabase not available — please run the KYC setup SQL in your Supabase dashboard." });
+  }
+});
+
+// ── POST /kyc/v2/profile ──────────────────────────────────────────────────────
+router.post("/kyc/v2/profile", async (req, res): Promise<void> => {
+  const { firebaseUid, fullName, panNumber, dob, addressLine1, addressLine2, city, state, pincode } =
+    req.body as Record<string, string>;
+
+  if (!firebaseUid || !fullName || !panNumber || !dob || !addressLine1 || !city || !state || !pincode) {
+    res.status(400).json({ error: "All personal info fields are required" }); return;
   }
 
-  mirrorKycToFirestore({
-    uid:               firebaseUid,
-    status:            "pending",
-    fullName:          cleanFullName,
-    countryCode:       cleanCountry,
-    bankAccountNumber: cleanBankAccount,
-    payoutInfo:        cleanPayoutInfo,
-    payoutEmail:       cleanPayoutEmail,
-  });
+  const [user] = await db.select({ gender: usersTable.gender }).from(usersTable).where(eq(usersTable.firebaseUid, firebaseUid));
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+  if (user.gender !== "female") { res.status(403).json({ error: "KYC is only required for host accounts" }); return; }
 
-  res.json({
-    firebaseUid:       row.firebaseUid,
-    submitted:         true,
-    status:            row.status,
-    fullName:          row.fullName,
-    countryCode:       row.countryCode,
-    bankAccountNumber: row.bankAccountNumber,
-    payoutInfo:        row.payoutInfo,
-    payoutEmail:       row.payoutEmail,
-    rejectionReason:   row.rejectionReason,
-    createdAt:         row.createdAt.toISOString(),
-  });
+  const cleanPAN = panNumber.trim().toUpperCase();
+  if (!PAN_RE.test(cleanPAN)) { res.status(400).json({ error: "Invalid PAN format — must be like ABCDE1234F" }); return; }
+
+  const age = ageFromDob(dob);
+  if (isNaN(age) || age < 18) { res.status(400).json({ error: "You must be at least 18 years old" }); return; }
+
+  if (!PIN_RE.test(pincode.trim())) { res.status(400).json({ error: "Invalid pincode — must be 6 digits" }); return; }
+
+  try {
+    const sb = getSupabaseClient();
+    const { data: existing } = await sb.from("kyc_profiles").select("status").eq("firebase_uid", firebaseUid).maybeSingle();
+
+    if (existing) {
+      if ((existing as Record<string, unknown>).status === "verified")     { res.status(409).json({ error: "KYC already verified" }); return; }
+      if ((existing as Record<string, unknown>).status === "under_review") { res.status(409).json({ error: "KYC already under review — wait for admin decision" }); return; }
+    }
+
+    const now  = new Date().toISOString();
+    const data = {
+      firebase_uid:  firebaseUid,
+      full_name:     fullName.trim(),
+      pan_number:    cleanPAN,
+      dob,
+      address_line1: addressLine1.trim(),
+      address_line2: (addressLine2 ?? "").trim(),
+      city:          city.trim(),
+      state:         state.trim(),
+      pincode:       pincode.trim(),
+      status:        "pending",
+      updated_at:    now,
+    };
+
+    if (existing) {
+      await sb.from("kyc_profiles").update({ ...data, rejection_reason: null }).eq("firebase_uid", firebaseUid);
+    } else {
+      await sb.from("kyc_profiles").insert({ ...data, submitted_at: now, created_at: now });
+    }
+
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: "Failed to save personal info" });
+  }
+});
+
+// ── POST /kyc/v2/bank ─────────────────────────────────────────────────────────
+router.post("/kyc/v2/bank", async (req, res): Promise<void> => {
+  const { firebaseUid, accountHolderName, accountNumber, confirmAccountNumber, ifscCode, bankName, upiId } =
+    req.body as Record<string, string>;
+
+  if (!firebaseUid || !accountHolderName || !accountNumber || !ifscCode) {
+    res.status(400).json({ error: "Account holder name, account number, and IFSC are required" }); return;
+  }
+
+  const cleanIFSC  = ifscCode.trim().toUpperCase();
+  const cleanAccNo = accountNumber.replace(/\s/g, "");
+
+  if (!IFSC_RE.test(cleanIFSC)) { res.status(400).json({ error: "Invalid IFSC code (e.g. SBIN0001234)" }); return; }
+  if (!ACCNO_RE.test(cleanAccNo)) { res.status(400).json({ error: "Account number must be 9–18 digits" }); return; }
+  if (confirmAccountNumber && confirmAccountNumber.replace(/\s/g, "") !== cleanAccNo) {
+    res.status(400).json({ error: "Account numbers do not match" }); return;
+  }
+
+  try {
+    const sb = getSupabaseClient();
+    const { data: profile } = await sb.from("kyc_profiles").select("status").eq("firebase_uid", firebaseUid).maybeSingle();
+    if (!profile) { res.status(400).json({ error: "Complete your personal info first" }); return; }
+    if ((profile as Record<string, unknown>).status === "verified") { res.status(409).json({ error: "KYC already verified" }); return; }
+
+    const now      = new Date().toISOString();
+    const bankData = {
+      firebase_uid:        firebaseUid,
+      account_holder_name: accountHolderName.trim(),
+      account_number:      cleanAccNo,
+      ifsc_code:           cleanIFSC,
+      bank_name:           (bankName ?? "").trim(),
+      upi_id:              (upiId ?? "").trim(),
+      updated_at:          now,
+    };
+
+    const { data: existing } = await sb.from("bank_accounts").select("id").eq("firebase_uid", firebaseUid).maybeSingle();
+    if (existing) {
+      await sb.from("bank_accounts").update(bankData).eq("firebase_uid", firebaseUid);
+    } else {
+      await sb.from("bank_accounts").insert({ ...bankData, created_at: now });
+    }
+
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: "Failed to save bank details" });
+  }
+});
+
+// ── POST /kyc/v2/document/upload-url ─────────────────────────────────────────
+router.post("/kyc/v2/document/upload-url", async (req, res): Promise<void> => {
+  const { firebaseUid, docType, fileName } = req.body as Record<string, string>;
+
+  if (!firebaseUid || !docType) { res.status(400).json({ error: "firebaseUid and docType required" }); return; }
+  if (!(ALLOWED_DOC_TYPES as readonly string[]).includes(docType)) {
+    res.status(400).json({ error: `docType must be one of: ${ALLOWED_DOC_TYPES.join(", ")}` }); return;
+  }
+
+  const ext  = (fileName ?? "file").split(".").pop()?.toLowerCase() ?? "jpg";
+  const path = `${firebaseUid}/${docType}_${Date.now()}.${ext}`;
+
+  try {
+    const sb = getSupabaseClient();
+    const { data, error } = await sb.storage.from(KYC_BUCKET).createSignedUploadUrl(path);
+    if (error || !data) { res.status(500).json({ error: "Failed to create upload URL — ensure the kyc-documents bucket exists in Supabase Storage" }); return; }
+    res.json({ signedUrl: data.signedUrl, path, token: data.token });
+  } catch {
+    res.status(500).json({ error: "Storage unavailable" });
+  }
+});
+
+// ── POST /kyc/v2/document/confirm ─────────────────────────────────────────────
+router.post("/kyc/v2/document/confirm", async (req, res): Promise<void> => {
+  const { firebaseUid, docType, storagePath, fileName, mimeType } = req.body as Record<string, string>;
+
+  if (!firebaseUid || !docType || !storagePath) {
+    res.status(400).json({ error: "firebaseUid, docType and storagePath required" }); return;
+  }
+
+  try {
+    const sb = getSupabaseClient();
+    // Replace any existing doc of same type
+    await sb.from("kyc_documents").delete().eq("firebase_uid", firebaseUid).eq("doc_type", docType);
+    await sb.from("kyc_documents").insert({
+      firebase_uid: firebaseUid,
+      doc_type:     docType,
+      storage_path: storagePath,
+      file_name:    fileName ?? null,
+      mime_type:    mimeType ?? null,
+      uploaded_at:  new Date().toISOString(),
+    });
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: "Failed to record document" });
+  }
+});
+
+// ── POST /kyc/v2/submit ───────────────────────────────────────────────────────
+// Final step — marks KYC as under_review after all sections completed
+router.post("/kyc/v2/submit", async (req, res): Promise<void> => {
+  const { firebaseUid } = req.body as Record<string, string>;
+  if (!firebaseUid) { res.status(400).json({ error: "firebaseUid required" }); return; }
+
+  try {
+    const sb = getSupabaseClient();
+    const [profileRes, bankRes, docsRes] = await Promise.all([
+      sb.from("kyc_profiles").select("*").eq("firebase_uid", firebaseUid).maybeSingle(),
+      sb.from("bank_accounts").select("*").eq("firebase_uid", firebaseUid).maybeSingle(),
+      sb.from("kyc_documents").select("doc_type").eq("firebase_uid", firebaseUid),
+    ]);
+
+    const profile = profileRes.data as Record<string, unknown> | null;
+    const bank    = bankRes.data as Record<string, unknown> | null;
+    const docs    = (docsRes.data ?? []) as Array<{ doc_type: string }>;
+
+    if (!profile)                                     { res.status(400).json({ error: "Personal info not submitted" }); return; }
+    if (!bank)                                        { res.status(400).json({ error: "Bank details not submitted" }); return; }
+    if (!docs.some((d) => d.doc_type === "pan_card")) { res.status(400).json({ error: "PAN card photo not uploaded" }); return; }
+    if (!docs.some((d) => d.doc_type === "selfie"))   { res.status(400).json({ error: "Selfie not uploaded" }); return; }
+
+    const status = profile.status as string;
+    if (status === "verified")     { res.status(409).json({ error: "Already verified" }); return; }
+    if (status === "under_review") { res.status(409).json({ error: "Already under review" }); return; }
+
+    const now = new Date().toISOString();
+    await sb.from("kyc_profiles").update({ status: "under_review", submitted_at: now, updated_at: now })
+      .eq("firebase_uid", firebaseUid);
+
+    // Sync to Postgres so withdrawal checks show pending
+    await syncToPostgres({
+      firebaseUid,
+      fullName:      String(profile.full_name ?? ""),
+      panNumber:     String(profile.pan_number ?? ""),
+      accountNumber: String(bank.account_number ?? ""),
+      ifscCode:      String(bank.ifsc_code ?? ""),
+      upiId:         String(bank.upi_id ?? ""),
+      status:        "pending",
+    }).catch(() => {});
+
+    res.json({ ok: true, status: "under_review" });
+  } catch {
+    res.status(500).json({ error: "Failed to submit KYC for review" });
+  }
 });
 
 export default router;

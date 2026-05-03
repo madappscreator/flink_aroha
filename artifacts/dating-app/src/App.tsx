@@ -37,6 +37,7 @@ import HelpSupport from "@/pages/help-support";
 import GuestCall from "@/pages/guest-call";
 import PrivacyPolicy from "@/pages/privacy-policy";
 import TermsPage from "@/pages/terms";
+import KycPage from "@/pages/kyc";
 
 const queryClient = new QueryClient();
 
@@ -59,6 +60,7 @@ function Router() {
       <Route path="/call/:channelName" component={Call} />
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/rate-call" component={RateCall} />
+      <Route path="/kyc" component={KycPage} />
 
       {/* All layout pages — catch-all */}
       <Route>

@@ -3,13 +3,13 @@ import {
   useGetEarningsSummary,
   useRequestWithdrawal,
   useGetKycStatus,
-  useSubmitKyc,
   useGetMyProfile,
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
+import { useLocation } from "wouter";
 import {
   Flame,
   IndianRupee,
@@ -20,6 +20,7 @@ import {
   ShieldAlert,
   ShieldQuestion,
   CalendarClock,
+  ArrowRight,
 } from "lucide-react";
 import {
   Dialog,
@@ -58,29 +59,21 @@ function formatCountdown(until: Date): string {
 export default function Earnings() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [withdrawalAmount, setWithdrawalAmount] = useState("");
   const [withdrawDialogOpen, setWithdrawDialogOpen] = useState(false);
-  const [kycDialogOpen, setKycDialogOpen] = useState(false);
-  const [kycForm, setKycForm] = useState({
-    fullName:          "",
-    countryCode:       "",
-    bankAccountNumber: "",
-    payoutInfo:        "",
-    payoutEmail:       "",
-  });
 
   const { data: summary, isLoading, refetch } = useGetEarningsSummary(
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid } }
   );
 
-  const { data: kyc, refetch: refetchKyc } = useGetKycStatus(
+  const { data: kyc } = useGetKycStatus(
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid } }
   );
 
   const requestWithdrawal = useRequestWithdrawal();
-  const submitKyc         = useSubmitKyc();
 
   const { data: profile } = useGetMyProfile(
     { firebaseUid: user?.uid || "" },
@@ -88,7 +81,7 @@ export default function Earnings() {
   );
   const acceptGuestCalls = profile?.acceptGuestCalls ?? true;
 
-  const rate     = (summary as any)?.coinToInrRate ?? 0.50;
+  const rate     = (summary as unknown as Record<string, number>)?.coinToInrRate ?? 0.50;
   const minCoins = summary?.minimumCoinsRequired ?? 500;
   const minInr   = (minCoins * rate).toFixed(2);
 
@@ -136,57 +129,6 @@ export default function Earnings() {
     }
   };
 
-  const handleSubmitKyc = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-
-    const hasPayoutEmail = !!kycForm.payoutEmail.trim();
-    const hasBankWire    = !!(kycForm.bankAccountNumber.trim() && kycForm.payoutInfo.trim());
-
-    if (!hasPayoutEmail && !hasBankWire) {
-      toast({
-        title:       "Payout method required",
-        description: "Please provide a payout email OR bank account + SWIFT/BIC code.",
-        variant:     "destructive",
-      });
-      return;
-    }
-
-    try {
-      await submitKyc.mutateAsync({
-        data: {
-          firebaseUid:       user.uid,
-          fullName:          kycForm.fullName,
-          countryCode:       kycForm.countryCode,
-          bankAccountNumber: kycForm.bankAccountNumber || null,
-          payoutInfo:        kycForm.payoutInfo || null,
-          payoutEmail:       kycForm.payoutEmail || null,
-        },
-      });
-      toast({ title: "KYC submitted", description: "We'll review your details and notify you once verified." });
-      setKycDialogOpen(false);
-      refetchKyc();
-      refetch();
-    } catch (error: unknown) {
-      const e = error as { response?: { data?: { error?: string } }; message?: string };
-      const msg = e?.response?.data?.error || e?.message || "Failed to submit KYC";
-      toast({ title: msg, variant: "destructive" });
-    }
-  };
-
-  const openKycDialog = () => {
-    if (kyc?.submitted) {
-      setKycForm({
-        fullName:          kyc.fullName          ?? "",
-        countryCode:       (kyc as any).countryCode       ?? "",
-        bankAccountNumber: kyc.bankAccountNumber ?? "",
-        payoutInfo:        (kyc as any).payoutInfo        ?? "",
-        payoutEmail:       (kyc as any).payoutEmail       ?? "",
-      });
-    }
-    setKycDialogOpen(true);
-  };
-
   if (isLoading) {
     return (
       <div className="p-6 space-y-6">
@@ -199,60 +141,67 @@ export default function Earnings() {
     );
   }
 
-  const kycStatus  = summary?.kycStatus ?? null;
-  const kycCanEdit = !kycStatus || kycStatus === "rejected";
+  const kycStatus = (summary as unknown as Record<string, unknown>)?.kycStatus as string | null ?? null;
+  const overallStatus = (kyc as unknown as Record<string, unknown>)?.overallStatus as string | null ?? kycStatus;
 
+  // ── KYC Banner ──────────────────────────────────────────────────────────────
   let kycBanner: React.ReactNode = null;
-  if (kycStatus === "verified") {
+
+  if (overallStatus === "verified") {
     kycBanner = (
       <Card className="border-green-500/30 bg-green-500/5">
         <CardContent className="p-4 flex items-center gap-3">
-          <ShieldCheck className="w-5 h-5 text-green-600" />
+          <ShieldCheck className="w-5 h-5 text-green-600 shrink-0" />
           <div className="flex-1">
             <p className="font-medium text-sm">KYC Verified</p>
-            <p className="text-xs text-muted-foreground">Your payout details are verified. You can request withdrawals.</p>
+            <p className="text-xs text-muted-foreground">Your identity and bank details are verified. You can request payouts.</p>
           </div>
         </CardContent>
       </Card>
     );
-  } else if (kycStatus === "pending") {
+  } else if (overallStatus === "under_review" || overallStatus === "pending") {
     kycBanner = (
       <Card className="border-yellow-500/30 bg-yellow-500/5">
         <CardContent className="p-4 flex items-center gap-3">
-          <ShieldQuestion className="w-5 h-5 text-yellow-600" />
+          <ShieldQuestion className="w-5 h-5 text-yellow-600 shrink-0" />
           <div className="flex-1">
             <p className="font-medium text-sm">KYC Under Review</p>
-            <p className="text-xs text-muted-foreground">Our team is reviewing your KYC. Withdrawals unlock once approved.</p>
+            <p className="text-xs text-muted-foreground">Our team is reviewing your submission. This takes 1–3 business days. Withdrawals unlock once approved.</p>
           </div>
         </CardContent>
       </Card>
     );
-  } else if (kycStatus === "rejected") {
+  } else if (overallStatus === "rejected") {
     kycBanner = (
       <Card className="border-destructive/40 bg-destructive/5">
         <CardContent className="p-4 flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-destructive mt-0.5" />
+          <ShieldAlert className="w-5 h-5 text-destructive mt-0.5 shrink-0" />
           <div className="flex-1">
             <p className="font-medium text-sm">KYC Rejected</p>
             <p className="text-xs text-muted-foreground mb-3">
-              {kyc?.rejectionReason || "Please review your details and resubmit."}
+              {(kyc as unknown as Record<string, unknown>)?.rejectionReason as string || "Please review the reason and resubmit your KYC."}
             </p>
-            <Button size="sm" variant="outline" onClick={openKycDialog}>Resubmit KYC</Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => navigate("/kyc")}>
+              Resubmit KYC <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
           </div>
         </CardContent>
       </Card>
     );
   } else {
+    // not_started or incomplete
     kycBanner = (
       <Card className="border-primary/30 bg-primary/5">
         <CardContent className="p-4 flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-primary mt-0.5" />
+          <ShieldAlert className="w-5 h-5 text-primary mt-0.5 shrink-0" />
           <div className="flex-1">
-            <p className="font-medium text-sm">Complete KYC to withdraw</p>
+            <p className="font-medium text-sm">Complete KYC to withdraw earnings</p>
             <p className="text-xs text-muted-foreground mb-3">
-              We need to verify your identity and payout details before you can receive payouts.
+              Verify your identity (PAN card), address, and bank account to unlock payouts. Takes only a few minutes.
             </p>
-            <Button size="sm" onClick={openKycDialog}>Submit KYC</Button>
+            <Button size="sm" className="gap-1.5" onClick={() => navigate("/kyc")}>
+              Start KYC Verification <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -361,8 +310,7 @@ export default function Earnings() {
                   </p>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-                  Payout will be sent via your registered payout account from KYC.
-                  Coins are deducted from your balance only after the request is approved.
+                  Payout will be sent to your verified bank account. Coins are deducted only after the request is approved.
                 </div>
                 <Button type="submit" className="w-full rounded-full" disabled={requestWithdrawal.isPending}>
                   {requestWithdrawal.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
@@ -404,7 +352,7 @@ export default function Earnings() {
                     <div>
                       <p className="font-medium">
                         {req.coins} coins&nbsp;
-                        <span className="text-muted-foreground font-normal">(₹{(req as any).amountInr?.toFixed(2) ?? "—"})</span>
+                        <span className="text-muted-foreground font-normal">(₹{(req as unknown as Record<string, number>)?.amountInr?.toFixed(2) ?? "—"})</span>
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {format(new Date(req.createdAt), "MMM d, yyyy")}
@@ -426,84 +374,6 @@ export default function Earnings() {
           </CardContent>
         </Card>
       </div>
-
-      {/* KYC Dialog */}
-      <Dialog open={kycDialogOpen} onOpenChange={setKycDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{kyc?.submitted ? "Update KYC Details" : "Submit KYC"}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmitKyc} className="space-y-4 mt-4">
-            <div className="space-y-2">
-              <Label>Full Legal Name</Label>
-              <Input
-                value={kycForm.fullName}
-                onChange={(e) => setKycForm({ ...kycForm, fullName: e.target.value })}
-                placeholder="e.g. Jane Smith"
-                required
-                disabled={!kycCanEdit}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Country</Label>
-              <Input
-                value={kycForm.countryCode}
-                onChange={(e) => setKycForm({ ...kycForm, countryCode: e.target.value })}
-                placeholder="e.g. United States, Philippines, India…"
-                required
-                disabled={!kycCanEdit}
-              />
-            </div>
-
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide pt-1">
-              Payout Method — provide at least one
-            </p>
-
-            <div className="space-y-2">
-              <Label>Payout Email</Label>
-              <Input
-                value={kycForm.payoutEmail}
-                onChange={(e) => setKycForm({ ...kycForm, payoutEmail: e.target.value })}
-                placeholder="your-payout@email.com"
-                type="email"
-                disabled={!kycCanEdit}
-              />
-            </div>
-
-            <p className="text-xs text-center text-muted-foreground">— or bank wire —</p>
-
-            <div className="space-y-2">
-              <Label>Bank Account Number / IBAN</Label>
-              <Input
-                value={kycForm.bankAccountNumber}
-                onChange={(e) => setKycForm({ ...kycForm, bankAccountNumber: e.target.value })}
-                placeholder="Account number or IBAN"
-                disabled={!kycCanEdit}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>SWIFT / BIC Code</Label>
-              <Input
-                value={kycForm.payoutInfo}
-                onChange={(e) => setKycForm({ ...kycForm, payoutInfo: e.target.value.toUpperCase() })}
-                placeholder="e.g. CHASUS33"
-                disabled={!kycCanEdit}
-              />
-            </div>
-
-            {kycCanEdit ? (
-              <Button type="submit" className="w-full rounded-full" disabled={submitKyc.isPending}>
-                {submitKyc.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                {kyc?.status === "rejected" ? "Resubmit KYC" : "Submit KYC"}
-              </Button>
-            ) : (
-              <p className="text-xs text-center text-muted-foreground">
-                Your KYC is currently {kycStatus}. You can resubmit only if it is rejected.
-              </p>
-            )}
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

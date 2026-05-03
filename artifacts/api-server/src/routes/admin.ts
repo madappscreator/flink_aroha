@@ -10,6 +10,7 @@ import {
   giftSendsTable,
   userKycTable,
 } from "@workspace/db";
+import { getSupabaseClient } from "../lib/supabase";
 
 const router: IRouter = Router();
 
@@ -451,4 +452,193 @@ router.get("/admin/revenue", requireAdmin, async (req, res): Promise<void> => {
   });
 });
 
+// ══════════════════════════════════════════════════════════════════════════════
+// KYC ADMIN ENDPOINTS
+// ══════════════════════════════════════════════════════════════════════════════
+
+// GET /admin/kyc — list all KYC profiles with joined bank + doc info
+router.get("/admin/kyc", requireAdmin, async (req, res): Promise<void> => {
+  try {
+    const sb = getSupabaseClient();
+
+    // Fetch all KYC profiles
+    const { data: profiles, error } = await sb
+      .from("kyc_profiles")
+      .select("*")
+      .order("submitted_at", { ascending: false });
+
+    if (error) { res.status(500).json({ error: error.message }); return; }
+
+    const profiles_ = profiles as Array<Record<string, unknown>>;
+    const uids = profiles_.map((p) => p.firebase_uid as string);
+
+    // Fetch bank accounts and docs in parallel
+    const [banksRes, docsRes] = await Promise.all([
+      sb.from("bank_accounts").select("*").in("firebase_uid", uids.length ? uids : [""]),
+      sb.from("kyc_documents").select("firebase_uid, doc_type").in("firebase_uid", uids.length ? uids : [""]),
+    ]);
+
+    const bankMap: Record<string, Record<string, unknown>> = {};
+    for (const b of (banksRes.data ?? []) as Array<Record<string, unknown>>) {
+      bankMap[b.firebase_uid as string] = b;
+    }
+
+    const docMap: Record<string, string[]> = {};
+    for (const d of (docsRes.data ?? []) as Array<{ firebase_uid: string; doc_type: string }>) {
+      if (!docMap[d.firebase_uid]) docMap[d.firebase_uid] = [];
+      docMap[d.firebase_uid].push(d.doc_type);
+    }
+
+    // Enrich with Postgres display names
+    let nameMap: Record<string, { displayName: string | null; email: string | null }> = {};
+    if (uids.length) {
+      const pgUsers = await db
+        .select({ firebaseUid: usersTable.firebaseUid, displayName: usersTable.displayName, email: usersTable.email })
+        .from(usersTable)
+        .where(inArray(usersTable.firebaseUid, uids));
+      nameMap = Object.fromEntries(pgUsers.map((u) => [u.firebaseUid, { displayName: u.displayName, email: u.email }]));
+    }
+
+    res.json(
+      profiles_.map((p) => {
+        const uid  = p.firebase_uid as string;
+        const bank = bankMap[uid] ?? {};
+        return {
+          ...p,
+          display_name:     nameMap[uid]?.displayName ?? null,
+          email:            nameMap[uid]?.email ?? null,
+          account_number:   bank.account_number ?? null,
+          ifsc_code:        bank.ifsc_code ?? null,
+          bank_name:        bank.bank_name ?? null,
+          upi_id:           bank.upi_id ?? null,
+          account_holder:   bank.account_holder_name ?? null,
+          doc_types:        docMap[uid] ?? [],
+        };
+      })
+    );
+  } catch (err) {
+    res.status(503).json({ error: "Supabase unavailable — please run the KYC setup SQL first." });
+  }
+});
+
+// GET /admin/kyc/:uid/documents — signed download URLs for all doc types
+router.get("/admin/kyc/:uid/documents", requireAdmin, async (req, res): Promise<void> => {
+  const uid = String(req.params.uid);
+  try {
+    const sb = getSupabaseClient();
+    const { data: docs } = await sb
+      .from("kyc_documents")
+      .select("doc_type, storage_path")
+      .eq("firebase_uid", uid);
+
+    const urls: Record<string, string> = {};
+    for (const doc of (docs ?? []) as Array<{ doc_type: string; storage_path: string }>) {
+      const { data } = await sb.storage.from("kyc-documents").createSignedUrl(doc.storage_path, 300); // 5 min TTL
+      if (data?.signedUrl) urls[doc.doc_type] = data.signedUrl;
+    }
+    res.json(urls);
+  } catch {
+    res.status(503).json({ error: "Supabase unavailable" });
+  }
+});
+
+// PUT /admin/kyc/:uid/approve — approve KYC + mark bank verified, sync to Postgres
+router.put("/admin/kyc/:uid/approve", requireAdmin, async (req, res): Promise<void> => {
+  const uid      = String(req.params.uid);
+  const adminUid = String(req.body?.adminUid ?? "");
+
+  try {
+    const sb  = getSupabaseClient();
+    const now = new Date().toISOString();
+
+    // Fetch profile + bank for Postgres sync
+    const [profileRes, bankRes] = await Promise.all([
+      sb.from("kyc_profiles").select("*").eq("firebase_uid", uid).maybeSingle(),
+      sb.from("bank_accounts").select("*").eq("firebase_uid", uid).maybeSingle(),
+    ]);
+    const profile = profileRes.data as Record<string, unknown> | null;
+    const bank    = bankRes.data as Record<string, unknown> | null;
+
+    if (!profile) { res.status(404).json({ error: "KYC profile not found" }); return; }
+
+    // Update Supabase
+    await Promise.all([
+      sb.from("kyc_profiles").update({ status: "verified", reviewed_at: now, reviewed_by: adminUid, updated_at: now, rejection_reason: null })
+        .eq("firebase_uid", uid),
+      sb.from("bank_accounts").update({ verified: true, verified_at: now })
+        .eq("firebase_uid", uid),
+    ]);
+
+    // Sync to Postgres user_kyc
+    const pgVals = {
+      firebaseUid:       uid,
+      fullName:          String(profile.full_name ?? ""),
+      countryCode:       String(profile.pan_number ?? ""),
+      bankAccountNumber: String(bank?.account_number ?? ""),
+      payoutInfo:        String(bank?.ifsc_code ?? ""),
+      payoutEmail:       bank?.upi_id ? String(bank.upi_id) : null,
+      status:            "verified" as const,
+      rejectionReason:   null,
+      updatedAt:         new Date(),
+    };
+    const [existingKyc] = await db.select({ id: userKycTable.id }).from(userKycTable).where(eq(userKycTable.firebaseUid, uid));
+    if (existingKyc) {
+      await db.update(userKycTable).set(pgVals).where(eq(userKycTable.firebaseUid, uid));
+    } else {
+      await db.insert(userKycTable).values(pgVals);
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Failed";
+    res.status(500).json({ error: msg });
+  }
+});
+
+// PUT /admin/kyc/:uid/reject — reject KYC with reason, sync to Postgres
+router.put("/admin/kyc/:uid/reject", requireAdmin, async (req, res): Promise<void> => {
+  const uid      = String(req.params.uid);
+  const reason   = String(req.body?.reason ?? "Rejected by admin");
+  const adminUid = String(req.body?.adminUid ?? "");
+
+  try {
+    const sb  = getSupabaseClient();
+    const now = new Date().toISOString();
+
+    const { data: profile } = await sb.from("kyc_profiles").select("full_name, pan_number").eq("firebase_uid", uid).maybeSingle();
+    if (!profile) { res.status(404).json({ error: "KYC profile not found" }); return; }
+
+    await sb.from("kyc_profiles").update({
+      status: "rejected", rejection_reason: reason,
+      reviewed_at: now, reviewed_by: adminUid, updated_at: now,
+    }).eq("firebase_uid", uid);
+
+    const p = profile as Record<string, unknown>;
+    // Sync to Postgres
+    const pgVals = {
+      firebaseUid:       uid,
+      fullName:          String(p.full_name ?? ""),
+      countryCode:       String(p.pan_number ?? ""),
+      bankAccountNumber: "",
+      payoutInfo:        "",
+      payoutEmail:       null,
+      status:            "rejected" as const,
+      rejectionReason:   reason,
+      updatedAt:         new Date(),
+    };
+    const [existingKyc] = await db.select({ id: userKycTable.id }).from(userKycTable).where(eq(userKycTable.firebaseUid, uid));
+    if (existingKyc) {
+      await db.update(userKycTable).set(pgVals).where(eq(userKycTable.firebaseUid, uid));
+    } else {
+      await db.insert(userKycTable).values(pgVals);
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Failed";
+    res.status(500).json({ error: msg });
+  }
+});
+
 export default router;
+

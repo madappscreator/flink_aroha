@@ -1,15 +1,5 @@
-import { getStripeSync } from "./stripeClient";
-
+// PayPal webhook handling is done directly in coins.ts via handlePayPalWebhookEvent.
+// This file is kept as a placeholder for future shared webhook utilities.
 export class WebhookHandlers {
-  static async processWebhook(payload: Buffer, signature: string): Promise<void> {
-    if (!Buffer.isBuffer(payload)) {
-      throw new Error(
-        "STRIPE WEBHOOK ERROR: Payload must be a Buffer. " +
-        "Ensure webhook route is registered BEFORE app.use(express.json())."
-      );
-    }
-
-    const sync = await getStripeSync();
-    await sync.processWebhook(payload, signature);
-  }
+  static noop(): void {}
 }

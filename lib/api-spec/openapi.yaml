@@ -185,7 +185,7 @@ paths:
     post:
       operationId: createCoinOrder
       tags: [coins]
-      summary: Create a Stripe Checkout Session for coin purchase
+      summary: Create a PayPal order for coin purchase
       requestBody:
         required: true
         content:
@@ -194,11 +194,30 @@ paths:
               $ref: "#/components/schemas/CreateCoinOrderBody"
       responses:
         "200":
-          description: Stripe Checkout Session details
+          description: PayPal order details with approval URL
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/StripeCheckoutSession"
+                $ref: "#/components/schemas/PayPalOrderSession"
+
+  /coins/capture:
+    post:
+      operationId: captureCoinOrder
+      tags: [coins]
+      summary: Capture a PayPal order after user approval and credit coins
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaptureCoinOrderBody"
+      responses:
+        "200":
+          description: Capture result with coins credited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptureCoinOrderResponse"
 
   /calls/token:
     post:
@@ -877,13 +896,15 @@ components:
         - firebaseUid
         - packageId
 
-    StripeCheckoutSession:
+    PayPalOrderSession:
       type: object
       properties:
         checkoutUrl:
           type: string
+          description: PayPal approval URL — redirect user here to complete payment
         sessionId:
           type: string
+          description: PayPal Order ID
         amount:
           type: number
         originalAmount:
@@ -904,6 +925,32 @@ components:
         - discountApplied
         - currency
         - packageId
+        - coins
+
+    CaptureCoinOrderBody:
+      type: object
+      properties:
+        firebaseUid:
+          type: string
+        orderId:
+          type: string
+          description: PayPal Order ID (the "token" query param from the return URL)
+      required:
+        - firebaseUid
+        - orderId
+
+    CaptureCoinOrderResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        alreadyProcessed:
+          type: boolean
+        coins:
+          type: integer
+      required:
+        - success
+        - alreadyProcessed
         - coins
 
     CallTokenBody:

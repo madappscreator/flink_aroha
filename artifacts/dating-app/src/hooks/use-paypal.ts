@@ -1,20 +1,21 @@
 /**
- * Stripe Checkout redirect hook.
+ * PayPal Checkout redirect hook.
  *
  * Two code paths:
  *
  *  1. Capacitor (native Android/iOS app wrapper):
- *     Opens the Stripe Checkout URL in an external browser tab via
- *     `Capacitor.Plugins.Browser.open()`. This keeps the payment outside the
+ *     Opens the PayPal approval URL in an external browser tab via
+ *     `Capacitor.Plugins.Browser.open()`. This keeps payment outside the
  *     WebView so Google Play billing rules do NOT apply.
  *
  *  2. Plain web browser:
- *     - During a live call: opens in a new window so the call screen stays open.
- *     - All other pages: redirects the current tab to the Stripe Checkout URL.
+ *     - During a live call: opens in a new window so the call stays open.
+ *     - All other pages: redirects the current tab to the PayPal approval URL.
  *
- * Coins are credited exclusively via the server-side Stripe webhook
- * (checkout.session.completed). The client polls the wallet balance to
- * pick up the update.
+ * Coins are credited via:
+ *  - Primary:  `POST /api/coins/capture` called by wallet.tsx after PayPal
+ *              redirects back with ?token=ORDER_ID&PayerID=PAYER_ID
+ *  - Backup:   PayPal `PAYMENT.CAPTURE.COMPLETED` webhook (idempotent)
  */
 import { useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -37,9 +38,9 @@ function isOnCallPage(): boolean {
   return typeof window !== "undefined" && window.location.pathname.startsWith("/call/");
 }
 
-export const useStripe = () => {
-  const { toast }   = useToast();
-  const pollTimers  = useRef<ReturnType<typeof setTimeout>[]>([]);
+export const usePaypal = () => {
+  const { toast }  = useToast();
+  const pollTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const clearPollTimers = () => {
     pollTimers.current.forEach(clearTimeout);
@@ -57,26 +58,26 @@ export const useStripe = () => {
   const openCheckout = useCallback(
     async (checkoutUrl: string | null | undefined, onSuccess?: () => void) => {
       if (!checkoutUrl) {
-        toast({ title: "Payment unavailable — missing checkout URL", variant: "destructive" });
+        toast({ title: "Payment unavailable — missing approval URL", variant: "destructive" });
         return;
       }
 
-      // ── Capacitor native path ───────────────────────────────────────────
+      // ── Capacitor native path ────────────────────────────────────────────
       if (isCapacitorNative()) {
         await window.Capacitor!.Plugins.Browser.open({ url: checkoutUrl });
         toast({
-          title:       "Payment window opened",
-          description: "Complete the payment in the browser. Coins will appear automatically.",
+          title:       "PayPal opened",
+          description: "Complete payment in the browser. Coins will appear automatically.",
         });
         if (onSuccess) schedulePoll(onSuccess);
         return;
       }
 
-      // ── In-call top-up: open in new tab so the call isn't disrupted ─────
+      // ── In-call top-up: new tab so the call isn't disrupted ──────────────
       if (isOnCallPage()) {
         window.open(checkoutUrl, "_blank", "noopener,noreferrer");
         toast({
-          title:       "Payment opened in new tab",
+          title:       "PayPal opened in new tab",
           description: "Complete the payment there — coins will appear here automatically.",
         });
         if (onSuccess) schedulePoll(onSuccess);

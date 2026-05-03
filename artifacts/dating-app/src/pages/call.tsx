@@ -35,7 +35,7 @@ import { ENV } from "@/lib/env";
 import { useToast } from "@/hooks/use-toast";
 import { useCallSignaling } from "@/lib/incoming-call";
 import { resolvePhotoUrl } from "@/lib/photo-url";
-import { useStripe } from "@/hooks/use-stripe";
+import { usePaypal } from "@/hooks/use-paypal";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db as firestoreDb } from "@/lib/firebase";
 
@@ -45,7 +45,7 @@ export default function Call() {
   const { user } = useAuth();
   const { toast } = useToast();
   const { onCallDeclined } = useCallSignaling();
-  const { openCheckout } = useStripe();
+  const { openCheckout } = usePaypal();
 
   // ── URL params (stable, parsed once on mount) ───────────────────────────
   const params = useRef<URLSearchParams>(new URLSearchParams(window.location.search));

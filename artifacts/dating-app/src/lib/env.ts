@@ -4,7 +4,6 @@ export const ENV = {
   FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   FIREBASE_APP_ID: import.meta.env.VITE_FIREBASE_APP_ID,
   AGORA_APP_ID: import.meta.env.VITE_AGORA_APP_ID,
-  RAZORPAY_KEY_ID: import.meta.env.VITE_RAZORPAY_KEY_ID,
   SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
   SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
 };

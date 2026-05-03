@@ -21,7 +21,7 @@ const FAQ: FaqItem[] = [
     icon: Coins,
     question: "How do coins work?",
     answer:
-      "Men purchase coins through the app using Stripe (USD). Coins are spent to video call female hosts — the rate depends on the host's level (35–75 coins/min). Female hosts earn 40% of coins spent in their calls, which can be withdrawn.",
+      "Men purchase coins through the app using PayPal (USD). Coins are spent to video call female hosts — the rate depends on the host's level (35–75 coins/min). Female hosts earn 40% of coins spent in their calls, which can be withdrawn.",
   },
   {
     icon: Video,

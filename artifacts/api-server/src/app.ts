@@ -1,18 +1,9 @@
-import express, { type Express, type Request } from "express";
+import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
-import { WebhookHandlers } from "./lib/webhookHandlers";
-import { handleStripeWebhookEvent } from "./routes/coins";
-
-declare global {
-  namespace Express {
-    interface Request {
-      rawBody?: Buffer;
-    }
-  }
-}
+import { handlePayPalWebhookEvent } from "./routes/coins";
 
 const app: Express = express();
 
@@ -22,53 +13,33 @@ app.use(
     serializers: {
       req(req) {
         return {
-          id: req.id,
+          id:     req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          url:    req.url?.split("?")[0],
         };
       },
       res(res) {
-        return {
-          statusCode: res.statusCode,
-        };
+        return { statusCode: res.statusCode };
       },
     },
-  }),
+  })
 );
 app.use(cors());
 
-// ── Stripe webhook — MUST be registered BEFORE express.json() ─────────────────
-// Stripe requires the raw body Buffer for signature verification.
+// ── Standard JSON parsing for all routes ──────────────────────────────────────
+// PayPal webhook verification uses an API-based approach (not raw-body HMAC),
+// so we do NOT need express.raw() before this middleware.
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// ── PayPal webhook endpoint ───────────────────────────────────────────────────
 app.post(
-  "/api/stripe/webhook",
-  express.raw({ type: "application/json" }),
+  "/api/paypal/webhook",
   async (req, res): Promise<void> => {
-    const signature = req.headers["stripe-signature"] as string | undefined;
-
-    if (!signature) {
-      res.status(400).json({ error: "Missing stripe-signature header" });
-      return;
-    }
-
-    if (!Buffer.isBuffer(req.body)) {
-      logger.error("Stripe webhook: req.body is not a Buffer — check middleware order");
-      res.status(500).json({ error: "Webhook processing error" });
-      return;
-    }
-
-    // 1. StripeSync processing (syncs products/customers/subscriptions to DB)
     try {
-      await WebhookHandlers.processWebhook(req.body, signature);
-    } catch (syncErr: any) {
-      // Non-fatal: StripeSync failures don't block coin crediting
-      logger.warn({ err: syncErr?.message }, "StripeSync webhook processing failed (non-fatal)");
-    }
-
-    // 2. Custom coin-crediting logic
-    try {
-      await handleStripeWebhookEvent(req.body, signature);
+      await handlePayPalWebhookEvent(req.body, req.headers as Record<string, string | undefined>);
     } catch (err: any) {
-      logger.error({ err }, "Stripe webhook custom handling failed");
+      logger.error({ err }, "PayPal webhook handling failed");
       res.status(400).json({ error: "Webhook handling failed" });
       return;
     }
@@ -76,15 +47,6 @@ app.post(
     res.status(200).json({ received: true });
   }
 );
-
-app.use(
-  express.json({
-    verify: (req: Request, _res, buf) => {
-      req.rawBody = buf;
-    },
-  })
-);
-app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 

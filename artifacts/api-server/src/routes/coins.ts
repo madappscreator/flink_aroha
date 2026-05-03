@@ -1,6 +1,5 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, sql } from "drizzle-orm";
-import Stripe from "stripe";
 import {
   db,
   usersTable,
@@ -10,6 +9,7 @@ import {
 import {
   GetCoinWalletQueryParams,
   CreateCoinOrderBody,
+  CaptureCoinOrderBody,
 } from "@workspace/api-zod";
 import {
   markReferralBonusPaid,
@@ -21,7 +21,12 @@ import {
   getProcessedPaymentUid,
   logPaymentIssue,
 } from "../lib/firestore-payments";
-import { getUncachableStripeClient, constructStripeEvent } from "../lib/stripeClient";
+import {
+  createPayPalOrder,
+  capturePayPalOrder,
+  verifyPayPalWebhook,
+  isPayPalConfigured,
+} from "../lib/paypalClient";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -222,75 +227,101 @@ export async function creditCoinsForPayment(
   return { alreadyProcessed: false, totalCoins };
 }
 
-// ── Stripe webhook event handler (called from app.ts) ─────────────────────────
-export async function handleStripeWebhookEvent(payload: Buffer, signature: string): Promise<void> {
-  const event = await constructStripeEvent(payload, signature);
-  if (!event) {
-    logger.warn("Could not construct Stripe event — skipping custom handling");
-    return;
+// ── PayPal webhook event handler (called from app.ts) ─────────────────────────
+export async function handlePayPalWebhookEvent(
+  body:    unknown,
+  headers: Record<string, string | undefined>
+): Promise<void> {
+  const webhookId = process.env.PAYPAL_WEBHOOK_ID ?? "";
+
+  // Verify webhook signature when webhook ID is configured
+  if (webhookId) {
+    const verified = await verifyPayPalWebhook(
+      {
+        authAlgo:         headers["paypal-auth-algo"]         ?? "",
+        certUrl:          headers["paypal-cert-url"]          ?? "",
+        transmissionId:   headers["paypal-transmission-id"]   ?? "",
+        transmissionSig:  headers["paypal-transmission-sig"]  ?? "",
+        transmissionTime: headers["paypal-transmission-time"] ?? "",
+      },
+      webhookId,
+      body
+    );
+
+    if (!verified) {
+      logger.warn("PayPal webhook signature verification failed — rejecting");
+      throw new Error("Invalid PayPal webhook signature");
+    }
+  } else {
+    logger.warn("PAYPAL_WEBHOOK_ID not set — skipping webhook signature verification");
   }
 
-  if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.Checkout.Session;
+  const event = body as { event_type: string; resource: Record<string, unknown> };
+  logger.info({ eventType: event.event_type }, "PayPal webhook received");
 
-    if (session.payment_status !== "paid") {
-      logger.info({ sessionId: session.id }, "checkout.session.completed but not yet paid — skipping");
-      return;
-    }
+  // ── PAYMENT.CAPTURE.COMPLETED — primary coin-crediting event ──────────────
+  if (event.event_type === "PAYMENT.CAPTURE.COMPLETED") {
+    const capture   = event.resource;
+    const captureId = capture.id as string;
+    const customId  = (capture.custom_id as string | undefined) ?? "";
 
-    const { firebaseUid, packageId } = (session.metadata ?? {}) as {
-      firebaseUid?: string;
-      packageId?: string;
-    };
+    const [firebaseUid, packageId] = customId.split(":");
 
     if (!firebaseUid || !packageId) {
-      logger.warn({ sessionId: session.id }, "checkout.session.completed missing metadata");
+      logger.warn({ captureId, customId }, "PayPal webhook: missing or malformed custom_id metadata — skipping");
       return;
     }
 
-    logger.info({ sessionId: session.id, firebaseUid, packageId }, "checkout.session.completed — crediting coins");
+    logger.info({ captureId, firebaseUid, packageId }, "PAYMENT.CAPTURE.COMPLETED — crediting coins");
 
-    try {
-      const { alreadyProcessed, totalCoins } = await creditCoinsForPayment(
-        logger,
-        firebaseUid,
-        session.id,
-        session.id,
-        packageId
-      );
+    const { alreadyProcessed, totalCoins } = await creditCoinsForPayment(
+      logger,
+      firebaseUid,
+      captureId,
+      captureId,
+      packageId
+    );
 
-      if (!alreadyProcessed) {
-        logger.info({ sessionId: session.id, firebaseUid, totalCoins }, "Coins credited via Stripe webhook");
-      }
-    } catch (err) {
-      logger.error({ err, sessionId: session.id, firebaseUid }, "Failed to credit coins from Stripe webhook");
-      throw err;
+    if (!alreadyProcessed) {
+      logger.info({ captureId, firebaseUid, totalCoins }, "Coins credited via PayPal webhook");
     }
   }
 
-  if (event.type === "payment_intent.payment_failed") {
-    const pi = event.data.object as Stripe.PaymentIntent;
-    await logPaymentIssue({
-      eventType:   "payment.failed",
-      paymentId:   pi.id,
-      firebaseUid: undefined,
-      amount:      pi.amount / 100,
-      reason:      pi.last_payment_error?.message ?? "Payment failed",
-    }).catch(() => {});
-  }
-
-  if (event.type === "charge.dispute.created") {
-    const dispute = event.data.object as Stripe.Dispute;
-    const paymentIntentId = typeof dispute.payment_intent === "string" ? dispute.payment_intent : "";
-    const uid = paymentIntentId ? await getProcessedPaymentUid(paymentIntentId) : null;
+  // ── PAYMENT.CAPTURE.REVERSED — chargeback / reversal ─────────────────────
+  if (event.event_type === "PAYMENT.CAPTURE.REVERSED") {
+    const capture   = event.resource;
+    const captureId = capture.id as string;
+    const customId  = (capture.custom_id as string | undefined) ?? "";
+    const uid       = customId.split(":")?.[0] ?? undefined;
+    const amount    = Number((capture.amount as any)?.value ?? 0);
 
     await logPaymentIssue({
       eventType:   "payment.dispute.created",
-      paymentId:   paymentIntentId,
-      firebaseUid: uid ?? undefined,
-      amount:      dispute.amount / 100,
-      reason:      dispute.reason ?? "Dispute raised",
+      paymentId:   captureId,
+      firebaseUid: uid,
+      amount,
+      reason:      "PayPal payment reversed",
     }).catch(() => {});
+
+    logger.warn({ captureId, uid, amount }, "PAYMENT.CAPTURE.REVERSED logged");
+  }
+
+  // ── CUSTOMER.DISPUTE.CREATED ──────────────────────────────────────────────
+  if (event.event_type === "CUSTOMER.DISPUTE.CREATED") {
+    const dispute   = event.resource;
+    const captureId = (dispute.disputed_transactions as any)?.[0]?.seller_transaction_id ?? "";
+    const uid       = captureId ? await getProcessedPaymentUid(captureId) : null;
+    const amount    = Number((dispute.dispute_amount as any)?.value ?? 0);
+
+    await logPaymentIssue({
+      eventType:   "payment.dispute.created",
+      paymentId:   captureId,
+      firebaseUid: uid ?? undefined,
+      amount,
+      reason:      (dispute.reason as string) ?? "PayPal dispute raised",
+    }).catch(() => {});
+
+    logger.warn({ captureId, uid }, "CUSTOMER.DISPUTE.CREATED logged");
   }
 }
 
@@ -339,8 +370,7 @@ router.get("/coins/wallet", async (req, res): Promise<void> => {
 });
 
 // ── POST /coins/order ─────────────────────────────────────────────────────────
-// Creates a Stripe Checkout Session for coin purchase.
-// Returns {checkoutUrl, sessionId} for the client to redirect to.
+// Creates a PayPal Order and returns the approval URL for the client to redirect to.
 
 router.post("/coins/order", async (req, res): Promise<void> => {
   const parsed = CreateCoinOrderBody.safeParse(req.body);
@@ -376,65 +406,104 @@ router.post("/coins/order", async (req, res): Promise<void> => {
     return;
   }
 
-  // Apply streak discount if the buyer has an active one
+  if (!isPayPalConfigured()) {
+    req.log.error("PayPal not configured — missing PAYPAL_CLIENT_ID or PAYPAL_CLIENT_SECRET");
+    res.status(503).json({ error: "Payment service temporarily unavailable. Please try again later." });
+    return;
+  }
+
+  // Apply streak discount
   const discountPct        = buyer.streakDiscountPct ?? 0;
   const originalPriceUsd   = pkg.priceUsd;
   const discountedPriceUsd = discountPct > 0
     ? Math.ceil(originalPriceUsd * (1 - discountPct / 100) * 100) / 100
     : originalPriceUsd;
 
-  const amountCents = Math.round(discountedPriceUsd * 100);
-
-  // Build base URL for success/cancel redirects
+  // Build base URL for return/cancel redirects
   const proto   = req.headers["x-forwarded-proto"] || req.protocol;
   const host    = req.headers["x-forwarded-host"]  || req.get("host") || "";
   const baseUrl = `${proto}://${host}`;
 
-  let stripe: Stripe;
   try {
-    stripe = await getUncachableStripeClient();
+    const { orderId, approvalUrl } = await createPayPalOrder({
+      amountUsd:   discountedPriceUsd.toFixed(2),
+      description: `${pkg.coins + pkg.bonusCoins} Flink Aroha Coins`,
+      customId:    `${parsed.data.firebaseUid}:${pkg.id}`,
+      returnUrl:   `${baseUrl}/wallet?payment=success`,
+      cancelUrl:   `${baseUrl}/wallet?payment=cancelled`,
+    });
+
+    req.log.info(
+      { orderId, firebaseUid: parsed.data.firebaseUid, packageId: pkg.id },
+      "PayPal order created"
+    );
+
+    res.json({
+      checkoutUrl:     approvalUrl,
+      sessionId:       orderId,
+      amount:          discountedPriceUsd,
+      originalAmount:  originalPriceUsd,
+      discountApplied: discountPct,
+      currency:        "USD",
+      packageId:       pkg.id,
+      coins:           pkg.coins + pkg.bonusCoins,
+    });
   } catch (err: any) {
-    req.log.error({ err }, "Stripe not configured");
-    res.status(503).json({ error: "Payment service temporarily unavailable. Please try again later." });
+    req.log.error({ err }, "PayPal order creation failed");
+    res.status(503).json({ error: "Payment service error. Please try again." });
+  }
+});
+
+// ── POST /coins/capture ───────────────────────────────────────────────────────
+// Called by the frontend after PayPal redirects back with ?token=ORDER_ID.
+// Captures the PayPal order and credits coins synchronously.
+
+router.post("/coins/capture", async (req, res): Promise<void> => {
+  const parsed = CaptureCoinOrderBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
     return;
   }
 
-  const session = await stripe.checkout.sessions.create({
-    payment_method_types: ["card"],
-    line_items: [{
-      price_data: {
-        currency:     "usd",
-        unit_amount:  amountCents,
-        product_data: {
-          name:        pkg.name,
-          description: `${pkg.coins + pkg.bonusCoins} Flink Aroha Coins`,
-          images:      [],
-        },
-      },
-      quantity: 1,
-    }],
-    mode:        "payment",
-    success_url: `${baseUrl}/wallet?payment=success&sessionId={CHECKOUT_SESSION_ID}`,
-    cancel_url:  `${baseUrl}/wallet?payment=cancelled`,
-    metadata: {
-      firebaseUid:       parsed.data.firebaseUid,
-      packageId:         pkg.id,
-      streakDiscountPct: String(discountPct),
-    },
-  });
+  const { firebaseUid, orderId } = parsed.data;
 
-  req.log.info({ sessionId: session.id, firebaseUid: parsed.data.firebaseUid, packageId: pkg.id }, "Stripe checkout session created");
+  try {
+    const { captureId, status, customId } = await capturePayPalOrder(orderId);
 
-  res.json({
-    checkoutUrl:     session.url,
-    sessionId:       session.id,
-    amount:          discountedPriceUsd,
-    originalAmount:  originalPriceUsd,
-    discountApplied: discountPct,
-    currency:        "USD",
-    packageId:       pkg.id,
-    coins:           pkg.coins + pkg.bonusCoins,
-  });
+    if (status !== "COMPLETED") {
+      req.log.warn({ orderId, status }, "PayPal capture status not COMPLETED");
+      res.status(402).json({ error: `Payment not completed (status: ${status})` });
+      return;
+    }
+
+    // Extract uid + packageId from customId ("firebaseUid:packageId")
+    const [uidFromMeta, packageId] = customId.split(":");
+    const resolvedUid = firebaseUid || uidFromMeta;
+
+    if (!resolvedUid || !packageId) {
+      req.log.warn({ orderId, customId }, "PayPal capture: invalid custom_id metadata");
+      res.status(400).json({ error: "Invalid payment metadata — cannot credit coins" });
+      return;
+    }
+
+    const { alreadyProcessed, totalCoins } = await creditCoinsForPayment(
+      req.log,
+      resolvedUid,
+      captureId,
+      orderId,
+      packageId
+    );
+
+    req.log.info(
+      { orderId, captureId, resolvedUid, totalCoins, alreadyProcessed },
+      "PayPal order captured"
+    );
+
+    res.json({ success: true, alreadyProcessed, coins: totalCoins });
+  } catch (err: any) {
+    req.log.error({ err, orderId }, "PayPal capture failed");
+    res.status(500).json({ error: err?.message || "Payment capture failed — contact support" });
+  }
 });
 
 export default router;

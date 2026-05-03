@@ -25,7 +25,7 @@ const features = [
   {
     icon: Coins,
     title: "Coin Economy",
-    desc: "Men purchase coins via Stripe. Women earn coins from calls and gifts — redeemable as cash.",
+    desc: "Men purchase coins via PayPal. Women earn coins from calls and gifts — redeemable as cash.",
     color: "#FF3D6D",
   },
   {
@@ -75,7 +75,7 @@ const features = [
 const howItWorksMen = [
   "Create your account and complete age verification",
   "Browse women's profiles on the Discover page",
-  "Buy coins securely via Stripe (USD)",
+  "Buy coins securely via PayPal (USD)",
   "Start a live video call — coins deduct per minute",
   "Rate your experience and build your history",
 ];

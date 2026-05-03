@@ -98,17 +98,19 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - Events: `incoming_call` (ringing modal on female client) → `call_declined` or Agora join
 - Server creates both caller and callee tokens; passed via URL params to call screen
 
-### Coin Wallet (Male users) — Stripe / USD
+### Coin Wallet (Male users) — PayPal / USD
 - `GET /api/coins/wallet` — balance + transaction history
 - `GET /api/coins/packages` — available purchase packages (USD pricing: $0.99–$12.99)
-- `POST /api/coins/order` — creates Stripe Checkout Session; applies streak discount if active; returns `{checkoutUrl, sessionId}`
-- Stripe webhook `POST /api/stripe/webhook` — `checkout.session.completed` credits coins (idempotent via `stripe_session_id`)
+- `POST /api/coins/order` — creates PayPal Order (REST API v2); applies streak discount; returns `{checkoutUrl (approvalUrl), sessionId (orderId), ...}`
+- `POST /api/coins/capture` — called by frontend after PayPal return with `?token=ORDER_ID`; captures order + credits coins synchronously
+- PayPal webhook `POST /api/paypal/webhook` — `PAYMENT.CAPTURE.COMPLETED` credits coins as idempotent backup
 - COIN_TO_USD = $0.01/coin; packages: 50/$0.99, 150/$1.99, 350/$3.99, 700/$6.99, 1500/$12.99
 - First purchase: +30% bonus coins; sets `hasEverPurchased=true`
-- Streak discount: `streakDiscountPct` consumed on successful checkout
+- Streak discount: `streakDiscountPct` consumed on successful capture
 - Wallet frozen after chargebacks: purchase buttons disabled, lock banner shown
-- Success URL: `${baseUrl}/wallet?payment=success&sessionId={CHECKOUT_SESSION_ID}`
-- In-call top-up: opens Stripe in new window to avoid disrupting the call; wallet polls every 30 s
+- Return URL: `${baseUrl}/wallet?payment=success` — PayPal appends `?token=ORDER_ID&PayerID=`
+- In-call top-up: opens PayPal in new window; wallet polls every 30 s
+- Env vars: `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_MODE` (sandbox|live, defaults live)
 
 ### Earnings Dashboard + KYC (Female users) — USD
 - Coin balance with USD equivalent ($0.01/coin)

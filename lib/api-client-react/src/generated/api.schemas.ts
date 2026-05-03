@@ -129,14 +129,28 @@ export interface CreateCoinOrderBody {
   packageId: string;
 }
 
-export interface StripeCheckoutSession {
+export interface PayPalOrderSession {
+  /** PayPal approval URL — redirect user here to complete payment */
   checkoutUrl: string;
+  /** PayPal Order ID */
   sessionId: string;
   amount: number;
   originalAmount: number;
   discountApplied: number;
   currency: string;
   packageId: string;
+  coins: number;
+}
+
+export interface CaptureCoinOrderBody {
+  firebaseUid: string;
+  /** PayPal Order ID (the "token" query param from the return URL) */
+  orderId: string;
+}
+
+export interface CaptureCoinOrderResponse {
+  success: boolean;
+  alreadyProcessed: boolean;
   coins: number;
 }
 

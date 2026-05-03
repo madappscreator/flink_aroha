@@ -20,6 +20,8 @@ import type {
   CallRecord,
   CallTokenBody,
   CallTokenResponse,
+  CaptureCoinOrderBody,
+  CaptureCoinOrderResponse,
   ClaimDailyRewardBody,
   CoinPackage,
   CoinWallet,
@@ -47,13 +49,13 @@ import type {
   HealthStatus,
   KycStatus,
   Message,
+  PayPalOrderSession,
   RandomMatchBody,
   RandomMatchResponse,
   ReferralInfo,
   SendGiftBody,
   SendGiftResponse,
   SendMessageBody,
-  StripeCheckoutSession,
   SubmitKycBody,
   UploadUrlRequest,
   UploadUrlResponse,
@@ -678,7 +680,7 @@ export function useGetCoinPackages<
 }
 
 /**
- * @summary Create a Stripe Checkout Session for coin purchase
+ * @summary Create a PayPal order for coin purchase
  */
 export const getCreateCoinOrderUrl = () => {
   return `/api/coins/order`;
@@ -687,8 +689,8 @@ export const getCreateCoinOrderUrl = () => {
 export const createCoinOrder = async (
   createCoinOrderBody: CreateCoinOrderBody,
   options?: RequestInit,
-): Promise<StripeCheckoutSession> => {
-  return customFetch<StripeCheckoutSession>(getCreateCoinOrderUrl(), {
+): Promise<PayPalOrderSession> => {
+  return customFetch<PayPalOrderSession>(getCreateCoinOrderUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -741,7 +743,7 @@ export type CreateCoinOrderMutationBody = BodyType<CreateCoinOrderBody>;
 export type CreateCoinOrderMutationError = ErrorType<unknown>;
 
 /**
- * @summary Create a Stripe Checkout Session for coin purchase
+ * @summary Create a PayPal order for coin purchase
  */
 export const useCreateCoinOrder = <
   TError = ErrorType<unknown>,
@@ -761,6 +763,92 @@ export const useCreateCoinOrder = <
   TContext
 > => {
   return useMutation(getCreateCoinOrderMutationOptions(options));
+};
+
+/**
+ * @summary Capture a PayPal order after user approval and credit coins
+ */
+export const getCaptureCoinOrderUrl = () => {
+  return `/api/coins/capture`;
+};
+
+export const captureCoinOrder = async (
+  captureCoinOrderBody: CaptureCoinOrderBody,
+  options?: RequestInit,
+): Promise<CaptureCoinOrderResponse> => {
+  return customFetch<CaptureCoinOrderResponse>(getCaptureCoinOrderUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(captureCoinOrderBody),
+  });
+};
+
+export const getCaptureCoinOrderMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof captureCoinOrder>>,
+    TError,
+    { data: BodyType<CaptureCoinOrderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof captureCoinOrder>>,
+  TError,
+  { data: BodyType<CaptureCoinOrderBody> },
+  TContext
+> => {
+  const mutationKey = ["captureCoinOrder"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof captureCoinOrder>>,
+    { data: BodyType<CaptureCoinOrderBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return captureCoinOrder(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CaptureCoinOrderMutationResult = NonNullable<
+  Awaited<ReturnType<typeof captureCoinOrder>>
+>;
+export type CaptureCoinOrderMutationBody = BodyType<CaptureCoinOrderBody>;
+export type CaptureCoinOrderMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Capture a PayPal order after user approval and credit coins
+ */
+export const useCaptureCoinOrder = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof captureCoinOrder>>,
+    TError,
+    { data: BodyType<CaptureCoinOrderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof captureCoinOrder>>,
+  TError,
+  { data: BodyType<CaptureCoinOrderBody> },
+  TContext
+> => {
+  return useMutation(getCaptureCoinOrderMutationOptions(options));
 };
 
 /**

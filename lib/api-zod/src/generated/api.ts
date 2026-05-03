@@ -218,7 +218,7 @@ export const GetCoinPackagesResponseItem = zod.object({
 export const GetCoinPackagesResponse = zod.array(GetCoinPackagesResponseItem);
 
 /**
- * @summary Create a Stripe Checkout Session for coin purchase
+ * @summary Create a PayPal order for coin purchase
  */
 export const CreateCoinOrderBody = zod.object({
   firebaseUid: zod.string(),
@@ -226,13 +226,33 @@ export const CreateCoinOrderBody = zod.object({
 });
 
 export const CreateCoinOrderResponse = zod.object({
-  checkoutUrl: zod.string(),
-  sessionId: zod.string(),
+  checkoutUrl: zod
+    .string()
+    .describe("PayPal approval URL — redirect user here to complete payment"),
+  sessionId: zod.string().describe("PayPal Order ID"),
   amount: zod.number(),
   originalAmount: zod.number(),
   discountApplied: zod.number(),
   currency: zod.string(),
   packageId: zod.string(),
+  coins: zod.number(),
+});
+
+/**
+ * @summary Capture a PayPal order after user approval and credit coins
+ */
+export const CaptureCoinOrderBody = zod.object({
+  firebaseUid: zod.string(),
+  orderId: zod
+    .string()
+    .describe(
+      'PayPal Order ID (the \"token\" query param from the return URL)',
+    ),
+});
+
+export const CaptureCoinOrderResponse = zod.object({
+  success: zod.boolean(),
+  alreadyProcessed: zod.boolean(),
   coins: zod.number(),
 });
 

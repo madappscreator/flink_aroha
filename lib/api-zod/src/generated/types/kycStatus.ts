@@ -21,7 +21,7 @@ export interface KycStatus {
   /** @nullable */
   payoutInfo?: string | null;
   /** @nullable */
-  paypalEmail?: string | null;
+  payoutEmail?: string | null;
   /** @nullable */
   rejectionReason?: string | null;
   /** @nullable */

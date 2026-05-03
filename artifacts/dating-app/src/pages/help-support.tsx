@@ -21,7 +21,7 @@ const FAQ: FaqItem[] = [
     icon: Coins,
     question: "How do coins work?",
     answer:
-      "Men purchase coins through the app using PayPal (USD). Coins are spent to video call female hosts — the rate depends on the host's level (35–75 coins/min). Female hosts earn 40% of coins spent in their calls, which can be withdrawn.",
+      "Men purchase coins through the app (USD). Coins are spent to video call female hosts — the rate depends on the host's level (35–75 coins/min). Female hosts earn 40% of coins spent in their calls, which can be withdrawn.",
   },
   {
     icon: Video,
@@ -57,7 +57,7 @@ const FAQ: FaqItem[] = [
     icon: Coins,
     question: "How do I withdraw my earnings?",
     answer:
-      "Female hosts can request a payout from the Earnings tab. Minimum withdrawal is 500 coins (~$5). Payouts are processed within 5–7 business days via PayPal or bank wire. Keep your KYC details ready.",
+      "Female hosts can request a payout from the Earnings tab. Minimum withdrawal is 500 coins (~$5). Payouts are processed within 5–7 business days via bank wire. Keep your KYC details ready.",
   },
   {
     icon: RefreshCw,

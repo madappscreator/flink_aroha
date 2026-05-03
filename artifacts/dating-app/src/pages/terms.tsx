@@ -84,7 +84,7 @@ export default function Terms() {
             <li style={{ marginBottom: "0.5rem" }}><strong>KYC requirement</strong> — hosts must complete and pass KYC verification (government ID + payout account) before they can request a withdrawal.</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Minimum payout</strong> — the minimum withdrawal amount is 500 coins (~$5). Withdrawals below this threshold will not be processed.</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Payout cooldown</strong> — only one withdrawal request may be in-flight at a time; a 7-day cooldown applies between approved payouts.</li>
-            <li style={{ marginBottom: "0.5rem" }}><strong>Payout methods</strong> — PayPal or international bank wire (SWIFT/BIC). Processing times: PayPal 1–3 business days; bank wire 3–7 business days. Currency conversion fees may apply for non-USD bank accounts.</li>
+            <li style={{ marginBottom: "0.5rem" }}><strong>Payout methods</strong> — international bank wire (SWIFT/BIC). Processing time: 3–7 business days. Currency conversion fees may apply for non-USD bank accounts.</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Tax responsibility</strong> — hosts are solely responsible for declaring and paying any applicable income tax on earnings received. Flink Aroha does not withhold tax.</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Rate changes</strong> — the platform call rate and earnings share percentage may be updated with 14 days notice to hosts via in-app notification.</li>
             <li><strong>Misconduct</strong> — earnings from calls that result in a verified policy violation may be withheld pending investigation.</li>
@@ -95,7 +95,7 @@ export default function Terms() {
           <ul style={{ paddingLeft: "1.25rem", margin: 0 }}>
             <li style={{ marginBottom: "0.5rem" }}>Coins are a virtual currency redeemable only within the Flink Aroha platform. They have no cash value for male users.</li>
             <li style={{ marginBottom: "0.5rem" }}>Coins are non-transferable between accounts and expire if an account is terminated for policy violations.</li>
-            <li style={{ marginBottom: "0.5rem" }}>All purchases are processed by PayPal. Flink Aroha does not store card details.</li>
+            <li style={{ marginBottom: "0.5rem" }}>All purchases are processed by our payment provider. Flink Aroha does not store card details.</li>
             <li>Refund requests are governed by our <Link href="/privacy-policy"><span style={{ color: "#FF6B35", cursor: "pointer" }}>Coin Refund Policy</span></Link>.</li>
           </ul>
         </Section>

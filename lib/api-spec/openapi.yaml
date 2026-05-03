@@ -185,7 +185,7 @@ paths:
     post:
       operationId: createCoinOrder
       tags: [coins]
-      summary: Create a PayPal order for coin purchase
+      summary: Create a coin purchase order
       requestBody:
         required: true
         content:
@@ -194,17 +194,17 @@ paths:
               $ref: "#/components/schemas/CreateCoinOrderBody"
       responses:
         "200":
-          description: PayPal order details with approval URL
+          description: Coin order session details
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PayPalOrderSession"
+                $ref: "#/components/schemas/CoinOrderSession"
 
   /coins/capture:
     post:
       operationId: captureCoinOrder
       tags: [coins]
-      summary: Capture a PayPal order after user approval and credit coins
+      summary: Capture a coin order after payment and credit coins
       requestBody:
         required: true
         content:
@@ -899,15 +899,15 @@ components:
         - firebaseUid
         - packageId
 
-    PayPalOrderSession:
+    CoinOrderSession:
       type: object
       properties:
         checkoutUrl:
           type: string
-          description: PayPal approval URL — redirect user here to complete payment
+          description: Checkout URL — redirect user here to complete payment
         sessionId:
           type: string
-          description: PayPal Order ID
+          description: Order ID
         amount:
           type: number
         originalAmount:
@@ -937,7 +937,7 @@ components:
           type: string
         orderId:
           type: string
-          description: PayPal Order ID (the "token" query param from the return URL)
+          description: Order ID returned from the order creation endpoint
       required:
         - firebaseUid
         - orderId
@@ -1114,7 +1114,7 @@ components:
           type: ["string", "null"]
         payoutInfo:
           type: ["string", "null"]
-        paypalEmail:
+        payoutEmail:
           type: ["string", "null"]
       required:
         - firebaseUid
@@ -1139,7 +1139,7 @@ components:
           type: ["string", "null"]
         payoutInfo:
           type: ["string", "null"]
-        paypalEmail:
+        payoutEmail:
           type: ["string", "null"]
         rejectionReason:
           type: ["string", "null"]

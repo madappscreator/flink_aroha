@@ -285,7 +285,7 @@ router.get("/admin/withdrawals", requireAdmin, async (req, res): Promise<void> =
       fullName:        userKycTable.fullName,
       bankAccount:     userKycTable.bankAccountNumber,
       payoutInfo:      userKycTable.payoutInfo,
-      paypalEmail:     userKycTable.paypalEmail,
+      payoutEmail:     userKycTable.payoutEmail,
       countryCode:     userKycTable.countryCode,
     })
     .from(withdrawalRequestsTable)

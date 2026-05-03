@@ -77,7 +77,7 @@ const STEPS = [
   {
     num: "02",
     title: "Top up with coins",
-    desc: "Purchase coins instantly via PayPal (USD). Your first top-up includes a 30% bonus. Or start with your free daily random call card.",
+    desc: "Purchase coins to start calling. Your first top-up includes a 30% bonus. Or start with your free daily random call card.",
   },
   {
     num: "03",
@@ -87,7 +87,7 @@ const STEPS = [
 ];
 
 const TRUST_ITEMS = [
-  { emoji: "🔒", label: "PayPal Secure Payments" },
+  { emoji: "🔒", label: "Secure Payments" },
   { emoji: "✅", label: "Age-Verified Profiles" },
   { emoji: "⚡", label: "Agora HD Video" },
   { emoji: "⭐", label: "Post-Call Ratings" },
@@ -379,7 +379,7 @@ export default function UsersPage() {
           ))}
         </div>
         <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 13, marginTop: "1.5rem" }}>
-          Secure payments via PayPal · Coins never expire · First purchase includes 30% bonus
+          Secure payments · Coins never expire · First purchase includes 30% bonus
         </p>
       </section>
 

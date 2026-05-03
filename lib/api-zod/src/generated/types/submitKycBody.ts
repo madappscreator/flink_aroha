@@ -15,5 +15,5 @@ export interface SubmitKycBody {
   /** @nullable */
   payoutInfo?: string | null;
   /** @nullable */
-  paypalEmail?: string | null;
+  payoutEmail?: string | null;
 }

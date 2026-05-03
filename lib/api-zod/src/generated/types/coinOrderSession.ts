@@ -6,10 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface PayPalOrderSession {
-  /** PayPal approval URL — redirect user here to complete payment */
+export interface CoinOrderSession {
+  /** Checkout URL — redirect user here to complete payment */
   checkoutUrl: string;
-  /** PayPal Order ID */
+  /** Order ID */
   sessionId: string;
   amount: number;
   originalAmount: number;

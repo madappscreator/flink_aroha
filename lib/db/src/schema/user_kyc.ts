@@ -10,7 +10,7 @@ export const userKycTable = pgTable(
     fullName: text("full_name").notNull(),
     bankAccountNumber: text("bank_account_number").notNull(),
     payoutInfo: text("ifsc_code").notNull(),
-    paypalEmail: text("upi_id"),
+    payoutEmail: text("upi_id"),
     countryCode: text("pan_number").notNull(),
     status: text("status").notNull().default("pending"), // pending | verified | rejected
     rejectionReason: text("rejection_reason"),

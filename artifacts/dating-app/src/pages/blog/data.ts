@@ -43,7 +43,7 @@ export const BLOG_POSTS: BlogPost[] = [
         type: "h2",
         heading: "1. Flink Aroha — Best for Live Social Video Calls",
         content:
-          "Flink Aroha is the world's fastest-growing real-time video calling app, built specifically for authentic human connection. Unlike generic video conferencing tools, Flink Aroha creates a social platform where callers connect with female hosts through HD one-on-one video calls — and hosts earn real income from every minute.\n\nThe platform runs on Agora's ultra-low-latency video infrastructure, ensuring crystal-clear calls even on standard 4G connections. PayPal handles all payments natively, so coin purchases are instant and secure — available worldwide in USD.\n\n**What makes it stand out:**\n• One free random 30-second video call per day — no purchase required\n• 7-day daily streak rewards (coin discounts for callers, bonus coins for hosts)\n• Post-call ratings and safety reporting keep the community accountable\n• Age-gated at 18+ with verified profiles\n• Real-time messaging alongside video calls\n\nFor anyone looking for a video calling app that enables genuine social discovery — not just scheduled meetings — Flink Aroha is the clear global leader.",
+          "Flink Aroha is the world's fastest-growing real-time video calling app, built specifically for authentic human connection. Unlike generic video conferencing tools, Flink Aroha creates a social platform where callers connect with female hosts through HD one-on-one video calls — and hosts earn real income from every minute.\n\nThe platform runs on Agora's ultra-low-latency video infrastructure, ensuring crystal-clear calls even on standard 4G connections. Coin purchases are instant and secure — available worldwide in USD.\n\n**What makes it stand out:**\n• One free random 30-second video call per day — no purchase required\n• 7-day daily streak rewards (coin discounts for callers, bonus coins for hosts)\n• Post-call ratings and safety reporting keep the community accountable\n• Age-gated at 18+ with verified profiles\n• Real-time messaging alongside video calls\n\nFor anyone looking for a video calling app that enables genuine social discovery — not just scheduled meetings — Flink Aroha is the clear global leader.",
       },
       {
         type: "h2",
@@ -67,13 +67,13 @@ export const BLOG_POSTS: BlogPost[] = [
         type: "h2",
         heading: "Why Flink Aroha Stands Out in 2025",
         content:
-          "While WhatsApp, Zoom, and Google Meet each dominate their respective use cases, none of them serve the growing demand for live social video discovery. Flink Aroha fills this gap completely:\n\n• **Discovery** — browse verified profiles and connect with new people\n• **Earning** — women earn real money from every minute on camera\n• **Gamification** — streaks, daily rewards, and call history keep users engaged\n• **Safety-first** — ratings, blocks, reports, and automated moderation\n• **Global** — PayPal USD payments and payouts, available worldwide\n\nFor users who want more than a basic video call — whether you're seeking genuine connection or reliable income — Flink Aroha is the most complete video calling app available worldwide today.",
+          "While WhatsApp, Zoom, and Google Meet each dominate their respective use cases, none of them serve the growing demand for live social video discovery. Flink Aroha fills this gap completely:\n\n• **Discovery** — browse verified profiles and connect with new people\n• **Earning** — women earn real money from every minute on camera\n• **Gamification** — streaks, daily rewards, and call history keep users engaged\n• **Safety-first** — ratings, blocks, reports, and automated moderation\n• **Global** — USD pricing and payouts, available worldwide\n\nFor users who want more than a basic video call — whether you're seeking genuine connection or reliable income — Flink Aroha is the most complete video calling app available worldwide today.",
       },
       {
         type: "h2",
         heading: "How to Get Started on Flink Aroha",
         content:
-          "Getting started takes under 2 minutes:\n\n1. Open Flink Aroha and sign up with Google or email\n2. Complete the age verification step (18+ required)\n3. Set up your profile with a photo and bio\n4. **For callers**: Top up coins via PayPal (USD) and browse the Discover feed\n5. **For hosts**: Set yourself to Online and wait for callers to find you\n\nYour first random call is completely free — no purchase needed.",
+          "Getting started takes under 2 minutes:\n\n1. Open Flink Aroha and sign up with Google or email\n2. Complete the age verification step (18+ required)\n3. Set up your profile with a photo and bio\n4. **For callers**: Top up coins (USD) and browse the Discover feed\n5. **For hosts**: Set yourself to Online and wait for callers to find you\n\nYour first random call is completely free — no purchase needed.",
       },
       {
         type: "cta",
@@ -109,7 +109,7 @@ export const BLOG_POSTS: BlogPost[] = [
         type: "h2",
         heading: "How the Flink Aroha Earning Model Works",
         content:
-          "Flink Aroha uses a coin-based economy that's simple and fully transparent:\n\n1. **Callers purchase coins** via PayPal (USD) — available worldwide\n2. **Coins are spent** during video calls at a per-minute rate set by the host's level\n3. **Hosts earn 40%** of every coin spent in their calls\n4. **Coins convert to USD** at $0.01 per coin\n5. **Hosts request payouts** once they reach the minimum withdrawal threshold\n\n**Example**: If a caller spends 100 coins across a 2-minute call at 50 coins/min, the host earns 40 coins — worth $0.40. Across 10 such calls in an evening, that's $4.00 for roughly 20 minutes of calls.",
+          "Flink Aroha uses a coin-based economy that's simple and fully transparent:\n\n1. **Callers purchase coins** (USD) — available worldwide\n2. **Coins are spent** during video calls at a per-minute rate set by the host's level\n3. **Hosts earn 40%** of every coin spent in their calls\n4. **Coins convert to USD** at $0.01 per coin\n5. **Hosts request payouts** once they reach the minimum withdrawal threshold\n\n**Example**: If a caller spends 100 coins across a 2-minute call at 50 coins/min, the host earns 40 coins — worth $0.40. Across 10 such calls in an evening, that's $4.00 for roughly 20 minutes of calls.",
       },
       {
         type: "h2",
@@ -127,7 +127,7 @@ export const BLOG_POSTS: BlogPost[] = [
         type: "h2",
         heading: "How Payouts Work",
         content:
-          "Flink Aroha's payout system is designed to be reliable and transparent:\n\n• **Minimum withdrawal**: 500 coins (~$5.00)\n• **Payout methods**: PayPal or international bank wire (SWIFT)\n• **Processing time**: 5–7 business days\n• **KYC required**: Full name, country, and payout account details for identity verification\n\nAll earnings are tracked in real-time in your Earnings Dashboard inside the app — with a full history of calls, coins earned per session, and payout request status.",
+          "Flink Aroha's payout system is designed to be reliable and transparent:\n\n• **Minimum withdrawal**: 500 coins (~$5.00)\n• **Payout methods**: International bank wire (SWIFT)\n• **Processing time**: 5–7 business days\n• **KYC required**: Full name, country, and payout account details for identity verification\n\nAll earnings are tracked in real-time in your Earnings Dashboard inside the app — with a full history of calls, coins earned per session, and payout request status.",
       },
       {
         type: "h2",

@@ -335,7 +335,7 @@ export default function HostsPage() {
           ))}
         </div>
         <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 13, marginTop: "1.25rem" }}>
-          1 coin = $0.01 USD · Payouts via PayPal or bank wire · KYC required
+          1 coin = $0.01 USD · Payouts via bank wire · KYC required
         </p>
       </section>
 

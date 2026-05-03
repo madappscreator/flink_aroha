@@ -130,10 +130,10 @@ export interface CreateCoinOrderBody {
   packageId: string;
 }
 
-export interface PayPalOrderSession {
-  /** PayPal approval URL — redirect user here to complete payment */
+export interface CoinOrderSession {
+  /** Checkout URL — redirect user here to complete payment */
   checkoutUrl: string;
-  /** PayPal Order ID */
+  /** Order ID */
   sessionId: string;
   amount: number;
   originalAmount: number;
@@ -145,7 +145,7 @@ export interface PayPalOrderSession {
 
 export interface CaptureCoinOrderBody {
   firebaseUid: string;
-  /** PayPal Order ID (the "token" query param from the return URL) */
+  /** Order ID returned from the order creation endpoint */
   orderId: string;
 }
 
@@ -266,7 +266,7 @@ export interface SubmitKycBody {
   /** @nullable */
   payoutInfo?: string | null;
   /** @nullable */
-  paypalEmail?: string | null;
+  payoutEmail?: string | null;
 }
 
 /**
@@ -296,7 +296,7 @@ export interface KycStatus {
   /** @nullable */
   payoutInfo?: string | null;
   /** @nullable */
-  paypalEmail?: string | null;
+  payoutEmail?: string | null;
   /** @nullable */
   rejectionReason?: string | null;
   /** @nullable */

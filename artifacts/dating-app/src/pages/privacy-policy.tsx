@@ -42,7 +42,7 @@ export default function PrivacyPolicy() {
             <li style={{ marginBottom: "0.5rem" }}><strong>Account data</strong> — name, email address, date of birth, gender, profile photo, and bio, provided during sign-up or onboarding.</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Usage data</strong> — pages visited, call durations, call history, and in-app actions used to improve the service.</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Device & network data</strong> — IP address, browser type, device model, and operating system for security and rate-limiting purposes.</li>
-            <li style={{ marginBottom: "0.5rem" }}><strong>Payment data</strong> — coin purchase amounts and transaction IDs. Full card or bank details are handled exclusively by PayPal and are never stored on our servers.</li>
+            <li style={{ marginBottom: "0.5rem" }}><strong>Payment data</strong> — coin purchase amounts and transaction IDs. Full card or bank details are handled exclusively by our payment processor and are never stored on our servers.</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Communications</strong> — in-app messages and call metadata (participants, duration). Message content is not read by us unless required for a safety investigation.</li>
             <li><strong>KYC data (hosts only)</strong> — full name, government ID, and payout account details required for earnings withdrawal.</li>
           </ul>
@@ -95,7 +95,7 @@ export default function PrivacyPolicy() {
 
         <Section title="7. Third-Party Services">
           <p>
-            We use the following third-party services which have their own privacy policies: Firebase (authentication, presence), Supabase (messaging), Agora (video calls), PayPal (payments), and Replit (infrastructure). We are not responsible for the privacy practices of these providers.
+            We use the following third-party services which have their own privacy policies: Firebase (authentication, presence), Supabase (messaging), Agora (video calls), Razorpay (payments), and Replit (infrastructure). We are not responsible for the privacy practices of these providers.
           </p>
         </Section>
 

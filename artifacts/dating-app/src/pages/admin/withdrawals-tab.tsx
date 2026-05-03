@@ -26,7 +26,7 @@ interface AdminWithdrawal {
   fullName:        string | null;
   bankAccount:     string | null;
   payoutInfo:      string | null;
-  paypalEmail:     string | null;
+  payoutEmail:     string | null;
   countryCode:     string | null;
 }
 
@@ -99,7 +99,7 @@ export default function WithdrawalsTab({ adminUid }: { adminUid: string }) {
       <td className="px-4 py-3 text-right font-mono text-sm">${parseFloat(w.amountUsd).toFixed(2)}</td>
       <td className="px-4 py-3 text-xs text-muted-foreground">
         <div className="font-medium">{w.fullName || "—"}</div>
-        {w.paypalEmail && <div>PayPal: {w.paypalEmail}</div>}
+        {w.payoutEmail && <div>Payout: {w.payoutEmail}</div>}
         {w.bankAccount && <div>Bank: {w.bankAccount}</div>}
         {w.payoutInfo  && <div>SWIFT: {w.payoutInfo}</div>}
         {w.countryCode && <div className="text-muted-foreground/70">{w.countryCode}</div>}

@@ -23,6 +23,7 @@ import type {
   CaptureCoinOrderBody,
   CaptureCoinOrderResponse,
   ClaimDailyRewardBody,
+  CoinOrderSession,
   CoinPackage,
   CoinWallet,
   Conversation,
@@ -49,7 +50,6 @@ import type {
   HealthStatus,
   KycStatus,
   Message,
-  PayPalOrderSession,
   RandomMatchBody,
   RandomMatchResponse,
   ReferralInfo,
@@ -680,7 +680,7 @@ export function useGetCoinPackages<
 }
 
 /**
- * @summary Create a PayPal order for coin purchase
+ * @summary Create a coin purchase order
  */
 export const getCreateCoinOrderUrl = () => {
   return `/api/coins/order`;
@@ -689,8 +689,8 @@ export const getCreateCoinOrderUrl = () => {
 export const createCoinOrder = async (
   createCoinOrderBody: CreateCoinOrderBody,
   options?: RequestInit,
-): Promise<PayPalOrderSession> => {
-  return customFetch<PayPalOrderSession>(getCreateCoinOrderUrl(), {
+): Promise<CoinOrderSession> => {
+  return customFetch<CoinOrderSession>(getCreateCoinOrderUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -743,7 +743,7 @@ export type CreateCoinOrderMutationBody = BodyType<CreateCoinOrderBody>;
 export type CreateCoinOrderMutationError = ErrorType<unknown>;
 
 /**
- * @summary Create a PayPal order for coin purchase
+ * @summary Create a coin purchase order
  */
 export const useCreateCoinOrder = <
   TError = ErrorType<unknown>,
@@ -766,7 +766,7 @@ export const useCreateCoinOrder = <
 };
 
 /**
- * @summary Capture a PayPal order after user approval and credit coins
+ * @summary Capture a coin order after payment and credit coins
  */
 export const getCaptureCoinOrderUrl = () => {
   return `/api/coins/capture`;
@@ -829,7 +829,7 @@ export type CaptureCoinOrderMutationBody = BodyType<CaptureCoinOrderBody>;
 export type CaptureCoinOrderMutationError = ErrorType<unknown>;
 
 /**
- * @summary Capture a PayPal order after user approval and credit coins
+ * @summary Capture a coin order after payment and credit coins
  */
 export const useCaptureCoinOrder = <
   TError = ErrorType<unknown>,

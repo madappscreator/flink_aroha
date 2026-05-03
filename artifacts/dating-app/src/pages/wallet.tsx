@@ -1,25 +1,19 @@
 import { useAuth } from "@/lib/auth-context";
-import { useGetCoinWallet, useGetCoinPackages, useCreateCoinOrder, useGetMyProfile } from "@workspace/api-client-react";
-import { usePaypal } from "@/hooks/use-paypal";
+import { useGetCoinWallet, useGetCoinPackages, useGetMyProfile } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, History, Loader2, Lock, Percent, Sparkles, Ticket, Video, Wallet as WalletIcon } from "lucide-react";
+import { Flame, History, Lock, Percent, Sparkles, Ticket, Video, Wallet as WalletIcon } from "lucide-react";
 import { format } from "date-fns";
-import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 
 export default function Wallet() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { openCheckout } = usePaypal();
   const [, navigate] = useLocation();
-  const [processingId, setProcessingId] = useState<string | null>(null);
-  const [capturingPayment, setCapturingPayment] = useState(false);
-  const captureCalledRef = useRef(false);
 
-  const { data: wallet, isLoading: walletLoading, refetch } = useGetCoinWallet(
+  const { data: wallet, isLoading: walletLoading } = useGetCoinWallet(
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid } }
   );
@@ -31,83 +25,16 @@ export default function Wallet() {
 
   const { data: packages, isLoading: packagesLoading } = useGetCoinPackages();
 
-  const createOrder = useCreateCoinOrder();
-
-  // Handle PayPal redirect-back — capture the order then credit coins
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const paymentStatus = params.get("payment");
-    const paypalOrderId = params.get("token"); // PayPal appends ?token=ORDER_ID&PayerID=…
-
-    if (paymentStatus === "cancelled") {
-      toast({ title: "Payment cancelled", variant: "destructive" });
-      window.history.replaceState({}, "", window.location.pathname);
-      return;
-    }
-
-    if (paymentStatus === "success" && paypalOrderId && user?.uid && !captureCalledRef.current) {
-      captureCalledRef.current = true;
-      setCapturingPayment(true);
-      window.history.replaceState({}, "", window.location.pathname);
-
-      const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
-      fetch(`${BASE}/api/coins/capture`, {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ firebaseUid: user.uid, orderId: paypalOrderId }),
-      })
-        .then(async (res) => {
-          if (!res.ok) throw new Error(await res.text());
-          return res.json() as Promise<{ success: boolean; coins: number }>;
-        })
-        .then(({ coins }) => {
-          toast({
-            title:       "Payment successful! 🎉",
-            description: `${coins} coins have been added to your wallet.`,
-          });
-          [500, 3_000, 8_000].forEach((d) => setTimeout(() => refetch(), d));
-        })
-        .catch(() => {
-          toast({
-            title:       "Payment received",
-            description: "Your coins may take a moment to appear. Refresh if they don't show up.",
-            variant:     "destructive",
-          });
-          [2_000, 8_000, 20_000].forEach((d) => setTimeout(() => refetch(), d));
-        })
-        .finally(() => setCapturingPayment(false));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid]);
-
-  const handlePurchase = async (packageId: string) => {
-    if (!user) return;
-    setProcessingId(packageId);
-    try {
-      const session = await createOrder.mutateAsync({
-        data: { firebaseUid: user.uid, packageId }
-      });
-
-      await openCheckout(session.checkoutUrl, () => {
-        refetch();
-      });
-    } catch {
-      toast({ title: "Order creation failed", variant: "destructive" });
-    } finally {
-      setProcessingId(null);
-    }
+  const handlePurchase = () => {
+    toast({
+      title:       "Payment coming soon",
+      description: "Our payment gateway is being set up. Check back shortly.",
+    });
   };
 
-  if (walletLoading || packagesLoading || profileLoading || capturingPayment) {
+  if (walletLoading || packagesLoading || profileLoading) {
     return (
       <div className="p-6 space-y-6">
-        {capturingPayment && (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-primary/10 border border-primary/20 p-6">
-            <Loader2 className="w-8 h-8 text-primary animate-spin" />
-            <p className="font-semibold text-primary">Processing your payment…</p>
-            <p className="text-xs text-muted-foreground">Hang tight, we're confirming your order with PayPal.</p>
-          </div>
-        )}
         <Skeleton className="w-full h-40 rounded-3xl" />
         <Skeleton className="w-full h-64 rounded-3xl" />
       </div>
@@ -135,7 +62,7 @@ export default function Wallet() {
     );
   }
 
-  const isFirstPurchase  = profile?.hasEverPurchased === false;
+  const isFirstPurchase   = profile?.hasEverPurchased === false;
   const streakDiscountPct = profile?.streakDiscountPct ?? 0;
 
   const effectivePrice = (priceUsd: number) =>
@@ -159,7 +86,7 @@ export default function Wallet() {
           <div>
             <p className="font-bold text-sm">First Top-Up Bonus — 30% Extra Coins!</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Buy any coin pack today and receive an extra 30% coins on top of the listed amount — automatically applied at checkout.
+              Buy any coin pack and receive an extra 30% coins on top of the listed amount — automatically applied at checkout.
             </p>
           </div>
         </div>
@@ -273,12 +200,10 @@ export default function Wallet() {
                   <Button
                     className="w-full rounded-full"
                     variant={pkg.popular ? "default" : "outline"}
-                    onClick={() => handlePurchase(pkg.id)}
-                    disabled={processingId === pkg.id || !!wallet?.walletFrozen}
+                    onClick={handlePurchase}
+                    disabled={!!wallet?.walletFrozen}
                   >
-                    {processingId === pkg.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : wallet?.walletFrozen ? (
+                    {wallet?.walletFrozen ? (
                       <><Lock className="w-3 h-3 mr-1" /> Frozen</>
                     ) : hasDiscount ? (
                       <span className="flex items-center gap-1.5">

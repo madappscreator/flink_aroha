@@ -8,6 +8,6 @@
 
 export interface CaptureCoinOrderBody {
   firebaseUid: string;
-  /** PayPal Order ID (the "token" query param from the return URL) */
+  /** Order ID returned from the order creation endpoint */
   orderId: string;
 }

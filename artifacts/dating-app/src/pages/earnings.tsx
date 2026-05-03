@@ -66,7 +66,7 @@ export default function Earnings() {
     countryCode:       "",
     bankAccountNumber: "",
     payoutInfo:        "",
-    paypalEmail:       "",
+    payoutEmail:       "",
   });
 
   const { data: summary, isLoading, refetch } = useGetEarningsSummary(
@@ -140,14 +140,14 @@ export default function Earnings() {
     e.preventDefault();
     if (!user) return;
 
-    const hasPaypal   = !!kycForm.paypalEmail.trim();
-    const hasBankWire = !!(kycForm.bankAccountNumber.trim() && kycForm.payoutInfo.trim());
+    const hasPayoutEmail = !!kycForm.payoutEmail.trim();
+    const hasBankWire    = !!(kycForm.bankAccountNumber.trim() && kycForm.payoutInfo.trim());
 
-    if (!hasPaypal && !hasBankWire) {
+    if (!hasPayoutEmail && !hasBankWire) {
       toast({
-        title:   "Payout method required",
-        description: "Please provide a PayPal email OR bank account + SWIFT/BIC code.",
-        variant: "destructive",
+        title:       "Payout method required",
+        description: "Please provide a payout email OR bank account + SWIFT/BIC code.",
+        variant:     "destructive",
       });
       return;
     }
@@ -160,7 +160,7 @@ export default function Earnings() {
           countryCode:       kycForm.countryCode,
           bankAccountNumber: kycForm.bankAccountNumber || null,
           payoutInfo:        kycForm.payoutInfo || null,
-          paypalEmail:       kycForm.paypalEmail || null,
+          payoutEmail:       kycForm.payoutEmail || null,
         },
       });
       toast({ title: "KYC submitted", description: "We'll review your details and notify you once verified." });
@@ -181,7 +181,7 @@ export default function Earnings() {
         countryCode:       (kyc as any).countryCode       ?? "",
         bankAccountNumber: kyc.bankAccountNumber ?? "",
         payoutInfo:        (kyc as any).payoutInfo        ?? "",
-        paypalEmail:       (kyc as any).paypalEmail       ?? "",
+        payoutEmail:       (kyc as any).payoutEmail       ?? "",
       });
     }
     setKycDialogOpen(true);
@@ -361,7 +361,7 @@ export default function Earnings() {
                   </p>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-                  Payout will be sent via PayPal or bank wire to the account you submitted in KYC.
+                  Payout will be sent via your registered payout account from KYC.
                   Coins are deducted from your balance only after the request is approved.
                 </div>
                 <Button type="submit" className="w-full rounded-full" disabled={requestWithdrawal.isPending}>
@@ -460,11 +460,11 @@ export default function Earnings() {
             </p>
 
             <div className="space-y-2">
-              <Label>PayPal Email (recommended)</Label>
+              <Label>Payout Email</Label>
               <Input
-                value={kycForm.paypalEmail}
-                onChange={(e) => setKycForm({ ...kycForm, paypalEmail: e.target.value })}
-                placeholder="yourname@paypal.com"
+                value={kycForm.payoutEmail}
+                onChange={(e) => setKycForm({ ...kycForm, payoutEmail: e.target.value })}
+                placeholder="your-payout@email.com"
                 type="email"
                 disabled={!kycCanEdit}
               />

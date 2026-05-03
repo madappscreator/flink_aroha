@@ -222,7 +222,7 @@ export const GetCoinPackagesResponseItem = zod.object({
 export const GetCoinPackagesResponse = zod.array(GetCoinPackagesResponseItem);
 
 /**
- * @summary Create a PayPal order for coin purchase
+ * @summary Create a coin purchase order
  */
 export const CreateCoinOrderBody = zod.object({
   firebaseUid: zod.string(),
@@ -232,8 +232,8 @@ export const CreateCoinOrderBody = zod.object({
 export const CreateCoinOrderResponse = zod.object({
   checkoutUrl: zod
     .string()
-    .describe("PayPal approval URL — redirect user here to complete payment"),
-  sessionId: zod.string().describe("PayPal Order ID"),
+    .describe("Checkout URL — redirect user here to complete payment"),
+  sessionId: zod.string().describe("Order ID"),
   amount: zod.number(),
   originalAmount: zod.number(),
   discountApplied: zod.number(),
@@ -243,15 +243,13 @@ export const CreateCoinOrderResponse = zod.object({
 });
 
 /**
- * @summary Capture a PayPal order after user approval and credit coins
+ * @summary Capture a coin order after payment and credit coins
  */
 export const CaptureCoinOrderBody = zod.object({
   firebaseUid: zod.string(),
   orderId: zod
     .string()
-    .describe(
-      'PayPal Order ID (the \"token\" query param from the return URL)',
-    ),
+    .describe("Order ID returned from the order creation endpoint"),
 });
 
 export const CaptureCoinOrderResponse = zod.object({
@@ -400,7 +398,7 @@ export const SubmitKycBody = zod.object({
   countryCode: zod.string(),
   bankAccountNumber: zod.string().nullish(),
   payoutInfo: zod.string().nullish(),
-  paypalEmail: zod.string().nullish(),
+  payoutEmail: zod.string().nullish(),
 });
 
 export const SubmitKycResponse = zod.object({
@@ -418,7 +416,7 @@ export const SubmitKycResponse = zod.object({
   countryCode: zod.string().nullish(),
   bankAccountNumber: zod.string().nullish(),
   payoutInfo: zod.string().nullish(),
-  paypalEmail: zod.string().nullish(),
+  payoutEmail: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   createdAt: zod.coerce.date().nullish(),
 });
@@ -445,7 +443,7 @@ export const GetKycStatusResponse = zod.object({
   countryCode: zod.string().nullish(),
   bankAccountNumber: zod.string().nullish(),
   payoutInfo: zod.string().nullish(),
-  paypalEmail: zod.string().nullish(),
+  payoutEmail: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   createdAt: zod.coerce.date().nullish(),
 });

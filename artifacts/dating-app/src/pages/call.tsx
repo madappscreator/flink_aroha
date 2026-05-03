@@ -4,7 +4,6 @@ import { useAuth } from "@/lib/auth-context";
 import {
   useEndCall,
   useGetMyProfile,
-  useGetCoinPackages,
 } from "@workspace/api-client-react";
 import AgoraRTC, {
   IAgoraRTCClient,
@@ -28,7 +27,6 @@ import { ENV } from "@/lib/env";
 import { useToast } from "@/hooks/use-toast";
 import { useCallSignaling } from "@/lib/incoming-call";
 import { resolvePhotoUrl } from "@/lib/photo-url";
-import { PayPalTopUpSheet } from "@/components/paypal-topup-sheet";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db as firestoreDb } from "@/lib/firebase";
 
@@ -81,7 +79,6 @@ export default function Call() {
     { firebaseUid: user?.uid || "" },
     { query: { enabled: !!user?.uid, refetchInterval: 30_000, staleTime: 0 } }
   );
-  const { data: packages } = useGetCoinPackages();
   const endCallMutation = useEndCall();
 
   // Capture initial balance the moment the call is joined
@@ -295,12 +292,6 @@ export default function Call() {
     }
   };
 
-  const handleTopUpSuccess = async (coinsAdded: number, packageName: string) => {
-    setShowTopUpSheet(false);
-    await refetchProfile();
-    toast({ title: `+${coinsAdded} coins added!`, description: `${packageName} complete — keep calling.` });
-  };
-
   const toggleMic = () => {
     if (localAudioTrack) { localAudioTrack.setMuted(!isMuted); setIsMuted(!isMuted); }
   };
@@ -331,7 +322,7 @@ export default function Call() {
             onClick={() => setShowTopUpSheet(true)}
           >
             <Zap className="w-4 h-4" />
-            Top Up with PayPal
+            Top Up
           </Button>
 
           <Button
@@ -343,19 +334,7 @@ export default function Call() {
           </Button>
         </div>
 
-        <PayPalTopUpSheet
-          open={showTopUpSheet}
-          onOpenChange={setShowTopUpSheet}
-          packages={packages ?? []}
-          callRate={callRate}
-          timeRemainingSeconds={null}
-          userId={user?.uid ?? ""}
-          onSuccess={async (coins, name) => {
-            setShowTopUpSheet(false);
-            await refetchProfile();
-            toast({ title: `+${coins} coins added!`, description: `${name} complete.` });
-          }}
-        />
+        {/* TODO: Razorpay in-call top-up (see Prompt 2) */}
       </>
     );
   }
@@ -488,16 +467,7 @@ export default function Call() {
         </Button>
       </div>
 
-      {/* ── In-call PayPal top-up sheet ── */}
-      <PayPalTopUpSheet
-        open={showTopUpSheet}
-        onOpenChange={setShowTopUpSheet}
-        packages={packages ?? []}
-        callRate={callRate}
-        timeRemainingSeconds={timeRemainingSeconds}
-        userId={user?.uid ?? ""}
-        onSuccess={handleTopUpSuccess}
-      />
+      {/* TODO: Razorpay in-call top-up (see Prompt 2) */}
     </div>
   );
 }

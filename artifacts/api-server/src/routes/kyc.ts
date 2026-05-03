@@ -18,7 +18,7 @@ async function mirrorKycToFirestore(opts: {
   countryCode: string;
   bankAccountNumber: string;
   payoutInfo: string;
-  paypalEmail: string | null;
+  payoutEmail: string | null;
 }): Promise<void> {
   if (!FS_BASE || !FS_KEY) return;
 
@@ -39,7 +39,7 @@ async function mirrorKycToFirestore(opts: {
               countryCode:       { stringValue: opts.countryCode },
               bankAccountNumber: { stringValue: opts.bankAccountNumber },
               payoutInfo:        { stringValue: opts.payoutInfo },
-              paypalEmail:       { stringValue: opts.paypalEmail ?? "" },
+              payoutEmail:       { stringValue: opts.payoutEmail ?? "" },
               submittedAt:       { timestampValue: new Date().toISOString() },
             },
           },
@@ -58,7 +58,7 @@ function emptyKyc(firebaseUid: string) {
     countryCode:       null,
     bankAccountNumber: null,
     payoutInfo:        null,
-    paypalEmail:       null,
+    payoutEmail:       null,
     rejectionReason:   null,
     createdAt:         null,
   };
@@ -92,7 +92,7 @@ router.get("/kyc/status", async (req, res): Promise<void> => {
     countryCode:       kyc.countryCode,
     bankAccountNumber: kyc.bankAccountNumber,
     payoutInfo:        kyc.payoutInfo,
-    paypalEmail:       kyc.paypalEmail,
+    payoutEmail:       kyc.payoutEmail,
     rejectionReason:   kyc.rejectionReason,
     createdAt:         kyc.createdAt.toISOString(),
   });
@@ -106,7 +106,7 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
     return;
   }
 
-  const { firebaseUid, fullName, countryCode, bankAccountNumber, payoutInfo, paypalEmail } =
+  const { firebaseUid, fullName, countryCode, bankAccountNumber, payoutInfo, payoutEmail } =
     parsed.data;
 
   const [user] = await db
@@ -128,7 +128,7 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
   const cleanCountry     = (countryCode ?? "").trim();
   const cleanBankAccount = (bankAccountNumber ?? "").trim();
   const cleanPayoutInfo  = (payoutInfo ?? "").trim();
-  const cleanPaypalEmail = paypalEmail?.trim() || null;
+  const cleanPayoutEmail = payoutEmail?.trim() || null;
 
   if (cleanFullName.length < 2) {
     res.status(400).json({ error: "Please enter your full legal name" });
@@ -140,13 +140,13 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
     return;
   }
 
-  // Must have at least PayPal email OR bank account + payout info (SWIFT/BIC)
-  const hasPaypal = !!cleanPaypalEmail;
-  const hasBankWire = !!(cleanBankAccount && cleanPayoutInfo);
+  // Must have at least a payout email OR bank account + payout info (SWIFT/BIC)
+  const hasPayoutEmail = !!cleanPayoutEmail;
+  const hasBankWire    = !!(cleanBankAccount && cleanPayoutInfo);
 
-  if (!hasPaypal && !hasBankWire) {
+  if (!hasPayoutEmail && !hasBankWire) {
     res.status(400).json({
-      error: "Please provide either a PayPal email or bank account details (account number + SWIFT/BIC code)",
+      error: "Please provide either a payout email or bank account details (account number + SWIFT/BIC code)",
     });
     return;
   }
@@ -175,7 +175,7 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
         countryCode:       cleanCountry,
         bankAccountNumber: cleanBankAccount,
         payoutInfo:        cleanPayoutInfo,
-        paypalEmail:       cleanPaypalEmail,
+        payoutEmail:       cleanPayoutEmail,
         status:            "pending",
         rejectionReason:   null,
         updatedAt:         new Date(),
@@ -191,7 +191,7 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
         countryCode:       cleanCountry,
         bankAccountNumber: cleanBankAccount,
         payoutInfo:        cleanPayoutInfo,
-        paypalEmail:       cleanPaypalEmail,
+        payoutEmail:       cleanPayoutEmail,
       })
       .returning();
   }
@@ -203,7 +203,7 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
     countryCode:       cleanCountry,
     bankAccountNumber: cleanBankAccount,
     payoutInfo:        cleanPayoutInfo,
-    paypalEmail:       cleanPaypalEmail,
+    payoutEmail:       cleanPayoutEmail,
   });
 
   res.json({
@@ -214,7 +214,7 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
     countryCode:       row.countryCode,
     bankAccountNumber: row.bankAccountNumber,
     payoutInfo:        row.payoutInfo,
-    paypalEmail:       row.paypalEmail,
+    payoutEmail:       row.payoutEmail,
     rejectionReason:   row.rejectionReason,
     createdAt:         row.createdAt.toISOString(),
   });

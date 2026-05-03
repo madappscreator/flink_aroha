@@ -101,13 +101,13 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - Events: `incoming_call` (ringing modal on female client) → `call_declined` or Agora join
 - Server creates both caller and callee tokens; passed via URL params to call screen
 
-### Coin Wallet (Male users) — Razorpay / USD
+### Coin Wallet (Male users) — Razorpay / INR
 - `GET /api/coins/wallet` — balance + transaction history
-- `GET /api/coins/packages` — 5 packages: $0.99/100c, $1.99/210c, $4.99/550c, $9.99/1150c, $19.99/2400c (with bonusPct 0–20%)
-- `POST /api/coins/order` — creates Razorpay Order; applies streak discount + calculates totalCoins (incl. bonusPct + 30% first-purchase bonus); stores in `pending_coin_orders`; returns `{orderId, amount, currency, keyId, totalCoins}`
+- `GET /api/coins/packages` — 5 packages: ₹49/50c, ₹99/110c, ₹299/360c (+Most Popular), ₹499/650c, ₹999/1400c (with bonusPct 0–40%)
+- `POST /api/coins/order` — creates Razorpay Order in INR (paise); applies streak discount + calculates totalCoins (incl. bonusPct + 30% first-purchase bonus); stores in `pending_coin_orders`; returns `{orderId, amount, currency, keyId, totalCoins}`
 - `POST /api/coins/verify` — verifies Razorpay HMAC signature (`order_id|payment_id` + key_secret), credits coins, handles referrals, resets streak discount
 - `POST /api/coins/webhook` — raw-body webhook (express.raw before express.json in app.ts); verifies with `RAZORPAY_WEBHOOK_SECRET`; handles `payment.captured` (backup credit), `payment.failed`, `refund.created` (freeze wallet), `payment.dispute.created` (freeze + flag)
-- COIN_TO_USD = $0.01/coin; all prices in USD; Razorpay handles currency conversion
+- COIN_TO_INR = ₹0.50/coin (host payout rate); all prices in INR; currency: "INR"; amount in paise
 - First purchase: +30% bonus coins; sets `hasEverPurchased=true`
 - Streak discount: `streakDiscountPct` applied to USD price, reset after successful purchase
 - Idempotency: Firestore `processed_payments/{paymentId}` prevents double-credit; `pending_coin_orders` table tracks order status
@@ -458,13 +458,14 @@ lib/
 
 ## Economics
 
-- **1 coin = ₹0.78** (cash rate for payouts)
-- Men pay INR via Razorpay; coins credited to their wallet
+- **1 coin = ₹0.50** (host payout rate)
+- ~₹1 per coin purchase rate (base, ₹99 pack = 100 coins)
+- Men pay INR via Razorpay; amounts in paise; currency: "INR"
 - Call billing: `ceil(durationSeconds / 60) × callRate` coins/minute
 - Host (female) earnings: **40%** of coins spent on their calls
 - Platform retains: **60%** of coin spend
 - Gift split: **40%** to recipient, **60%** platform
-- Payout minimum: first withdrawal ≥ 500 coins; subsequent ≥ 200 coins
+- Payout minimum: first withdrawal ≥ 500 coins (~₹250); subsequent ≥ 200 coins (~₹100)
 
 ---
 

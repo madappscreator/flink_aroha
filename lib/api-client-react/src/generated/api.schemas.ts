@@ -93,7 +93,7 @@ export interface UpsertProfileBody {
 
 export interface CoinPackage {
   id: string;
-  usd: number;
+  inr: number;
   coins: number;
   bonusPct: number;
   label: string;
@@ -231,7 +231,7 @@ export interface WithdrawalRequest {
   id: string;
   firebaseUid: string;
   coins: number;
-  amountUsd: number;
+  amountInr: number;
   status: WithdrawalRequestStatus;
   createdAt: string;
 }
@@ -250,7 +250,7 @@ export interface EarningsSummary {
   firstWithdrawalCompleted: boolean;
   /** Minimum coins required to request next withdrawal */
   minimumCoinsRequired: number;
-  coinToUsdRate: number;
+  coinToInrRate: number;
   withdrawalHistory: WithdrawalRequest[];
 }
 

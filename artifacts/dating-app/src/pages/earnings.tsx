@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import {
   Flame,
-  DollarSign,
+  IndianRupee,
   Clock,
   Video,
   Loader2,
@@ -88,9 +88,9 @@ export default function Earnings() {
   );
   const acceptGuestCalls = profile?.acceptGuestCalls ?? true;
 
-  const rate     = (summary as any)?.coinToUsdRate ?? 0.01;
+  const rate     = (summary as any)?.coinToInrRate ?? 0.50;
   const minCoins = summary?.minimumCoinsRequired ?? 500;
-  const minUsd   = (minCoins * rate).toFixed(2);
+  const minInr   = (minCoins * rate).toFixed(2);
 
   const kycVerified       = !!summary?.kycVerified;
   const hasPendingRequest = (summary?.pendingWithdrawal ?? 0) > 0;
@@ -112,7 +112,7 @@ export default function Earnings() {
       return;
     }
     if (coins < minCoins) {
-      toast({ title: `Minimum ${minCoins} coins ($${minUsd}) required`, variant: "destructive" });
+      toast({ title: `Minimum ${minCoins} coins (₹${minInr}) required`, variant: "destructive" });
       return;
     }
     if (coins > summary.availableCoins) {
@@ -266,7 +266,7 @@ export default function Earnings() {
     : withdrawalCooldownUntil
     ? `One withdrawal per 7 days. Available in ${formatCountdown(withdrawalCooldownUntil)}.`
     : (summary?.availableCoins ?? 0) < minCoins
-    ? `Minimum ${minCoins} coins ($${minUsd}) required.`
+    ? `Minimum ${minCoins} coins (₹${minInr}) required.`
     : null;
 
   return (
@@ -315,10 +315,10 @@ export default function Earnings() {
               <span className="text-xl mb-2 font-medium">coins</span>
             </div>
             <p className="text-white/70 text-sm mt-2 flex items-center gap-1">
-              <DollarSign className="w-3.5 h-3.5" /> ≈ ${((summary?.availableCoins || 0) * rate).toFixed(2)} USD
+              <IndianRupee className="w-3.5 h-3.5" /> ≈ ₹{((summary?.availableCoins || 0) * rate).toFixed(2)}
             </p>
             <p className="text-white/70 text-xs mt-1">
-              Minimum withdrawal: {minCoins} coins (~${minUsd})
+              Minimum withdrawal: {minCoins} coins (~₹{minInr})
               {!summary?.firstWithdrawalCompleted ? " for your first payout" : ""}
             </p>
           </div>
@@ -357,7 +357,7 @@ export default function Earnings() {
                     max={summary?.availableCoins}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Rate: 1 coin = ${rate.toFixed(3)} USD. Minimum: {minCoins} coins (~${minUsd}).
+                    Rate: 1 coin = ₹{rate.toFixed(2)}. Minimum: {minCoins} coins (~₹{minInr}).
                   </p>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
@@ -404,7 +404,7 @@ export default function Earnings() {
                     <div>
                       <p className="font-medium">
                         {req.coins} coins&nbsp;
-                        <span className="text-muted-foreground font-normal">(${req.amountUsd.toFixed(2)})</span>
+                        <span className="text-muted-foreground font-normal">(₹{(req as any).amountInr?.toFixed(2) ?? "—"})</span>
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {format(new Date(req.createdAt), "MMM d, yyyy")}

@@ -16,9 +16,9 @@ import {
 const router: IRouter = Router();
 
 // ── Conversion + withdrawal rules ─────────────────────────────────────────────
-const COIN_TO_USD                     = 0.01;  // $0.01 per coin
-const FIRST_WITHDRAWAL_MIN_COINS      = 500;   // $5.00 payout
-const SUBSEQUENT_WITHDRAWAL_MIN_COINS = 200;   // $2.00 payout
+const COIN_TO_INR                     = 0.50;  // ₹0.50 per coin (host payout rate)
+const FIRST_WITHDRAWAL_MIN_COINS      = 500;   // ₹250 payout
+const SUBSEQUENT_WITHDRAWAL_MIN_COINS = 200;   // ₹100 payout
 const WITHDRAWAL_COOLDOWN_MS          = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function minimumCoinsFor(firstWithdrawalCompleted: boolean): number {
@@ -148,12 +148,12 @@ router.get("/earnings/summary", async (req, res): Promise<void> => {
     kycStatus: kyc?.status ?? null,
     firstWithdrawalCompleted,
     minimumCoinsRequired: minimumCoinsFor(firstWithdrawalCompleted),
-    coinToUsdRate: COIN_TO_USD,
+    coinToInrRate: COIN_TO_INR,
     withdrawalCooldownUntil,
     withdrawalHistory: withdrawals.map((w) => ({
       ...w,
       id:        String(w.id),
-      amountUsd: Number(w.amountUsd),
+      amountInr: Number(w.amountUsd),
       createdAt: w.createdAt.toISOString(),
     })),
   });
@@ -256,11 +256,11 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
   const minCoins = minimumCoinsFor(firstWithdrawalCompleted);
 
   if (coins < minCoins) {
-    const minUsd = (minCoins * COIN_TO_USD).toFixed(2);
+    const minInr = (minCoins * COIN_TO_INR).toFixed(2);
     res.status(400).json({
       error: firstWithdrawalCompleted
-        ? `Minimum withdrawal is ${minCoins} coins (~$${minUsd}).`
-        : `First withdrawal requires at least ${minCoins} coins (~$${minUsd}).`,
+        ? `Minimum withdrawal is ${minCoins} coins (~₹${minInr}).`
+        : `First withdrawal requires at least ${minCoins} coins (~₹${minInr}).`,
     });
     return;
   }
@@ -270,7 +270,7 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     return;
   }
 
-  const amountUsd = coins * COIN_TO_USD;
+  const amountInr = coins * COIN_TO_INR;
   const now = new Date();
 
   const [withdrawal] = await db
@@ -278,7 +278,7 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     .values({
       firebaseUid,
       coins,
-      amountUsd:   String(amountUsd),
+      amountUsd:   String(amountInr),  // reusing column; stores INR value
       bankAccount: kyc.bankAccountNumber ?? undefined,
       status:      "pending",
     })
@@ -289,7 +289,7 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     id:          String(withdrawal.id),
     uid:         firebaseUid,
     coins,
-    amountUsd,
+    amountUsd:   amountInr,
     payoutInfo:  kyc.payoutInfo,
     bankDetails: kyc.bankAccountNumber,
     timestamp:   now.toISOString(),
@@ -298,7 +298,7 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
   res.json({
     ...withdrawal,
     id:        String(withdrawal.id),
-    amountUsd: Number(withdrawal.amountUsd),
+    amountInr: Number(withdrawal.amountUsd),
     createdAt: withdrawal.createdAt.toISOString(),
   });
 });

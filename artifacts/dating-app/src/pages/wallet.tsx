@@ -82,10 +82,10 @@ export default function Wallet() {
   const isFirstPurchase   = profile?.hasEverPurchased === false;
   const streakDiscountPct = profile?.streakDiscountPct ?? 0;
 
-  const effectiveUsd = (usd: number) =>
+  const effectiveInr = (inr: number) =>
     streakDiscountPct > 0
-      ? Math.round(usd * (1 - streakDiscountPct / 100) * 100) / 100
-      : usd;
+      ? Math.round(inr * (1 - streakDiscountPct / 100))
+      : inr;
 
   return (
     <div className="p-4 sm:p-6 space-y-8">
@@ -135,7 +135,7 @@ export default function Wallet() {
             <span className="text-6xl font-serif font-bold">{wallet?.balance ?? 0}</span>
             <span className="text-xl mb-2 font-medium">coins</span>
           </div>
-          <p className="text-white/70 text-xs mt-2">≈ ${((wallet?.balance ?? 0) * 0.01).toFixed(2)} USD value</p>
+          <p className="text-white/70 text-xs mt-2">≈ ₹{((wallet?.balance ?? 0) * 0.50).toFixed(2)} value</p>
         </CardContent>
       </Card>
 
@@ -178,8 +178,8 @@ export default function Wallet() {
         <h2 className="text-xl font-serif font-semibold mb-4">Buy Coins</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {packages?.map((pkg) => {
-            const discounted     = effectiveUsd(pkg.usd);
-            const hasDiscount    = discounted < pkg.usd;
+            const discounted     = effectiveInr(pkg.inr);
+            const hasDiscount    = discounted < pkg.inr;
             const totalCoins     = Math.floor(pkg.coins * (1 + pkg.bonusPct / 100));
             const totalWithBonus = isFirstPurchase ? Math.floor(totalCoins * 1.30) : totalCoins;
             const isPurchasing   = purchasingId === pkg.id;
@@ -228,11 +228,11 @@ export default function Wallet() {
                       <><Lock className="w-3 h-3 mr-1" /> Frozen</>
                     ) : hasDiscount ? (
                       <span className="flex items-center gap-1.5">
-                        <span className="line-through text-xs opacity-60">${pkg.usd.toFixed(2)}</span>
-                        <span>${discounted.toFixed(2)}</span>
+                        <span className="line-through text-xs opacity-60">₹{pkg.inr}</span>
+                        <span>₹{discounted}</span>
                       </span>
                     ) : (
-                      `$${pkg.usd.toFixed(2)}`
+                      `₹${pkg.inr}`
                     )}
                   </Button>
                 </CardContent>
@@ -241,7 +241,7 @@ export default function Wallet() {
           })}
         </div>
         <p className="text-xs text-center text-muted-foreground mt-4">
-          Secure payments via Razorpay · Coins never expire · USD pricing
+          Secure payments via Razorpay · Coins never expire · INR pricing
         </p>
       </div>
 

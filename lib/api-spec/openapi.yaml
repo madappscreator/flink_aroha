@@ -838,7 +838,7 @@ components:
       properties:
         id:
           type: string
-        usd:
+        inr:
           type: number
         coins:
           type: integer
@@ -850,7 +850,7 @@ components:
           type: string
       required:
         - id
-        - usd
+        - inr
         - coins
         - bonusPct
         - label
@@ -1083,7 +1083,7 @@ components:
         minimumCoinsRequired:
           type: integer
           description: Minimum coins required to request next withdrawal
-        coinToUsdRate:
+        coinToInrRate:
           type: number
         withdrawalHistory:
           type: array
@@ -1101,7 +1101,7 @@ components:
         - kycStatus
         - firstWithdrawalCompleted
         - minimumCoinsRequired
-        - coinToUsdRate
+        - coinToInrRate
         - withdrawalHistory
 
     SubmitKycBody:
@@ -1174,7 +1174,7 @@ components:
           type: string
         coins:
           type: integer
-        amountUsd:
+        amountInr:
           type: number
         status:
           type: string
@@ -1186,7 +1186,7 @@ components:
         - id
         - firebaseUid
         - coins
-        - amountUsd
+        - amountInr
         - status
         - createdAt
 

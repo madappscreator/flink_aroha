@@ -11,7 +11,7 @@ export interface WithdrawalRequest {
   id: string;
   firebaseUid: string;
   coins: number;
-  amountUsd: number;
+  amountInr: number;
   status: WithdrawalRequestStatus;
   createdAt: Date;
 }

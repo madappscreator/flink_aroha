@@ -213,7 +213,7 @@ export const GetCoinWalletResponse = zod.object({
  */
 export const GetCoinPackagesResponseItem = zod.object({
   id: zod.string(),
-  usd: zod.number(),
+  inr: zod.number(),
   coins: zod.number(),
   bonusPct: zod.number(),
   label: zod.string(),
@@ -354,13 +354,13 @@ export const GetEarningsSummaryResponse = zod.object({
   minimumCoinsRequired: zod
     .number()
     .describe("Minimum coins required to request next withdrawal"),
-  coinToUsdRate: zod.number(),
+  coinToInrRate: zod.number(),
   withdrawalHistory: zod.array(
     zod.object({
       id: zod.string(),
       firebaseUid: zod.string(),
       coins: zod.number(),
-      amountUsd: zod.number(),
+      amountInr: zod.number(),
       status: zod.enum(["pending", "processing", "completed", "rejected"]),
       createdAt: zod.coerce.date(),
     }),
@@ -379,7 +379,7 @@ export const RequestWithdrawalResponse = zod.object({
   id: zod.string(),
   firebaseUid: zod.string(),
   coins: zod.number(),
-  amountUsd: zod.number(),
+  amountInr: zod.number(),
   status: zod.enum(["pending", "processing", "completed", "rejected"]),
   createdAt: zod.coerce.date(),
 });

@@ -8,7 +8,7 @@
 
 export interface CoinPackage {
   id: string;
-  usd: number;
+  inr: number;
   coins: number;
   bonusPct: number;
   label: string;

@@ -211,11 +211,11 @@ router.post("/coins/order", async (req, res): Promise<void> => {
   const keyId = process.env.RAZORPAY_KEY_ID;
   if (!keyId) { res.status(503).json({ error: "Payment gateway not configured" }); return; }
 
-  // Apply streak discount to USD price
+  // Apply streak discount to INR price
   const discountPct = user.streakDiscountPct ?? 0;
-  const finalUsd    = discountPct > 0
-    ? Math.round(pkg.usd * (1 - discountPct / 100) * 100) / 100
-    : pkg.usd;
+  const finalInr    = discountPct > 0
+    ? Math.round(pkg.inr * (1 - discountPct / 100))
+    : pkg.inr;
 
   // Calculate coins: base + bonusPct%
   let totalCoins = Math.floor(pkg.coins * (1 + pkg.bonusPct / 100));
@@ -224,12 +224,12 @@ router.post("/coins/order", async (req, res): Promise<void> => {
   const isFirstPurchase = !user.hasEverPurchased;
   if (isFirstPurchase) totalCoins = Math.floor(totalCoins * 1.30);
 
-  // Create Razorpay order
+  // Create Razorpay order (amount in paise = INR × 100)
   let order: any;
   try {
     order = await getRazorpay().orders.create({
-      amount:   Math.round(finalUsd * 100),  // cents
-      currency: "USD",
+      amount:   finalInr * 100,  // paise
+      currency: "INR",
       receipt:  `r_${firebaseUid.slice(0, 16)}_${Date.now().toString(36)}`,
       notes:    { firebaseUid, packageId, totalCoins: String(totalCoins) },
     });
@@ -244,7 +244,7 @@ router.post("/coins/order", async (req, res): Promise<void> => {
     razorpayOrderId:  order.id,
     firebaseUid,
     packageId,
-    amountCents:      Math.round(finalUsd * 100),
+    amountCents:      finalInr * 100,  // paise
     coinsToCredit:    totalCoins,
     isFirstPurchase:  isFirstPurchase ? "true" : "false",
   });

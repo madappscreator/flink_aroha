@@ -551,7 +551,7 @@ export default function Call() {
                         <Coins className="w-5 h-5 text-yellow-400" />
                         <span className="text-base font-bold">{totalCoins}</span>
                         <span className="text-[10px] text-white/60">coins</span>
-                        <span className="text-xs font-semibold text-white/80">${pkg.usd.toFixed(2)}</span>
+                        <span className="text-xs font-semibold text-white/80">₹{pkg.inr}</span>
                       </>
                     )}
                   </button>

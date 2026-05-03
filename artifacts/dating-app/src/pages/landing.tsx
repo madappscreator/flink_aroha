@@ -351,10 +351,19 @@ export default function Landing() {
               <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.35)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "0.75rem" }}>Contact</div>
               <a href="mailto:support@flinkaroha.com" style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, display: "block", textDecoration: "none" }}>support@flinkaroha.com</a>
             </div>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.35)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "0.75rem" }}>Legal</div>
+              {[{ href: "/privacy-policy", label: "Privacy Policy" }, { href: "/terms", label: "Terms of Use" }].map(({ href, label }) => (
+                <Link key={href} href={href}><div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, marginBottom: "0.35rem", cursor: "pointer" }}>{label}</div></Link>
+              ))}
+            </div>
           </div>
           <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: "1.5rem", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
             <span style={{ fontSize: 12, color: "rgba(255,255,255,0.25)" }}>© 2025 Flink Aroha. All rights reserved.</span>
-            <span style={{ fontSize: 12, color: "rgba(255,255,255,0.25)" }}>Real-Time Video Calling &amp; Earning · India</span>
+            <div style={{ display: "flex", gap: "1.25rem" }}>
+              <Link href="/privacy-policy"><span style={{ fontSize: 12, color: "rgba(255,255,255,0.25)", cursor: "pointer" }}>Privacy Policy</span></Link>
+              <Link href="/terms"><span style={{ fontSize: 12, color: "rgba(255,255,255,0.25)", cursor: "pointer" }}>Terms of Use</span></Link>
+            </div>
           </div>
         </div>
       </footer>

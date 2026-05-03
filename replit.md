@@ -20,6 +20,8 @@ A full-stack dating and video calling platform where men purchase coins and spen
 | `/blog/:slug` | Individual blog post | No |
 | `/changelog` | Version history & release notes | No |
 | `/guest-call` | **1 free 30-second video call, no login needed** | No |
+| `/privacy-policy` | Privacy Policy (data, age restriction, refund policy) | No |
+| `/terms` | Terms of Use (prohibited conduct, host earnings terms) | No |
 | `/auth/login` | Sign in / create account | No |
 | `/onboarding` | New user profile setup | Yes |
 | `/age-gate` | DOB verification (18+) | Yes |
@@ -371,6 +373,10 @@ ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 | `DEFAULT_OBJECT_STORAGE_BUCKET_ID` | ✅ | Replit Object Storage bucket ID |
 | `PRIVATE_OBJECT_DIR` | ✅ | Private storage path prefix |
 | `PUBLIC_OBJECT_SEARCH_PATHS` | ✅ | Public storage path prefix |
+| `PAYPAL_CLIENT_ID` | ✅ | PayPal REST API client ID |
+| `PAYPAL_CLIENT_SECRET` | ✅ | PayPal REST API client secret |
+| `PAYPAL_WEBHOOK_ID` | ✅ | PayPal webhook ID for signature verification (required at startup) |
+| `PAYPAL_MODE` | Optional | `sandbox` or `live` (defaults to `live`) |
 | `ADMIN_UIDS` | Optional | Comma-separated Firebase UIDs for admin access |
 | `RAZORPAY_WEBHOOK_SECRET` | Optional | Razorpay webhook signature secret |
 

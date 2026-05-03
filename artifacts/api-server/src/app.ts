@@ -39,7 +39,10 @@ app.post(
     try {
       await handlePayPalWebhookEvent(req.body, req.headers as Record<string, string | undefined>);
     } catch (err: any) {
-      logger.error({ err }, "PayPal webhook handling failed");
+      const sourceIp = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim()
+        ?? req.socket.remoteAddress
+        ?? "unknown";
+      logger.warn({ err: err?.message, sourceIp }, "PayPal webhook rejected");
       res.status(400).json({ error: "Webhook handling failed" });
       return;
     }

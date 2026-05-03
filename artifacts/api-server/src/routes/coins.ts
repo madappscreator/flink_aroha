@@ -232,28 +232,26 @@ export async function handlePayPalWebhookEvent(
   body:    unknown,
   headers: Record<string, string | undefined>
 ): Promise<void> {
-  const webhookId = process.env.PAYPAL_WEBHOOK_ID ?? "";
+  const webhookId = process.env.PAYPAL_WEBHOOK_ID;
+  if (!webhookId) {
+    throw new Error("FATAL: Webhook secret not configured. Set the required env var: PAYPAL_WEBHOOK_ID");
+  }
 
-  // Verify webhook signature when webhook ID is configured
-  if (webhookId) {
-    const verified = await verifyPayPalWebhook(
-      {
-        authAlgo:         headers["paypal-auth-algo"]         ?? "",
-        certUrl:          headers["paypal-cert-url"]          ?? "",
-        transmissionId:   headers["paypal-transmission-id"]   ?? "",
-        transmissionSig:  headers["paypal-transmission-sig"]  ?? "",
-        transmissionTime: headers["paypal-transmission-time"] ?? "",
-      },
-      webhookId,
-      body
-    );
+  const verified = await verifyPayPalWebhook(
+    {
+      authAlgo:         headers["paypal-auth-algo"]         ?? "",
+      certUrl:          headers["paypal-cert-url"]          ?? "",
+      transmissionId:   headers["paypal-transmission-id"]   ?? "",
+      transmissionSig:  headers["paypal-transmission-sig"]  ?? "",
+      transmissionTime: headers["paypal-transmission-time"] ?? "",
+    },
+    webhookId,
+    body
+  );
 
-    if (!verified) {
-      logger.warn("PayPal webhook signature verification failed — rejecting");
-      throw new Error("Invalid PayPal webhook signature");
-    }
-  } else {
-    logger.warn("PAYPAL_WEBHOOK_ID not set — skipping webhook signature verification");
+  if (!verified) {
+    logger.warn("PayPal webhook signature verification failed — rejecting");
+    throw new Error("Invalid PayPal webhook signature");
   }
 
   const event = body as { event_type: string; resource: Record<string, unknown> };

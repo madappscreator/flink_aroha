@@ -17,6 +17,10 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+if (!process.env["PAYPAL_WEBHOOK_ID"]) {
+  throw new Error("FATAL: Webhook secret not configured. Set the required env var: PAYPAL_WEBHOOK_ID");
+}
+
 app.listen(port, async (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");

@@ -13,8 +13,7 @@ export const withdrawalRequestsTable = pgTable("withdrawal_requests", {
   id: serial("id").primaryKey(),
   firebaseUid: text("firebase_uid").notNull(),
   coins: integer("coins").notNull(),
-  amountInr: numeric("amount_inr", { precision: 10, scale: 2 }).notNull(),
-  upiId: text("upi_id"),
+  amountUsd: numeric("amount_inr", { precision: 10, scale: 2 }).notNull(),
   bankAccount: text("bank_account"),
   status: text("status").notNull().default("pending"), // pending, processing, completed, rejected
   rejectionReason: text("rejection_reason"),

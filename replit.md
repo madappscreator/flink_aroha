@@ -98,25 +98,27 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - Events: `incoming_call` (ringing modal on female client) → `call_declined` or Agora join
 - Server creates both caller and callee tokens; passed via URL params to call screen
 
-### Coin Wallet (Male users)
+### Coin Wallet (Male users) — Stripe / USD
 - `GET /api/coins/wallet` — balance + transaction history
-- `GET /api/coins/packages` — available purchase packages
-- `POST /api/coins/order` — creates Razorpay order; applies streak discount if active
-- `POST /api/coins/verify` — **primary coin creditor**: verifies HMAC signature then credits coins (idempotent via Firestore `processed_payments/{paymentId}`)
-- `POST /api/coins/webhook` — **backup creditor**: fires on `payment.captured`; idempotency guard prevents double-credit
+- `GET /api/coins/packages` — available purchase packages (USD pricing: $0.99–$12.99)
+- `POST /api/coins/order` — creates Stripe Checkout Session; applies streak discount if active; returns `{checkoutUrl, sessionId}`
+- Stripe webhook `POST /api/stripe/webhook` — `checkout.session.completed` credits coins (idempotent via `stripe_session_id`)
+- COIN_TO_USD = $0.01/coin; packages: 50/$0.99, 150/$1.99, 350/$3.99, 700/$6.99, 1500/$12.99
 - First purchase: +30% bonus coins; sets `hasEverPurchased=true`
-- Streak discount: `streakDiscountPct` consumed on successful verify
-- Wallet frozen after 2 chargebacks: purchase buttons disabled, lock banner shown
+- Streak discount: `streakDiscountPct` consumed on successful checkout
+- Wallet frozen after chargebacks: purchase buttons disabled, lock banner shown
+- Success URL: `${baseUrl}/wallet?payment=success&sessionId={CHECKOUT_SESSION_ID}`
+- In-call top-up: opens Stripe in new window to avoid disrupting the call; wallet polls every 30 s
 
-### Earnings Dashboard + KYC (Female users)
-- Coin balance with INR equivalent (₹0.78/coin)
-- **KYC form**: PAN number, bank account, IFSC code, optional UPI ID (`POST /api/kyc/submit`)
+### Earnings Dashboard + KYC (Female users) — USD
+- Coin balance with USD equivalent ($0.01/coin)
+- **KYC form**: full name, country, PayPal email OR bank account + SWIFT/BIC (`POST /api/kyc/submit`)
 - KYC statuses: `not_submitted → pending → verified | rejected`
 - Admin approves/rejects KYC in the admin dashboard (Withdrawals tab)
 - Request payouts via `POST /api/earnings/withdrawal` (requires `kycStatus === "verified"`)
-- Min payout: first withdrawal ≥ 500 coins; subsequent ≥ 200 coins
+- Min payout: 500 coins (~$5); 7-day cooldown between requests
 - One in-flight withdrawal at a time; coins not deducted until admin approves
-- 7-day cooldown between withdrawal requests
+- Payout via PayPal or international bank wire (SWIFT)
 
 ### Daily Streak System (Gender-split)
 | Day | Female Reward | Male Reward |

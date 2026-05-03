@@ -1,19 +1,19 @@
 import { useAuth } from "@/lib/auth-context";
 import { useGetCoinWallet, useGetCoinPackages, useCreateCoinOrder, useGetMyProfile } from "@workspace/api-client-react";
-import { useRazorpay } from "@/hooks/use-razorpay";
+import { useStripe } from "@/hooks/use-stripe";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Flame, History, Loader2, Lock, Percent, Sparkles, Ticket, Video, Wallet as WalletIcon } from "lucide-react";
 import { format } from "date-fns";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 
 export default function Wallet() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { openCheckout } = useRazorpay();
+  const { openCheckout } = useStripe();
   const [, navigate] = useLocation();
   const [processingId, setProcessingId] = useState<string | null>(null);
 
@@ -31,18 +31,36 @@ export default function Wallet() {
 
   const createOrder = useCreateCoinOrder();
 
+  // Handle Stripe redirect-back (success / cancelled)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paymentStatus = params.get("payment");
+
+    if (paymentStatus === "success") {
+      toast({
+        title:       "Payment successful!",
+        description: "Your coins are being added — your balance will update shortly.",
+      });
+      // Refetch wallet several times to catch the webhook-credited coins
+      [2_000, 6_000, 14_000].forEach((d) => setTimeout(() => refetch(), d));
+      // Clean the URL
+      window.history.replaceState({}, "", window.location.pathname);
+    } else if (paymentStatus === "cancelled") {
+      toast({ title: "Payment cancelled", variant: "destructive" });
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handlePurchase = async (packageId: string) => {
     if (!user) return;
     setProcessingId(packageId);
     try {
-      const order = await createOrder.mutateAsync({
+      const session = await createOrder.mutateAsync({
         data: { firebaseUid: user.uid, packageId }
       });
 
-      await openCheckout({
-        ...order,
-        firebaseUid: user.uid
-      }, () => {
+      await openCheckout(session.checkoutUrl, () => {
         refetch();
       });
     } catch {
@@ -85,11 +103,10 @@ export default function Wallet() {
   const isFirstPurchase  = profile?.hasEverPurchased === false;
   const streakDiscountPct = profile?.streakDiscountPct ?? 0;
 
-  /** Compute the price a user actually pays, factoring in the streak discount. */
-  const effectivePrice = (priceInr: number) =>
+  const effectivePrice = (priceUsd: number) =>
     streakDiscountPct > 0
-      ? Math.ceil(priceInr * (1 - streakDiscountPct / 100))
-      : priceInr;
+      ? Math.ceil(priceUsd * (1 - streakDiscountPct / 100) * 100) / 100
+      : priceUsd;
 
   return (
     <div className="p-4 sm:p-6 space-y-8">
@@ -139,7 +156,7 @@ export default function Wallet() {
             <span className="text-6xl font-serif font-bold">{wallet?.balance || 0}</span>
             <span className="text-xl mb-2 font-medium">coins</span>
           </div>
-          <p className="text-white/70 text-xs mt-2">≈ ₹{((wallet?.balance || 0) * 0.78).toFixed(2)}</p>
+          <p className="text-white/70 text-xs mt-2">≈ ${((wallet?.balance || 0) * 0.01).toFixed(2)} USD value</p>
         </CardContent>
       </Card>
 
@@ -185,8 +202,8 @@ export default function Wallet() {
         <h2 className="text-xl font-serif font-semibold mb-4">Buy Coins</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {packages?.map((pkg) => {
-            const discounted = effectivePrice(pkg.priceInr);
-            const hasDiscount = discounted < pkg.priceInr;
+            const discounted = effectivePrice(pkg.priceUsd);
+            const hasDiscount = discounted < pkg.priceUsd;
             return (
               <Card
                 key={pkg.id}
@@ -230,11 +247,11 @@ export default function Wallet() {
                       <><Lock className="w-3 h-3 mr-1" /> Frozen</>
                     ) : hasDiscount ? (
                       <span className="flex items-center gap-1.5">
-                        <span className="line-through text-xs opacity-60">₹{pkg.priceInr}</span>
-                        <span>₹{discounted}</span>
+                        <span className="line-through text-xs opacity-60">${pkg.priceUsd.toFixed(2)}</span>
+                        <span>${discounted.toFixed(2)}</span>
                       </span>
                     ) : (
-                      `₹${pkg.priceInr}`
+                      `$${pkg.priceUsd.toFixed(2)}`
                     )}
                   </Button>
                 </CardContent>

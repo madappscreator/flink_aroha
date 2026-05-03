@@ -94,7 +94,7 @@ export interface CoinPackage {
   id: string;
   name: string;
   coins: number;
-  priceInr: number;
+  priceUsd: number;
   bonusCoins: number;
   popular: boolean;
 }
@@ -129,23 +129,15 @@ export interface CreateCoinOrderBody {
   packageId: string;
 }
 
-export interface RazorpayOrder {
-  orderId: string;
+export interface StripeCheckoutSession {
+  checkoutUrl: string;
+  sessionId: string;
   amount: number;
   originalAmount: number;
   discountApplied: number;
   currency: string;
-  keyId: string;
   packageId: string;
   coins: number;
-}
-
-export interface VerifyPaymentBody {
-  firebaseUid: string;
-  razorpayOrderId: string;
-  razorpayPaymentId: string;
-  razorpaySignature: string;
-  packageId: string;
 }
 
 export interface CallTokenBody {
@@ -227,7 +219,7 @@ export interface WithdrawalRequest {
   id: string;
   firebaseUid: string;
   coins: number;
-  amountInr: number;
+  amountUsd: number;
   status: WithdrawalRequestStatus;
   createdAt: string;
 }
@@ -246,18 +238,20 @@ export interface EarningsSummary {
   firstWithdrawalCompleted: boolean;
   /** Minimum coins required to request next withdrawal */
   minimumCoinsRequired: number;
-  coinToInrRate: number;
+  coinToUsdRate: number;
   withdrawalHistory: WithdrawalRequest[];
 }
 
 export interface SubmitKycBody {
   firebaseUid: string;
   fullName: string;
-  bankAccountNumber: string;
-  ifscCode: string;
-  panNumber: string;
+  countryCode: string;
   /** @nullable */
-  upiId?: string | null;
+  bankAccountNumber?: string | null;
+  /** @nullable */
+  payoutInfo?: string | null;
+  /** @nullable */
+  paypalEmail?: string | null;
 }
 
 /**
@@ -281,13 +275,13 @@ export interface KycStatus {
   /** @nullable */
   fullName?: string | null;
   /** @nullable */
+  countryCode?: string | null;
+  /** @nullable */
   bankAccountNumber?: string | null;
   /** @nullable */
-  ifscCode?: string | null;
+  payoutInfo?: string | null;
   /** @nullable */
-  upiId?: string | null;
-  /** @nullable */
-  panNumber?: string | null;
+  paypalEmail?: string | null;
   /** @nullable */
   rejectionReason?: string | null;
   /** @nullable */
@@ -297,10 +291,6 @@ export interface KycStatus {
 export interface WithdrawalRequestBody {
   firebaseUid: string;
   coins: number;
-  /** @nullable */
-  upiId?: string | null;
-  /** @nullable */
-  bankAccount?: string | null;
 }
 
 export interface Conversation {
@@ -486,15 +476,6 @@ export type DiscoverUsersParams = {
 
 export type GetCoinWalletParams = {
   firebaseUid: string;
-};
-
-export type VerifyCoinPayment200 = {
-  ok: boolean;
-  status: string;
-};
-
-export type RazorpayWebhook200 = {
-  ok: boolean;
 };
 
 export type GetCallHistoryParams = {

@@ -9,9 +9,9 @@ export const userKycTable = pgTable(
     firebaseUid: text("firebase_uid").notNull(),
     fullName: text("full_name").notNull(),
     bankAccountNumber: text("bank_account_number").notNull(),
-    ifscCode: text("ifsc_code").notNull(),
-    upiId: text("upi_id"),
-    panNumber: text("pan_number").notNull(),
+    payoutInfo: text("ifsc_code").notNull(),
+    paypalEmail: text("upi_id"),
+    countryCode: text("pan_number").notNull(),
     status: text("status").notNull().default("pending"), // pending | verified | rejected
     rejectionReason: text("rejection_reason"),
     createdAt: timestamp("created_at", { withTimezone: true })

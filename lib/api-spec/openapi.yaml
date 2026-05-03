@@ -185,7 +185,7 @@ paths:
     post:
       operationId: createCoinOrder
       tags: [coins]
-      summary: Create a Razorpay order for coin purchase
+      summary: Create a Stripe Checkout Session for coin purchase
       requestBody:
         required: true
         content:
@@ -194,60 +194,11 @@ paths:
               $ref: "#/components/schemas/CreateCoinOrderBody"
       responses:
         "200":
-          description: Razorpay order details
+          description: Stripe Checkout Session details
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RazorpayOrder"
-
-  /coins/verify:
-    post:
-      operationId: verifyCoinPayment
-      tags: [coins]
-      summary: Validate Razorpay client-side signature (coins credited by webhook)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/VerifyPaymentBody"
-      responses:
-        "200":
-          description: Signature valid — coins will be credited via webhook
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                  status:
-                    type: string
-                required:
-                  - ok
-                  - status
-
-  /coins/webhook:
-    post:
-      operationId: razorpayWebhook
-      tags: [coins]
-      summary: Razorpay webhook receiver (sole coin creditor)
-      description: >
-        Called server-to-server by Razorpay. Verifies X-Razorpay-Signature
-        with RAZORPAY_WEBHOOK_SECRET. Handles payment.captured (credits coins),
-        payment.failed, refund.created, and payment.dispute.created events.
-      responses:
-        "200":
-          description: Webhook processed
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok:
-                    type: boolean
-                required:
-                  - ok
+                $ref: "#/components/schemas/StripeCheckoutSession"
 
   /calls/token:
     post:
@@ -860,7 +811,7 @@ components:
           type: string
         coins:
           type: integer
-        priceInr:
+        priceUsd:
           type: number
         bonusCoins:
           type: integer
@@ -870,7 +821,7 @@ components:
         - id
         - name
         - coins
-        - priceInr
+        - priceUsd
         - bonusCoins
         - popular
 
@@ -926,10 +877,12 @@ components:
         - firebaseUid
         - packageId
 
-    RazorpayOrder:
+    StripeCheckoutSession:
       type: object
       properties:
-        orderId:
+        checkoutUrl:
+          type: string
+        sessionId:
           type: string
         amount:
           type: number
@@ -939,41 +892,19 @@ components:
           type: integer
         currency:
           type: string
-        keyId:
-          type: string
         packageId:
           type: string
         coins:
           type: integer
       required:
-        - orderId
+        - checkoutUrl
+        - sessionId
         - amount
         - originalAmount
         - discountApplied
         - currency
-        - keyId
         - packageId
         - coins
-
-    VerifyPaymentBody:
-      type: object
-      properties:
-        firebaseUid:
-          type: string
-        razorpayOrderId:
-          type: string
-        razorpayPaymentId:
-          type: string
-        razorpaySignature:
-          type: string
-        packageId:
-          type: string
-      required:
-        - firebaseUid
-        - razorpayOrderId
-        - razorpayPaymentId
-        - razorpaySignature
-        - packageId
 
     CallTokenBody:
       type: object
@@ -1099,7 +1030,7 @@ components:
         minimumCoinsRequired:
           type: integer
           description: Minimum coins required to request next withdrawal
-        coinToInrRate:
+        coinToUsdRate:
           type: number
         withdrawalHistory:
           type: array
@@ -1117,7 +1048,7 @@ components:
         - kycStatus
         - firstWithdrawalCompleted
         - minimumCoinsRequired
-        - coinToInrRate
+        - coinToUsdRate
         - withdrawalHistory
 
     SubmitKycBody:
@@ -1127,20 +1058,18 @@ components:
           type: string
         fullName:
           type: string
+        countryCode:
+          type: string
         bankAccountNumber:
-          type: string
-        ifscCode:
-          type: string
-        panNumber:
-          type: string
-        upiId:
+          type: ["string", "null"]
+        payoutInfo:
+          type: ["string", "null"]
+        paypalEmail:
           type: ["string", "null"]
       required:
         - firebaseUid
         - fullName
-        - bankAccountNumber
-        - ifscCode
-        - panNumber
+        - countryCode
 
     KycStatus:
       type: object
@@ -1154,13 +1083,13 @@ components:
           enum: [pending, verified, rejected, null]
         fullName:
           type: ["string", "null"]
+        countryCode:
+          type: ["string", "null"]
         bankAccountNumber:
           type: ["string", "null"]
-        ifscCode:
+        payoutInfo:
           type: ["string", "null"]
-        upiId:
-          type: ["string", "null"]
-        panNumber:
+        paypalEmail:
           type: ["string", "null"]
         rejectionReason:
           type: ["string", "null"]
@@ -1179,10 +1108,6 @@ components:
           type: string
         coins:
           type: integer
-        upiId:
-          type: ["string", "null"]
-        bankAccount:
-          type: ["string", "null"]
       required:
         - firebaseUid
         - coins
@@ -1196,7 +1121,7 @@ components:
           type: string
         coins:
           type: integer
-        amountInr:
+        amountUsd:
           type: number
         status:
           type: string
@@ -1208,7 +1133,7 @@ components:
         - id
         - firebaseUid
         - coins
-        - amountInr
+        - amountUsd
         - status
         - createdAt
 

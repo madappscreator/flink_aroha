@@ -5,13 +5,6 @@ import { SubmitKycBody, GetKycStatusQueryParams } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-const PAN_REGEX     = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
-const IFSC_REGEX    = /^[A-Z]{4}0[A-Z0-9]{6}$/;
-const ACCOUNT_REGEX = /^[0-9]{6,18}$/;
-
-// ── Firestore mirror ──────────────────────────────────────────────────────────
-// Writes KYC data to Firestore `users/{uid}` document as a nested `kyc` map,
-// satisfying the requirement: "Store KYC data in Firestore under users/{uid}/kyc".
 const FS_PROJECT = process.env.FIREBASE_PROJECT_ID;
 const FS_KEY     = process.env.FIREBASE_API_KEY;
 const FS_BASE    = FS_PROJECT
@@ -22,14 +15,13 @@ async function mirrorKycToFirestore(opts: {
   uid: string;
   status: string;
   fullName: string;
-  panNumber: string;
+  countryCode: string;
   bankAccountNumber: string;
-  ifscCode: string;
-  upiId: string | null;
+  payoutInfo: string;
+  paypalEmail: string | null;
 }): Promise<void> {
   if (!FS_BASE || !FS_KEY) return;
 
-  // PATCH users/{uid} using updateMask so we only touch the kyc field.
   const url =
     `${FS_BASE}/users/${opts.uid}` +
     `?updateMask.fieldPaths=kyc&key=${FS_KEY}`;
@@ -44,10 +36,10 @@ async function mirrorKycToFirestore(opts: {
             fields: {
               status:            { stringValue: opts.status },
               fullName:          { stringValue: opts.fullName },
-              panNumber:         { stringValue: opts.panNumber },
+              countryCode:       { stringValue: opts.countryCode },
               bankAccountNumber: { stringValue: opts.bankAccountNumber },
-              ifscCode:          { stringValue: opts.ifscCode },
-              upiId:             { stringValue: opts.upiId ?? "" },
+              payoutInfo:        { stringValue: opts.payoutInfo },
+              paypalEmail:       { stringValue: opts.paypalEmail ?? "" },
               submittedAt:       { timestampValue: new Date().toISOString() },
             },
           },
@@ -60,15 +52,15 @@ async function mirrorKycToFirestore(opts: {
 function emptyKyc(firebaseUid: string) {
   return {
     firebaseUid,
-    submitted: false,
-    status: null,
-    fullName: null,
+    submitted:         false,
+    status:            null,
+    fullName:          null,
+    countryCode:       null,
     bankAccountNumber: null,
-    ifscCode: null,
-    upiId: null,
-    panNumber: null,
-    rejectionReason: null,
-    createdAt: null,
+    payoutInfo:        null,
+    paypalEmail:       null,
+    rejectionReason:   null,
+    createdAt:         null,
   };
 }
 
@@ -97,10 +89,10 @@ router.get("/kyc/status", async (req, res): Promise<void> => {
     submitted:         true,
     status:            kyc.status,
     fullName:          kyc.fullName,
+    countryCode:       kyc.countryCode,
     bankAccountNumber: kyc.bankAccountNumber,
-    ifscCode:          kyc.ifscCode,
-    upiId:             kyc.upiId,
-    panNumber:         kyc.panNumber,
+    payoutInfo:        kyc.payoutInfo,
+    paypalEmail:       kyc.paypalEmail,
     rejectionReason:   kyc.rejectionReason,
     createdAt:         kyc.createdAt.toISOString(),
   });
@@ -114,7 +106,7 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
     return;
   }
 
-  const { firebaseUid, fullName, bankAccountNumber, ifscCode, panNumber, upiId } =
+  const { firebaseUid, fullName, countryCode, bankAccountNumber, payoutInfo, paypalEmail } =
     parsed.data;
 
   const [user] = await db
@@ -132,26 +124,30 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
     return;
   }
 
-  const cleanFullName = fullName.trim();
-  const cleanIfsc     = ifscCode.trim().toUpperCase();
-  const cleanPan      = panNumber.trim().toUpperCase();
-  const cleanAccount  = bankAccountNumber.trim();
-  const cleanUpi      = upiId?.trim() || null;
+  const cleanFullName    = fullName.trim();
+  const cleanCountry     = (countryCode ?? "").trim();
+  const cleanBankAccount = (bankAccountNumber ?? "").trim();
+  const cleanPayoutInfo  = (payoutInfo ?? "").trim();
+  const cleanPaypalEmail = paypalEmail?.trim() || null;
 
   if (cleanFullName.length < 2) {
     res.status(400).json({ error: "Please enter your full legal name" });
     return;
   }
-  if (!PAN_REGEX.test(cleanPan)) {
-    res.status(400).json({ error: "Invalid PAN number. Format: ABCDE1234F" });
+
+  if (!cleanCountry) {
+    res.status(400).json({ error: "Please enter your country" });
     return;
   }
-  if (!IFSC_REGEX.test(cleanIfsc)) {
-    res.status(400).json({ error: "Invalid IFSC code. Format: ABCD0123456" });
-    return;
-  }
-  if (!ACCOUNT_REGEX.test(cleanAccount)) {
-    res.status(400).json({ error: "Invalid bank account number" });
+
+  // Must have at least PayPal email OR bank account + payout info (SWIFT/BIC)
+  const hasPaypal = !!cleanPaypalEmail;
+  const hasBankWire = !!(cleanBankAccount && cleanPayoutInfo);
+
+  if (!hasPaypal && !hasBankWire) {
+    res.status(400).json({
+      error: "Please provide either a PayPal email or bank account details (account number + SWIFT/BIC code)",
+    });
     return;
   }
 
@@ -176,10 +172,10 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
       .update(userKycTable)
       .set({
         fullName:          cleanFullName,
-        bankAccountNumber: cleanAccount,
-        ifscCode:          cleanIfsc,
-        panNumber:         cleanPan,
-        upiId:             cleanUpi,
+        countryCode:       cleanCountry,
+        bankAccountNumber: cleanBankAccount,
+        payoutInfo:        cleanPayoutInfo,
+        paypalEmail:       cleanPaypalEmail,
         status:            "pending",
         rejectionReason:   null,
         updatedAt:         new Date(),
@@ -192,23 +188,22 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
       .values({
         firebaseUid,
         fullName:          cleanFullName,
-        bankAccountNumber: cleanAccount,
-        ifscCode:          cleanIfsc,
-        panNumber:         cleanPan,
-        upiId:             cleanUpi,
+        countryCode:       cleanCountry,
+        bankAccountNumber: cleanBankAccount,
+        payoutInfo:        cleanPayoutInfo,
+        paypalEmail:       cleanPaypalEmail,
       })
       .returning();
   }
 
-  // Mirror to Firestore users/{uid} → kyc field (non-fatal)
   mirrorKycToFirestore({
     uid:               firebaseUid,
     status:            "pending",
     fullName:          cleanFullName,
-    panNumber:         cleanPan,
-    bankAccountNumber: cleanAccount,
-    ifscCode:          cleanIfsc,
-    upiId:             cleanUpi,
+    countryCode:       cleanCountry,
+    bankAccountNumber: cleanBankAccount,
+    payoutInfo:        cleanPayoutInfo,
+    paypalEmail:       cleanPaypalEmail,
   });
 
   res.json({
@@ -216,10 +211,10 @@ router.post("/kyc/submit", async (req, res): Promise<void> => {
     submitted:         true,
     status:            row.status,
     fullName:          row.fullName,
+    countryCode:       row.countryCode,
     bankAccountNumber: row.bankAccountNumber,
-    ifscCode:          row.ifscCode,
-    upiId:             row.upiId,
-    panNumber:         row.panNumber,
+    payoutInfo:        row.payoutInfo,
+    paypalEmail:       row.paypalEmail,
     rejectionReason:   row.rejectionReason,
     createdAt:         row.createdAt.toISOString(),
   });

@@ -9,9 +9,11 @@
 export interface SubmitKycBody {
   firebaseUid: string;
   fullName: string;
-  bankAccountNumber: string;
-  ifscCode: string;
-  panNumber: string;
+  countryCode: string;
   /** @nullable */
-  upiId?: string | null;
+  bankAccountNumber?: string | null;
+  /** @nullable */
+  payoutInfo?: string | null;
+  /** @nullable */
+  paypalEmail?: string | null;
 }

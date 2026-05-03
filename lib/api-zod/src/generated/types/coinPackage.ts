@@ -10,7 +10,7 @@ export interface CoinPackage {
   id: string;
   name: string;
   coins: number;
-  priceInr: number;
+  priceUsd: number;
   bonusCoins: number;
   popular: boolean;
 }

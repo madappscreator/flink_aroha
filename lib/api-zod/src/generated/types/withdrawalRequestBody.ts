@@ -9,8 +9,4 @@
 export interface WithdrawalRequestBody {
   firebaseUid: string;
   coins: number;
-  /** @nullable */
-  upiId?: string | null;
-  /** @nullable */
-  bankAccount?: string | null;
 }

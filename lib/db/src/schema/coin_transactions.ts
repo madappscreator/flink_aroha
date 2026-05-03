@@ -14,8 +14,8 @@ export const coinTransactionsTable = pgTable("coin_transactions", {
   type: text("type").notNull(), // purchase, debit, credit, refund
   amount: integer("amount").notNull(),
   description: text("description").notNull(),
-  razorpayOrderId: text("razorpay_order_id"),
-  razorpayPaymentId: text("razorpay_payment_id"),
+  stripeSessionId: text("razorpay_order_id"),
+  stripePaymentId: text("razorpay_payment_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

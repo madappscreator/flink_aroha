@@ -15,13 +15,13 @@ export interface KycStatus {
   /** @nullable */
   fullName?: string | null;
   /** @nullable */
+  countryCode?: string | null;
+  /** @nullable */
   bankAccountNumber?: string | null;
   /** @nullable */
-  ifscCode?: string | null;
+  payoutInfo?: string | null;
   /** @nullable */
-  upiId?: string | null;
-  /** @nullable */
-  panNumber?: string | null;
+  paypalEmail?: string | null;
   /** @nullable */
   rejectionReason?: string | null;
   /** @nullable */

@@ -77,7 +77,7 @@ const STEPS = [
   {
     num: "02",
     title: "Top up with coins",
-    desc: "Purchase coins instantly via Razorpay. Your first top-up includes a 30% bonus. Or start with your free daily random call card.",
+    desc: "Purchase coins instantly via Stripe (USD). Your first top-up includes a 30% bonus. Or start with your free daily random call card.",
   },
   {
     num: "03",
@@ -87,7 +87,7 @@ const STEPS = [
 ];
 
 const TRUST_ITEMS = [
-  { emoji: "🔒", label: "Razorpay Secure Payments" },
+  { emoji: "🔒", label: "Stripe Secure Payments" },
   { emoji: "✅", label: "Age-Verified Profiles" },
   { emoji: "⚡", label: "Agora HD Video" },
   { emoji: "⭐", label: "Post-Call Ratings" },
@@ -355,7 +355,7 @@ export default function UsersPage() {
                 {coins} coins{bonus > 0 ? ` + ${bonus} bonus` : ""}
               </div>
               <div style={{ fontSize: "1.5rem", fontWeight: 800, marginBottom: "1.25rem" }}>
-                ₹{price}
+                ${price}
               </div>
               <Link href="/auth/login">
                 <button
@@ -379,7 +379,7 @@ export default function UsersPage() {
           ))}
         </div>
         <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 13, marginTop: "1.5rem" }}>
-          Secure payments via Razorpay · Coins never expire · First purchase includes 30% bonus
+          Secure payments via Stripe · Coins never expire · First purchase includes 30% bonus
         </p>
       </section>
 

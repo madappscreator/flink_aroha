@@ -274,7 +274,7 @@ router.get("/admin/withdrawals", requireAdmin, async (req, res): Promise<void> =
       id:              withdrawalRequestsTable.id,
       firebaseUid:     withdrawalRequestsTable.firebaseUid,
       coins:           withdrawalRequestsTable.coins,
-      amountInr:       withdrawalRequestsTable.amountInr,
+      amountUsd:       withdrawalRequestsTable.amountUsd,
       status:          withdrawalRequestsTable.status,
       rejectionReason: withdrawalRequestsTable.rejectionReason,
       createdAt:       withdrawalRequestsTable.createdAt,
@@ -284,9 +284,9 @@ router.get("/admin/withdrawals", requireAdmin, async (req, res): Promise<void> =
       // KYC
       fullName:        userKycTable.fullName,
       bankAccount:     userKycTable.bankAccountNumber,
-      ifscCode:        userKycTable.ifscCode,
-      upiId:           userKycTable.upiId,
-      panNumber:       userKycTable.panNumber,
+      payoutInfo:      userKycTable.payoutInfo,
+      paypalEmail:     userKycTable.paypalEmail,
+      countryCode:     userKycTable.countryCode,
     })
     .from(withdrawalRequestsTable)
     .leftJoin(usersTable,  eq(withdrawalRequestsTable.firebaseUid, usersTable.firebaseUid))

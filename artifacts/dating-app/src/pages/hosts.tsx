@@ -63,10 +63,10 @@ const BENEFITS = [
 ];
 
 const EARNING_LEVELS = [
-  { level: "Level 1", rate: "45 coins/min", earn: "18 coins/min", inr: "₹14/min" },
-  { level: "Level 2", rate: "55 coins/min", earn: "22 coins/min", inr: "₹17/min" },
-  { level: "Level 3", rate: "65 coins/min", earn: "26 coins/min", inr: "₹20/min" },
-  { level: "Level 5+", rate: "75 coins/min", earn: "30 coins/min", inr: "₹23/min" },
+  { level: "Level 1", rate: "45 coins/min", earn: "18 coins/min", inr: "$0.18/min" },
+  { level: "Level 2", rate: "55 coins/min", earn: "22 coins/min", inr: "$0.22/min" },
+  { level: "Level 3", rate: "65 coins/min", earn: "26 coins/min", inr: "$0.26/min" },
+  { level: "Level 5+", rate: "75 coins/min", earn: "30 coins/min", inr: "$0.30/min" },
 ];
 
 const STEPS = [
@@ -150,7 +150,7 @@ export default function HostsPage() {
         >
           <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#FF8A00", display: "inline-block", boxShadow: "0 0 8px #FF8A00" }} />
           <span style={{ fontSize: 13, fontWeight: 600, color: "#FF8A00" }}>
-            Hosts earning ₹15,000–₹40,000/month
+            Hosts earning $500–$1,500+/month
           </span>
         </div>
 
@@ -231,8 +231,8 @@ export default function HostsPage() {
         >
           {[
             { value: "40%", label: "of coins earned per call" },
-            { value: "₹0.78", label: "per coin (cash rate)" },
-            { value: "₹40K+", label: "top monthly earnings" },
+            { value: "$0.01", label: "per coin (cash rate)" },
+            { value: "$1.5K+", label: "top monthly earnings" },
             { value: "0", label: "subscription fees" },
           ].map(({ value, label }) => (
             <div key={label} style={{ textAlign: "center" }}>
@@ -335,7 +335,7 @@ export default function HostsPage() {
           ))}
         </div>
         <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 13, marginTop: "1.25rem" }}>
-          1 coin = ₹0.78 · Payouts via bank transfer or UPI · KYC required
+          1 coin = $0.01 USD · Payouts via PayPal or bank wire · KYC required
         </p>
       </section>
 

@@ -6,13 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface RazorpayOrder {
-  orderId: string;
+export interface StripeCheckoutSession {
+  checkoutUrl: string;
+  sessionId: string;
   amount: number;
   originalAmount: number;
   discountApplied: number;
   currency: string;
-  keyId: string;
   packageId: string;
   coins: number;
 }

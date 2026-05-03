@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import {
   Flame,
-  IndianRupee,
+  DollarSign,
   Clock,
   Video,
   Loader2,
@@ -32,7 +32,6 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
-// Human-readable withdrawal status labels
 const STATUS_LABEL: Record<string, string> = {
   pending:    "Pending",
   processing: "Processing",
@@ -62,11 +61,11 @@ export default function Earnings() {
   const [withdrawDialogOpen, setWithdrawDialogOpen] = useState(false);
   const [kycDialogOpen, setKycDialogOpen] = useState(false);
   const [kycForm, setKycForm] = useState({
-    fullName: "",
-    panNumber: "",
+    fullName:          "",
+    countryCode:       "",
     bankAccountNumber: "",
-    ifscCode: "",
-    upiId: "",
+    payoutInfo:        "",
+    paypalEmail:       "",
   });
 
   const { data: summary, isLoading, refetch } = useGetEarningsSummary(
@@ -82,15 +81,13 @@ export default function Earnings() {
   const requestWithdrawal = useRequestWithdrawal();
   const submitKyc         = useSubmitKyc();
 
-  const rate     = summary?.coinToInrRate ?? 0.78;
+  const rate     = (summary as any)?.coinToUsdRate ?? 0.01;
   const minCoins = summary?.minimumCoinsRequired ?? 500;
-  const minInr   = (minCoins * rate).toFixed(2);
+  const minUsd   = (minCoins * rate).toFixed(2);
 
-  const kycVerified      = !!summary?.kycVerified;
+  const kycVerified       = !!summary?.kycVerified;
   const hasPendingRequest = (summary?.pendingWithdrawal ?? 0) > 0;
 
-  // ── 7-day cooldown (server sends withdrawalCooldownUntil) ─────────────────
-  // The field may not yet be in the generated types — cast via unknown.
   const withdrawalCooldownUntil: Date | null = (() => {
     const raw = (summary as unknown as Record<string, unknown>)?.withdrawalCooldownUntil;
     if (!raw || typeof raw !== "string") return null;
@@ -108,7 +105,7 @@ export default function Earnings() {
       return;
     }
     if (coins < minCoins) {
-      toast({ title: `Minimum ${minCoins} coins (₹${minInr}) required`, variant: "destructive" });
+      toast({ title: `Minimum ${minCoins} coins ($${minUsd}) required`, variant: "destructive" });
       return;
     }
     if (coins > summary.availableCoins) {
@@ -136,15 +133,27 @@ export default function Earnings() {
     e.preventDefault();
     if (!user) return;
 
+    const hasPaypal   = !!kycForm.paypalEmail.trim();
+    const hasBankWire = !!(kycForm.bankAccountNumber.trim() && kycForm.payoutInfo.trim());
+
+    if (!hasPaypal && !hasBankWire) {
+      toast({
+        title:   "Payout method required",
+        description: "Please provide a PayPal email OR bank account + SWIFT/BIC code.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       await submitKyc.mutateAsync({
         data: {
           firebaseUid:       user.uid,
           fullName:          kycForm.fullName,
-          panNumber:         kycForm.panNumber,
-          bankAccountNumber: kycForm.bankAccountNumber,
-          ifscCode:          kycForm.ifscCode,
-          upiId:             kycForm.upiId || null,
+          countryCode:       kycForm.countryCode,
+          bankAccountNumber: kycForm.bankAccountNumber || null,
+          payoutInfo:        kycForm.payoutInfo || null,
+          paypalEmail:       kycForm.paypalEmail || null,
         },
       });
       toast({ title: "KYC submitted", description: "We'll review your details and notify you once verified." });
@@ -162,10 +171,10 @@ export default function Earnings() {
     if (kyc?.submitted) {
       setKycForm({
         fullName:          kyc.fullName          ?? "",
-        panNumber:         kyc.panNumber         ?? "",
+        countryCode:       (kyc as any).countryCode       ?? "",
         bankAccountNumber: kyc.bankAccountNumber ?? "",
-        ifscCode:          kyc.ifscCode          ?? "",
-        upiId:             kyc.upiId             ?? "",
+        payoutInfo:        (kyc as any).payoutInfo        ?? "",
+        paypalEmail:       (kyc as any).paypalEmail       ?? "",
       });
     }
     setKycDialogOpen(true);
@@ -194,7 +203,7 @@ export default function Earnings() {
           <ShieldCheck className="w-5 h-5 text-green-600" />
           <div className="flex-1">
             <p className="font-medium text-sm">KYC Verified</p>
-            <p className="text-xs text-muted-foreground">Your bank details are verified. You can request withdrawals.</p>
+            <p className="text-xs text-muted-foreground">Your payout details are verified. You can request withdrawals.</p>
           </div>
         </CardContent>
       </Card>
@@ -234,7 +243,7 @@ export default function Earnings() {
           <div className="flex-1">
             <p className="font-medium text-sm">Complete KYC to withdraw</p>
             <p className="text-xs text-muted-foreground mb-3">
-              We need to verify your identity and bank details before you can receive payouts.
+              We need to verify your identity and payout details before you can receive payouts.
             </p>
             <Button size="sm" onClick={openKycDialog}>Submit KYC</Button>
           </div>
@@ -243,7 +252,6 @@ export default function Earnings() {
     );
   }
 
-  // ── Determine why the withdraw button is disabled ─────────────────────────
   const withdrawDisabledReason = !kycVerified
     ? "Complete KYC verification to enable withdrawals."
     : hasPendingRequest
@@ -251,7 +259,7 @@ export default function Earnings() {
     : withdrawalCooldownUntil
     ? `One withdrawal per 7 days. Available in ${formatCountdown(withdrawalCooldownUntil)}.`
     : (summary?.availableCoins ?? 0) < minCoins
-    ? `Minimum ${minCoins} coins (₹${minInr}) required.`
+    ? `Minimum ${minCoins} coins ($${minUsd}) required.`
     : null;
 
   return (
@@ -294,10 +302,10 @@ export default function Earnings() {
               <span className="text-xl mb-2 font-medium">coins</span>
             </div>
             <p className="text-white/70 text-sm mt-2 flex items-center gap-1">
-              <IndianRupee className="w-3.5 h-3.5" /> ≈ {((summary?.availableCoins || 0) * rate).toFixed(2)} INR
+              <DollarSign className="w-3.5 h-3.5" /> ≈ ${((summary?.availableCoins || 0) * rate).toFixed(2)} USD
             </p>
             <p className="text-white/70 text-xs mt-1">
-              Minimum withdrawal: {minCoins} coins (₹{minInr})
+              Minimum withdrawal: {minCoins} coins (~${minUsd})
               {!summary?.firstWithdrawalCompleted ? " for your first payout" : ""}
             </p>
           </div>
@@ -336,11 +344,11 @@ export default function Earnings() {
                     max={summary?.availableCoins}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Conversion rate: 1 coin = ₹{rate.toFixed(2)}. Minimum: {minCoins} coins (₹{minInr}).
+                    Rate: 1 coin = ${rate.toFixed(3)} USD. Minimum: {minCoins} coins (~${minUsd}).
                   </p>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-                  Payout will be sent to the bank account / UPI you submitted in KYC.
+                  Payout will be sent via PayPal or bank wire to the account you submitted in KYC.
                   Coins are deducted from your balance only after the request is approved.
                 </div>
                 <Button type="submit" className="w-full rounded-full" disabled={requestWithdrawal.isPending}>
@@ -383,7 +391,7 @@ export default function Earnings() {
                     <div>
                       <p className="font-medium">
                         {req.coins} coins&nbsp;
-                        <span className="text-muted-foreground font-normal">(₹{req.amountInr.toFixed(2)})</span>
+                        <span className="text-muted-foreground font-normal">(${req.amountUsd.toFixed(2)})</span>
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {format(new Date(req.createdAt), "MMM d, yyyy")}
@@ -414,57 +422,62 @@ export default function Earnings() {
           </DialogHeader>
           <form onSubmit={handleSubmitKyc} className="space-y-4 mt-4">
             <div className="space-y-2">
-              <Label>Full Legal Name (as per PAN)</Label>
+              <Label>Full Legal Name</Label>
               <Input
                 value={kycForm.fullName}
                 onChange={(e) => setKycForm({ ...kycForm, fullName: e.target.value })}
-                placeholder="e.g. Priya Sharma"
+                placeholder="e.g. Jane Smith"
                 required
                 disabled={!kycCanEdit}
               />
             </div>
             <div className="space-y-2">
-              <Label>PAN Number</Label>
+              <Label>Country</Label>
               <Input
-                value={kycForm.panNumber}
-                onChange={(e) => setKycForm({ ...kycForm, panNumber: e.target.value.toUpperCase() })}
-                placeholder="ABCDE1234F"
-                maxLength={10}
+                value={kycForm.countryCode}
+                onChange={(e) => setKycForm({ ...kycForm, countryCode: e.target.value })}
+                placeholder="e.g. United States, Philippines, India…"
                 required
                 disabled={!kycCanEdit}
               />
             </div>
+
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide pt-1">
+              Payout Method — provide at least one
+            </p>
+
             <div className="space-y-2">
-              <Label>Bank Account Number</Label>
+              <Label>PayPal Email (recommended)</Label>
+              <Input
+                value={kycForm.paypalEmail}
+                onChange={(e) => setKycForm({ ...kycForm, paypalEmail: e.target.value })}
+                placeholder="yourname@paypal.com"
+                type="email"
+                disabled={!kycCanEdit}
+              />
+            </div>
+
+            <p className="text-xs text-center text-muted-foreground">— or bank wire —</p>
+
+            <div className="space-y-2">
+              <Label>Bank Account Number / IBAN</Label>
               <Input
                 value={kycForm.bankAccountNumber}
-                onChange={(e) => setKycForm({ ...kycForm, bankAccountNumber: e.target.value.replace(/\D/g, "") })}
-                placeholder="Account number"
-                inputMode="numeric"
-                required
+                onChange={(e) => setKycForm({ ...kycForm, bankAccountNumber: e.target.value })}
+                placeholder="Account number or IBAN"
                 disabled={!kycCanEdit}
               />
             </div>
             <div className="space-y-2">
-              <Label>IFSC Code</Label>
+              <Label>SWIFT / BIC Code</Label>
               <Input
-                value={kycForm.ifscCode}
-                onChange={(e) => setKycForm({ ...kycForm, ifscCode: e.target.value.toUpperCase() })}
-                placeholder="HDFC0001234"
-                maxLength={11}
-                required
+                value={kycForm.payoutInfo}
+                onChange={(e) => setKycForm({ ...kycForm, payoutInfo: e.target.value.toUpperCase() })}
+                placeholder="e.g. CHASUS33"
                 disabled={!kycCanEdit}
               />
             </div>
-            <div className="space-y-2">
-              <Label>UPI ID (optional)</Label>
-              <Input
-                value={kycForm.upiId}
-                onChange={(e) => setKycForm({ ...kycForm, upiId: e.target.value })}
-                placeholder="name@upi"
-                disabled={!kycCanEdit}
-              />
-            </div>
+
             {kycCanEdit ? (
               <Button type="submit" className="w-full rounded-full" disabled={submitKyc.isPending}>
                 {submitKyc.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}

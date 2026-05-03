@@ -19,15 +19,15 @@ interface AdminWithdrawal {
   displayName:     string | null;
   gender:          string | null;
   coins:           number;
-  amountInr:       string;
+  amountUsd:       string;
   status:          string;
   rejectionReason: string | null;
   createdAt:       string;
   fullName:        string | null;
   bankAccount:     string | null;
-  ifscCode:        string | null;
-  upiId:           string | null;
-  panNumber:       string | null;
+  payoutInfo:      string | null;
+  paypalEmail:     string | null;
+  countryCode:     string | null;
 }
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
@@ -96,11 +96,13 @@ export default function WithdrawalsTab({ adminUid }: { adminUid: string }) {
         <div className="text-xs text-muted-foreground">{w.firebaseUid.slice(0, 8)}…</div>
       </td>
       <td className="px-4 py-3 text-right font-mono text-sm">{w.coins.toLocaleString()}</td>
-      <td className="px-4 py-3 text-right font-mono text-sm">₹{parseFloat(w.amountInr).toFixed(2)}</td>
+      <td className="px-4 py-3 text-right font-mono text-sm">${parseFloat(w.amountUsd).toFixed(2)}</td>
       <td className="px-4 py-3 text-xs text-muted-foreground">
-        <div>{w.fullName || "—"}</div>
-        <div>{w.bankAccount ? `${w.bankAccount} / ${w.ifscCode}` : w.upiId || "—"}</div>
-        <div className="font-mono">{w.panNumber || "—"}</div>
+        <div className="font-medium">{w.fullName || "—"}</div>
+        {w.paypalEmail && <div>PayPal: {w.paypalEmail}</div>}
+        {w.bankAccount && <div>Bank: {w.bankAccount}</div>}
+        {w.payoutInfo  && <div>SWIFT: {w.payoutInfo}</div>}
+        {w.countryCode && <div className="text-muted-foreground/70">{w.countryCode}</div>}
       </td>
       <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(w.createdAt).toLocaleDateString()}</td>
       <td className="px-4 py-3">
@@ -182,7 +184,7 @@ export default function WithdrawalsTab({ adminUid }: { adminUid: string }) {
             <DialogTitle>Reject withdrawal</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Rejecting ₹{rejectTarget ? parseFloat(rejectTarget.amountInr).toFixed(2) : ""} request
+            Rejecting ${rejectTarget ? parseFloat(rejectTarget.amountUsd).toFixed(2) : ""} request
             from <strong>{rejectTarget?.displayName}</strong>.
           </p>
           <Textarea
@@ -213,8 +215,8 @@ function TableHead() {
       <tr>
         <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">User</th>
         <th className="text-right px-4 py-3 font-medium text-muted-foreground text-sm">Coins</th>
-        <th className="text-right px-4 py-3 font-medium text-muted-foreground text-sm">Amount</th>
-        <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">Bank / PAN</th>
+        <th className="text-right px-4 py-3 font-medium text-muted-foreground text-sm">Amount (USD)</th>
+        <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">Payout Details</th>
         <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">Date</th>
         <th className="text-left px-4 py-3 font-medium text-muted-foreground text-sm">Status</th>
         <th className="text-right px-4 py-3 font-medium text-muted-foreground text-sm">Actions</th>

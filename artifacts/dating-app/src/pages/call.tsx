@@ -35,7 +35,7 @@ import { ENV } from "@/lib/env";
 import { useToast } from "@/hooks/use-toast";
 import { useCallSignaling } from "@/lib/incoming-call";
 import { resolvePhotoUrl } from "@/lib/photo-url";
-import { useRazorpay } from "@/hooks/use-razorpay";
+import { useStripe } from "@/hooks/use-stripe";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db as firestoreDb } from "@/lib/firebase";
 
@@ -45,7 +45,7 @@ export default function Call() {
   const { user } = useAuth();
   const { toast } = useToast();
   const { onCallDeclined } = useCallSignaling();
-  const { openCheckout } = useRazorpay();
+  const { openCheckout } = useStripe();
 
   // ── URL params (stable, parsed once on mount) ───────────────────────────
   const params = useRef<URLSearchParams>(new URLSearchParams(window.location.search));
@@ -313,7 +313,7 @@ export default function Call() {
       const order = await createOrder.mutateAsync({
         data: { firebaseUid: user.uid, packageId },
       });
-      await openCheckout({ ...order, firebaseUid: user.uid }, async () => {
+      await openCheckout(order.checkoutUrl, async () => {
         await refetchProfile();
         setShowTopUpSheet(false);
         toast({ title: "Coins added!", description: "You're all set — keep calling." });
@@ -339,7 +339,7 @@ export default function Call() {
 
   // Quick top-up packages: cheapest 3
   const topupPackages = packages
-    ? [...packages].sort((a, b) => a.priceInr - b.priceInr).slice(0, 3)
+    ? [...packages].sort((a, b) => a.priceUsd - b.priceUsd).slice(0, 3)
     : [];
 
   // ── Ran-out screen ────────────────────────────────────────────────────────
@@ -372,7 +372,7 @@ export default function Call() {
                 {processingPkg === pkg.id ? (
                   <Loader2 className="w-5 h-5 animate-spin text-white/60" />
                 ) : (
-                  <span className="text-lg font-bold text-orange-400">₹{pkg.priceInr}</span>
+                  <span className="text-lg font-bold text-orange-400">${pkg.priceUsd.toFixed(2)}</span>
                 )}
               </div>
             </button>
@@ -556,7 +556,7 @@ export default function Call() {
                   {processingPkg === pkg.id ? (
                     <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                   ) : (
-                    <span className="text-xl font-bold text-orange-500">₹{pkg.priceInr}</span>
+                    <span className="text-xl font-bold text-orange-500">${pkg.priceUsd.toFixed(2)}</span>
                   )}
                 </div>
               </button>

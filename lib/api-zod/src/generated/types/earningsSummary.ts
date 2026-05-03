@@ -22,6 +22,6 @@ export interface EarningsSummary {
   firstWithdrawalCompleted: boolean;
   /** Minimum coins required to request next withdrawal */
   minimumCoinsRequired: number;
-  coinToInrRate: number;
+  coinToUsdRate: number;
   withdrawalHistory: WithdrawalRequest[];
 }

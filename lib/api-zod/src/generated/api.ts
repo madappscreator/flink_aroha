@@ -211,14 +211,14 @@ export const GetCoinPackagesResponseItem = zod.object({
   id: zod.string(),
   name: zod.string(),
   coins: zod.number(),
-  priceInr: zod.number(),
+  priceUsd: zod.number(),
   bonusCoins: zod.number(),
   popular: zod.boolean(),
 });
 export const GetCoinPackagesResponse = zod.array(GetCoinPackagesResponseItem);
 
 /**
- * @summary Create a Razorpay order for coin purchase
+ * @summary Create a Stripe Checkout Session for coin purchase
  */
 export const CreateCoinOrderBody = zod.object({
   firebaseUid: zod.string(),
@@ -226,39 +226,14 @@ export const CreateCoinOrderBody = zod.object({
 });
 
 export const CreateCoinOrderResponse = zod.object({
-  orderId: zod.string(),
+  checkoutUrl: zod.string(),
+  sessionId: zod.string(),
   amount: zod.number(),
   originalAmount: zod.number(),
   discountApplied: zod.number(),
   currency: zod.string(),
-  keyId: zod.string(),
   packageId: zod.string(),
   coins: zod.number(),
-});
-
-/**
- * @summary Validate Razorpay client-side signature (coins credited by webhook)
- */
-export const VerifyCoinPaymentBody = zod.object({
-  firebaseUid: zod.string(),
-  razorpayOrderId: zod.string(),
-  razorpayPaymentId: zod.string(),
-  razorpaySignature: zod.string(),
-  packageId: zod.string(),
-});
-
-export const VerifyCoinPaymentResponse = zod.object({
-  ok: zod.boolean(),
-  status: zod.string(),
-});
-
-/**
- * Called server-to-server by Razorpay. Verifies X-Razorpay-Signature with RAZORPAY_WEBHOOK_SECRET. Handles payment.captured (credits coins), payment.failed, refund.created, and payment.dispute.created events.
-
- * @summary Razorpay webhook receiver (sole coin creditor)
- */
-export const RazorpayWebhookResponse = zod.object({
-  ok: zod.boolean(),
 });
 
 /**
@@ -362,13 +337,13 @@ export const GetEarningsSummaryResponse = zod.object({
   minimumCoinsRequired: zod
     .number()
     .describe("Minimum coins required to request next withdrawal"),
-  coinToInrRate: zod.number(),
+  coinToUsdRate: zod.number(),
   withdrawalHistory: zod.array(
     zod.object({
       id: zod.string(),
       firebaseUid: zod.string(),
       coins: zod.number(),
-      amountInr: zod.number(),
+      amountUsd: zod.number(),
       status: zod.enum(["pending", "processing", "completed", "rejected"]),
       createdAt: zod.coerce.date(),
     }),
@@ -381,15 +356,13 @@ export const GetEarningsSummaryResponse = zod.object({
 export const RequestWithdrawalBody = zod.object({
   firebaseUid: zod.string(),
   coins: zod.number(),
-  upiId: zod.string().nullish(),
-  bankAccount: zod.string().nullish(),
 });
 
 export const RequestWithdrawalResponse = zod.object({
   id: zod.string(),
   firebaseUid: zod.string(),
   coins: zod.number(),
-  amountInr: zod.number(),
+  amountUsd: zod.number(),
   status: zod.enum(["pending", "processing", "completed", "rejected"]),
   createdAt: zod.coerce.date(),
 });
@@ -400,10 +373,10 @@ export const RequestWithdrawalResponse = zod.object({
 export const SubmitKycBody = zod.object({
   firebaseUid: zod.string(),
   fullName: zod.string(),
-  bankAccountNumber: zod.string(),
-  ifscCode: zod.string(),
-  panNumber: zod.string(),
-  upiId: zod.string().nullish(),
+  countryCode: zod.string(),
+  bankAccountNumber: zod.string().nullish(),
+  payoutInfo: zod.string().nullish(),
+  paypalEmail: zod.string().nullish(),
 });
 
 export const SubmitKycResponse = zod.object({
@@ -418,10 +391,10 @@ export const SubmitKycResponse = zod.object({
     ])
     .nullable(),
   fullName: zod.string().nullish(),
+  countryCode: zod.string().nullish(),
   bankAccountNumber: zod.string().nullish(),
-  ifscCode: zod.string().nullish(),
-  upiId: zod.string().nullish(),
-  panNumber: zod.string().nullish(),
+  payoutInfo: zod.string().nullish(),
+  paypalEmail: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   createdAt: zod.coerce.date().nullish(),
 });
@@ -445,10 +418,10 @@ export const GetKycStatusResponse = zod.object({
     ])
     .nullable(),
   fullName: zod.string().nullish(),
+  countryCode: zod.string().nullish(),
   bankAccountNumber: zod.string().nullish(),
-  ifscCode: zod.string().nullish(),
-  upiId: zod.string().nullish(),
-  panNumber: zod.string().nullish(),
+  payoutInfo: zod.string().nullish(),
+  paypalEmail: zod.string().nullish(),
   rejectionReason: zod.string().nullish(),
   createdAt: zod.coerce.date().nullish(),
 });

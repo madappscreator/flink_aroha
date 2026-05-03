@@ -1,0 +1,54 @@
+Remove ALL PayPal-related code from the entire project. This is a complete PayPal removal — do not leave any PayPal references anywhere.
+
+STEP 1 — Remove PayPal npm packages:
+- Remove from package.json (api-server): any package with "paypal" in the name
+- Run: pnpm --filter @workspace/api-server remove @paypal/checkout-server-sdk (or whatever PayPal package is installed)
+- Check all package.json files in the monorepo for PayPal dependencies and remove them all
+
+STEP 2 — Delete PayPal API route files:
+- Delete the file handling POST /api/paypal/webhook (the PayPal webhook handler)
+- If PayPal logic is inside /api/coins routes, remove only the PayPal functions (keep the file, strip PayPal)
+- Remove any paypal.ts or paypal.js files in api-server/src/lib/
+
+STEP 3 — Remove PayPal from coin purchase flow:
+- In POST /api/coins/order — remove all PayPal order creation logic
+- In POST /api/coins/capture — remove all PayPal capture logic
+- Remove any references to: createOrder, captureOrder, approvalUrl, checkoutUrl (PayPal-specific), PayerID, PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_MODE
+
+STEP 4 — Remove PayPal from frontend:
+- Remove any @paypal/react-paypal-js imports or PayPalButtons components
+- Remove any usePayPalScriptProvider or PayPalScriptProvider wrappers
+- Remove any PayPal SDK script tags from index.html
+- Remove any PayPal-related hooks or utility functions in the dating-app src folder
+- In the wallet page (/wallet), remove the PayPal button UI and any PayPal-specific state
+
+STEP 5 — Remove PayPal environment variables:
+- Remove from replit.md: PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_MODE
+- Remove any process.env.PAYPAL_* references from all server files
+- Remove any Vite env vars (VITE_PAYPAL_*) from the frontend
+
+STEP 6 — Remove PayPal from Firestore collections:
+- In replit.md, the processed_payments collection was used for PayPal idempotency. Keep this collection but rename the purpose to "payment idempotency guard" for Razorpay payment IDs.
+- Do NOT delete the collection structure — just update any comments referencing PayPal
+
+STEP 7 — Clean up in-call top-up:
+- The current in-call top-up "opens PayPal in new window" — remove this entirely
+- Replace with a placeholder comment: // TODO: Razorpay in-call top-up (see Prompt 2)
+- Do not break the call screen — just remove the PayPal window.open() call
+
+STEP 8 — Update replit.md:
+- Find the entire "Coin Wallet (Male users) — PayPal / USD" section
+- Rename it to "Coin Wallet (Male users) — Razorpay / USD"
+- Remove all PayPal-specific documentation (createOrder, captureOrder, approvalUrl, PayerID fields)
+- Keep the section structure but clear the PayPal content ready for Razorpay docs
+
+STEP 9 — Verify no PayPal references remain:
+- Search the entire codebase for these strings: "paypal", "PayPal", "PAYPAL", "payerId", "PayerID", "approvalUrl", "checkoutUrl" (the PayPal one)
+- List every file where these strings are found and remove them
+- After removal, run: pnpm run typecheck — fix any TypeScript errors from removed types
+
+After completing all steps, confirm:
+- The app still starts without errors (pnpm run dev)
+- The /wallet page loads without crashing (PayPal UI removed, shows empty state or placeholder)
+- No PayPal-related console errors
+- TypeScript compilation passes

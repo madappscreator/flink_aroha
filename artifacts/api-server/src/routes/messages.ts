@@ -45,7 +45,7 @@ router.post("/messages/send", async (req, res): Promise<void> => {
       "Message blocked by content filter"
     );
     logBlockedMessage({ userId: senderUid, content, reason: filterResult.reason });
-    res.status(403).json({ error: BLOCK_MESSAGE });
+    res.status(400).json({ error: BLOCK_MESSAGE });
     return;
   }
 

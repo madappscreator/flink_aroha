@@ -2,9 +2,9 @@ export type BlockReason =
   | "phone_number"
   | "upi_id"
   | "whatsapp"
-  | "instagram_handle"
-  | "instagram_keyword"
-  | "telegram";
+  | "instagram"
+  | "telegram"
+  | "snapchat";
 
 export interface FilterResult {
   blocked: false;
@@ -29,25 +29,25 @@ const RULES: Array<{ reason: BlockReason; pattern: RegExp }> = [
     pattern:
       /[\w.\-]+@(paytm|upi|ybl|okaxis|okicici|okhdfcbank|oksbi|ibl|axisbank|sbi|hdfcbank|icici|apl|gpay|freecharge|mobikwik|airtelpaymentsbank|airtel|postbank|indus|waicici|idfcbank|federal|kotak|bob|pnb|ubi|jiomoney)\b/i,
   },
-  // WhatsApp variants
+  // WhatsApp — name variants, wa.me short-link, whats.app domain
   {
     reason: "whatsapp",
-    pattern: /\b(whatsapp|watsapp)\b|wa\.me/i,
+    pattern: /\b(whatsapp|watsapp)\b|wa\.me|whats\.app/i,
   },
-  // Instagram keywords
+  // Instagram — keyword, handle shorthand (ig: / ig= / ig@), or @handle
   {
-    reason: "instagram_keyword",
-    pattern: /\b(instagram|insta)\b/i,
+    reason: "instagram",
+    pattern: /\b(instagram|insta(gram)?)\b|ig\s*[:=@]|@[a-zA-Z0-9_.]{3,}/i,
   },
-  // @handle pattern (catches social handles; min 3 chars to reduce false positives)
-  {
-    reason: "instagram_handle",
-    pattern: /@[a-zA-Z0-9_.]{3,}/,
-  },
-  // Telegram
+  // Telegram — keyword or t.me/ link
   {
     reason: "telegram",
     pattern: /\b(telegram)\b|t\.me\//i,
+  },
+  // Snapchat — keyword or snap: / snap= / snap@ shorthands
+  {
+    reason: "snapchat",
+    pattern: /\b(snapchat)\b|snap\s*[:=@]/i,
   },
 ];
 

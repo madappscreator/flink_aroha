@@ -30,12 +30,15 @@ export async function checkUserBlocked(
  * Logs blocked message attempts to Postgres (via Drizzle) and auto-flags
  * users who accumulate 3+ violations within a 24-hour window.
  *
+ * Stores only the first 50 characters of the content (content_snippet) for
+ * privacy and storage efficiency.
+ *
  * All writes are fire-and-forget: failures are recorded in the app logger
  * but never propagate to the caller so the content-filter path is non-blocking.
  */
 
 import { and, eq, gte, sql } from "drizzle-orm";
-import { db, flaggedMessagesTable, flaggedUsersTable } from "@workspace/db";
+import { db, flaggedMessagesTable, flaggedUsersTable, usersTable } from "@workspace/db";
 import { logger } from "./logger";
 
 const VIOLATION_THRESHOLD = 3;
@@ -46,11 +49,17 @@ export function logBlockedMessage(opts: {
   reason: string;
 }): void {
   const { userId, content, reason } = opts;
+  // Store only the first 50 chars as a content snippet.
+  const contentSnippet = content.slice(0, 50);
 
   (async () => {
-    // 1. Persist the blocked attempt.
+    // 1. Persist the blocked attempt (snippet only).
     try {
-      await db.insert(flaggedMessagesTable).values({ userId, content, reason });
+      await db.insert(flaggedMessagesTable).values({
+        userId,
+        content: contentSnippet,
+        reason,
+      });
     } catch (err: unknown) {
       logger.warn(
         { err: err instanceof Error ? err.message : String(err) },
@@ -60,9 +69,10 @@ export function logBlockedMessage(opts: {
     }
 
     // 2. Count how many violations this user has had in the last 24 hours.
+    let count = 0;
     try {
       const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const [{ count }] = await db
+      const [{ count: raw }] = await db
         .select({ count: sql<number>`cast(count(*) as int)` })
         .from(flaggedMessagesTable)
         .where(
@@ -71,9 +81,18 @@ export function logBlockedMessage(opts: {
             gte(flaggedMessagesTable.createdAt, oneDayAgo)
           )
         );
+      count = raw;
+    } catch (err: unknown) {
+      logger.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        "Failed to count flagged_messages rows"
+      );
+      return;
+    }
 
-      if (count >= VIOLATION_THRESHOLD) {
-        // Upsert into flagged_users: bump the violation count + mark pending review.
+    if (count >= VIOLATION_THRESHOLD) {
+      // 3a. Upsert into flagged_users: bump the violation count + mark pending review.
+      try {
         await db
           .insert(flaggedUsersTable)
           .values({
@@ -89,16 +108,29 @@ export function logBlockedMessage(opts: {
               updatedAt: new Date(),
             },
           });
-
+      } catch (err: unknown) {
         logger.warn(
-          { userId, violationCount: count },
-          "User auto-flagged for admin review after repeated contact-sharing attempts"
+          { err: err instanceof Error ? err.message : String(err) },
+          "Failed to upsert flagged_users row"
         );
       }
-    } catch (err: unknown) {
+
+      // 3b. Set users.flagged = true on the main users table.
+      try {
+        await db
+          .update(usersTable)
+          .set({ flagged: true })
+          .where(eq(usersTable.firebaseUid, userId));
+      } catch (err: unknown) {
+        logger.warn(
+          { err: err instanceof Error ? err.message : String(err) },
+          "Failed to set users.flagged = true"
+        );
+      }
+
       logger.warn(
-        { err: err instanceof Error ? err.message : String(err) },
-        "Failed to check/upsert flagged_users row"
+        { userId, violationCount: count },
+        "User auto-flagged for admin review after repeated contact-sharing attempts"
       );
     }
   })();

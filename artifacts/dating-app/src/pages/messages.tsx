@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
-import { MessageSquare, Send, ChevronLeft, Loader2 } from "lucide-react";
+import { MessageSquare, Send, ChevronLeft, Loader2, ShieldAlert } from "lucide-react";
 import BlockReportMenu from "@/components/block-report-menu";
 import {
   subscribeToConversations,
@@ -74,16 +74,18 @@ export default function Messages() {
   // ── Send message ──────────────────────────────────────────────────────────
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const handleSend = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() || !user || !activeReceiverUid || isSending) return;
     const content = newMessage.trim();
     setNewMessage("");
+    setSendError(null);
     setIsSending(true);
     try {
       const idToken = await user.getIdToken();
-      await fetch("/api/messages/send", {
+      const res = await fetch("/api/messages/send", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -91,9 +93,14 @@ export default function Messages() {
         },
         body: JSON.stringify({ senderUid: user.uid, receiverUid: activeReceiverUid, content }),
       });
+      if (res.status === 400) {
+        const body = await res.json().catch(() => ({}));
+        setSendError(body?.error ?? "Message blocked: contact sharing not allowed.");
+        setNewMessage(content); // restore message so user can edit it
+      }
       // No refetch needed — Firestore onSnapshot updates in real-time.
     } catch {
-      // Silently ignore send errors; Firestore subscription keeps UI consistent.
+      // Network errors silently ignored; Firestore subscription keeps UI consistent.
     } finally {
       setIsSending(false);
     }
@@ -104,6 +111,7 @@ export default function Messages() {
     setActiveReceiverUid(otherUid);
     setActiveReceiverName(conv.participantNames[otherUid] ?? "User");
     setActiveReceiverPhoto(conv.participantPhotos[otherUid] ?? "");
+    setSendError(null);
   };
 
   const closeConversation = () => {
@@ -111,6 +119,7 @@ export default function Messages() {
     setActiveReceiverName("");
     setActiveReceiverPhoto("");
     setMessages([]);
+    setSendError(null);
     window.history.replaceState({}, "", window.location.pathname);
   };
 
@@ -194,6 +203,14 @@ export default function Messages() {
             </div>
           )}
         </div>
+
+        {/* Blocked message error banner — visible to sender only */}
+        {sendError && (
+          <div className="shrink-0 mx-4 mb-1 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-sm text-red-400">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{sendError}</span>
+          </div>
+        )}
 
         {/* Input */}
         <div className="shrink-0 px-4 py-3 bg-card border-t border-border pb-safe">

@@ -45,6 +45,7 @@ export const usersTable = pgTable("users", {
   hasCompletedFirstAction: boolean("has_completed_first_action")
     .notNull()
     .default(false),
+  flagged: boolean("flagged").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

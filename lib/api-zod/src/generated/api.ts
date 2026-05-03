@@ -213,11 +213,11 @@ export const GetCoinWalletResponse = zod.object({
  */
 export const GetCoinPackagesResponseItem = zod.object({
   id: zod.string(),
-  name: zod.string(),
+  usd: zod.number(),
   coins: zod.number(),
-  priceUsd: zod.number(),
-  bonusCoins: zod.number(),
-  popular: zod.boolean(),
+  bonusPct: zod.number(),
+  label: zod.string(),
+  badge: zod.string().optional(),
 });
 export const GetCoinPackagesResponse = zod.array(GetCoinPackagesResponseItem);
 
@@ -230,32 +230,27 @@ export const CreateCoinOrderBody = zod.object({
 });
 
 export const CreateCoinOrderResponse = zod.object({
-  checkoutUrl: zod
-    .string()
-    .describe("Checkout URL — redirect user here to complete payment"),
-  sessionId: zod.string().describe("Order ID"),
-  amount: zod.number(),
-  originalAmount: zod.number(),
-  discountApplied: zod.number(),
+  orderId: zod.string(),
+  amount: zod.number().describe("Amount in cents (e.g. 99 for $0.99)"),
   currency: zod.string(),
-  packageId: zod.string(),
-  coins: zod.number(),
+  keyId: zod.string(),
+  totalCoins: zod.number(),
 });
 
 /**
- * @summary Capture a coin order after payment and credit coins
+ * @summary Verify a Razorpay payment signature and credit coins
  */
-export const CaptureCoinOrderBody = zod.object({
+export const VerifyPaymentBody = zod.object({
+  razorpay_order_id: zod.string(),
+  razorpay_payment_id: zod.string(),
+  razorpay_signature: zod.string(),
   firebaseUid: zod.string(),
-  orderId: zod
-    .string()
-    .describe("Order ID returned from the order creation endpoint"),
 });
 
-export const CaptureCoinOrderResponse = zod.object({
+export const VerifyPaymentResponse = zod.object({
   success: zod.boolean(),
-  alreadyProcessed: zod.boolean(),
-  coins: zod.number(),
+  coinsAdded: zod.number(),
+  newBalance: zod.number(),
 });
 
 /**

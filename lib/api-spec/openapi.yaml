@@ -200,24 +200,33 @@ paths:
               schema:
                 $ref: "#/components/schemas/CoinOrderSession"
 
-  /coins/capture:
+  /coins/verify:
     post:
-      operationId: captureCoinOrder
+      operationId: verifyPayment
       tags: [coins]
-      summary: Capture a coin order after payment and credit coins
+      summary: Verify a Razorpay payment signature and credit coins
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CaptureCoinOrderBody"
+              $ref: "#/components/schemas/VerifyPaymentBody"
       responses:
         "200":
-          description: Capture result with coins credited
+          description: Verification result with coins credited
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CaptureCoinOrderResponse"
+                $ref: "#/components/schemas/VerifyPaymentResponse"
+
+  /coins/webhook:
+    post:
+      operationId: razorpayWebhook
+      tags: [coins]
+      summary: Razorpay webhook — idempotent backup coin credit
+      responses:
+        "200":
+          description: Webhook received
 
   /calls/token:
     post:
@@ -829,23 +838,22 @@ components:
       properties:
         id:
           type: string
-        name:
-          type: string
+        usd:
+          type: number
         coins:
           type: integer
-        priceUsd:
-          type: number
-        bonusCoins:
+        bonusPct:
           type: integer
-        popular:
-          type: boolean
+        label:
+          type: string
+        badge:
+          type: string
       required:
         - id
-        - name
+        - usd
         - coins
-        - priceUsd
-        - bonusCoins
-        - popular
+        - bonusPct
+        - label
 
     CoinWallet:
       type: object
@@ -902,59 +910,54 @@ components:
     CoinOrderSession:
       type: object
       properties:
-        checkoutUrl:
-          type: string
-          description: Checkout URL — redirect user here to complete payment
-        sessionId:
-          type: string
-          description: Order ID
-        amount:
-          type: number
-        originalAmount:
-          type: number
-        discountApplied:
-          type: integer
-        currency:
-          type: string
-        packageId:
-          type: string
-        coins:
-          type: integer
-      required:
-        - checkoutUrl
-        - sessionId
-        - amount
-        - originalAmount
-        - discountApplied
-        - currency
-        - packageId
-        - coins
-
-    CaptureCoinOrderBody:
-      type: object
-      properties:
-        firebaseUid:
-          type: string
         orderId:
           type: string
-          description: Order ID returned from the order creation endpoint
+        amount:
+          type: integer
+          description: Amount in cents (e.g. 99 for $0.99)
+        currency:
+          type: string
+        keyId:
+          type: string
+        totalCoins:
+          type: integer
       required:
-        - firebaseUid
         - orderId
+        - amount
+        - currency
+        - keyId
+        - totalCoins
 
-    CaptureCoinOrderResponse:
+    VerifyPaymentBody:
+      type: object
+      properties:
+        razorpay_order_id:
+          type: string
+        razorpay_payment_id:
+          type: string
+        razorpay_signature:
+          type: string
+        firebaseUid:
+          type: string
+      required:
+        - razorpay_order_id
+        - razorpay_payment_id
+        - razorpay_signature
+        - firebaseUid
+
+    VerifyPaymentResponse:
       type: object
       properties:
         success:
           type: boolean
-        alreadyProcessed:
-          type: boolean
-        coins:
+        coinsAdded:
+          type: integer
+        newBalance:
           type: integer
       required:
         - success
-        - alreadyProcessed
-        - coins
+        - coinsAdded
+        - newBalance
 
     CallTokenBody:
       type: object

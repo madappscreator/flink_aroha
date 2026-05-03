@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { Router, type IRouter } from "express";
 import { eq, and, desc, sql } from "drizzle-orm";
 import {
@@ -5,129 +6,99 @@ import {
   usersTable,
   coinTransactionsTable,
   referralRedemptionsTable,
+  pendingCoinOrdersTable,
 } from "@workspace/db";
-import {
-  GetCoinWalletQueryParams,
-  CreateCoinOrderBody,
-  CaptureCoinOrderBody,
-} from "@workspace/api-zod";
-import {
-  markReferralBonusPaid,
-  logReferralTransactionToFirestore,
-} from "../lib/firestore-referrals";
+import { GetCoinWalletQueryParams, CreateCoinOrderBody, VerifyPaymentBody } from "@workspace/api-zod";
+import { COIN_PACKAGES } from "../lib/coin-packages";
+import { getRazorpay } from "../lib/razorpay";
+import { markReferralBonusPaid, logReferralTransactionToFirestore } from "../lib/firestore-referrals";
 import {
   isPaymentProcessed,
   markPaymentProcessed,
+  logPaymentIssue,
+  getProcessedPaymentUid,
 } from "../lib/firestore-payments";
-import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
-export const COIN_PACKAGES = [
-  { id: "pack_50",   name: "Starter Pack",  coins: 50,   priceUsd: 0.99,  bonusCoins: 0,   popular: false },
-  { id: "pack_150",  name: "Value Pack",    coins: 150,  priceUsd: 1.99,  bonusCoins: 10,  popular: false },
-  { id: "pack_350",  name: "Popular Pack",  coins: 350,  priceUsd: 3.99,  bonusCoins: 30,  popular: true  },
-  { id: "pack_700",  name: "Premium Pack",  coins: 700,  priceUsd: 6.99,  bonusCoins: 100, popular: false },
-  { id: "pack_1500", name: "Ultimate Pack", coins: 1500, priceUsd: 12.99, bonusCoins: 250, popular: false },
-];
-
 const MAX_PAID_REFERRALS   = 50;
 const MIN_ACCOUNT_AGE_MS   = 24 * 60 * 60 * 1000;
-const FIRST_PURCHASE_BONUS = 0.3;
 
-// ── Shared: credit coins for a confirmed payment (idempotent) ─────────────────
-export async function creditCoinsForPayment(
-  log:         { info: (...a: any[]) => void; warn: (...a: any[]) => void; error: (...a: any[]) => void },
-  firebaseUid: string,
-  paymentId:   string,
-  sessionId:   string,
-  packageId:   string
-): Promise<{ alreadyProcessed: boolean; totalCoins: number }> {
-  const alreadyProcessed = await isPaymentProcessed(paymentId);
+// ── Shared coin crediting helper ─────────────────────────────────────────────
+async function creditCoinsForRazorpay(
+  log:              { info: (...a: any[]) => void; warn: (...a: any[]) => void; error: (...a: any[]) => void },
+  razorpayOrderId:  string,
+  razorpayPaymentId: string
+): Promise<{ alreadyProcessed: boolean; coinsAdded: number; newBalance: number }> {
+  // 1. Idempotency guard
+  const alreadyProcessed = await isPaymentProcessed(razorpayPaymentId);
   if (alreadyProcessed) {
-    log.info({ paymentId }, "Payment already processed — skipping credit");
-    return { alreadyProcessed: true, totalCoins: 0 };
+    log.info({ razorpayPaymentId }, "Payment already processed — skipping");
+    return { alreadyProcessed: true, coinsAdded: 0, newBalance: 0 };
   }
 
-  const pkg = COIN_PACKAGES.find((p) => p.id === packageId);
-  if (!pkg) throw new Error(`Package not found: ${packageId}`);
-
-  const [user] = await db
+  // 2. Fetch pending order
+  const [pending] = await db
     .select()
-    .from(usersTable)
-    .where(eq(usersTable.firebaseUid, firebaseUid));
+    .from(pendingCoinOrdersTable)
+    .where(eq(pendingCoinOrdersTable.razorpayOrderId, razorpayOrderId));
+
+  if (!pending || pending.status !== "pending") {
+    throw new Error(`Pending order not found or not in pending state: ${razorpayOrderId}`);
+  }
+
+  const { firebaseUid, coinsToCredit, packageId, isFirstPurchase: isFirstPurchaseStr } = pending;
+  const isFirstPurchase = isFirstPurchaseStr === "true";
+
+  // 3. Fetch user
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.firebaseUid, firebaseUid));
   if (!user) throw new Error(`User not found: ${firebaseUid}`);
-  if (user.gender === "female")
-    throw new Error(`Female account ${firebaseUid} cannot purchase coins`);
 
-  const baseCoins = pkg.coins + pkg.bonusCoins;
+  const pkg = COIN_PACKAGES.find((p) => p.id === packageId);
+  const label = pkg?.label ?? packageId;
 
+  // 4. Credit coins + update pending order
   await db
     .update(usersTable)
-    .set({ coinBalance: sql`${usersTable.coinBalance} + ${baseCoins}` })
+    .set({ coinBalance: sql`${usersTable.coinBalance} + ${coinsToCredit}` })
     .where(eq(usersTable.firebaseUid, firebaseUid));
 
   await db.insert(coinTransactionsTable).values({
     firebaseUid,
     type:            "purchase",
-    amount:          baseCoins,
-    description:     `Purchased ${pkg.name} (${baseCoins} coins)`,
-    stripeSessionId: sessionId,
-    stripePaymentId: paymentId,
+    amount:          coinsToCredit,
+    description:     `Purchased ${label} pack (${coinsToCredit} coins)`,
+    stripeSessionId: razorpayOrderId,
+    stripePaymentId: razorpayPaymentId,
   });
 
-  await markPaymentProcessed(paymentId, { firebaseUid, coins: baseCoins, orderId: sessionId });
+  await db
+    .update(pendingCoinOrdersTable)
+    .set({ status: "completed", updatedAt: new Date() })
+    .where(eq(pendingCoinOrdersTable.razorpayOrderId, razorpayOrderId));
 
-  const allPurchases = await db
-    .select()
-    .from(coinTransactionsTable)
-    .where(
-      and(
-        eq(coinTransactionsTable.firebaseUid, firebaseUid),
-        eq(coinTransactionsTable.type, "purchase")
-      )
-    );
+  // 5. Mark payment processed (Firestore idempotency)
+  await markPaymentProcessed(razorpayPaymentId, { firebaseUid, coins: coinsToCredit, orderId: razorpayOrderId });
 
-  const isFirstPurchase = allPurchases.length === 1;
-  let totalCoins = baseCoins;
-
-  if (isFirstPurchase) {
-    const bonusCoins = Math.round(baseCoins * FIRST_PURCHASE_BONUS);
-    totalCoins += bonusCoins;
-
-    await db
-      .update(usersTable)
-      .set({
-        coinBalance:       sql`${usersTable.coinBalance} + ${bonusCoins}`,
-        hasEverPurchased:  true,
-        streakDiscountPct: 0,
-      })
-      .where(eq(usersTable.firebaseUid, firebaseUid));
-
-    await db.insert(coinTransactionsTable).values({
-      firebaseUid,
-      type:        "credit",
-      amount:      bonusCoins,
-      description: `First purchase bonus (+30% — ${bonusCoins} extra coins)`,
-    });
-
-    log.info({ firebaseUid, bonusCoins }, "First purchase bonus applied");
-  } else {
-    await db
-      .update(usersTable)
-      .set({ hasEverPurchased: true, streakDiscountPct: 0 })
-      .where(eq(usersTable.firebaseUid, firebaseUid));
+  // 6. First-purchase flag + streak discount reset
+  const updates: Partial<typeof usersTable.$inferInsert> = {};
+  if (isFirstPurchase) updates.hasEverPurchased = true;
+  if (user.streakDiscountPct > 0) updates.streakDiscountPct = 0;
+  if (Object.keys(updates).length > 0) {
+    await db.update(usersTable).set(updates).where(eq(usersTable.firebaseUid, firebaseUid));
   }
 
-  try {
-    if (isFirstPurchase && user.referredBy) {
-      const now          = new Date();
-      const accountAgeMs = now.getTime() - user.createdAt.getTime();
+  // 7. Get updated balance
+  const [updated] = await db.select({ coinBalance: usersTable.coinBalance })
+    .from(usersTable).where(eq(usersTable.firebaseUid, firebaseUid));
+  const newBalance = updated?.coinBalance ?? 0;
 
-      if (accountAgeMs < MIN_ACCOUNT_AGE_MS) {
-        log.info({ firebaseUid, accountAgeMs }, "Referral bonus skipped: account younger than 24 h");
-      } else if (!user.emailVerified) {
-        log.info({ firebaseUid }, "Referral bonus skipped: email not verified");
+  // 8. Referral bonus (fire-and-forget, non-fatal)
+  if (isFirstPurchase && user.referredBy) {
+    try {
+      const accountAgeMs = Date.now() - user.createdAt.getTime();
+      if (accountAgeMs < MIN_ACCOUNT_AGE_MS || !user.emailVerified) {
+        log.info({ firebaseUid }, "Referral bonus skipped: age/email check");
       } else {
         const [redemption] = await db
           .select()
@@ -153,94 +124,60 @@ export async function creditCoinsForPayment(
             );
 
           if (paidCount.length < MAX_PAID_REFERRALS) {
+            const now = new Date();
             const nowIso = now.toISOString();
 
-            await db
-              .update(usersTable)
+            await db.update(usersTable)
               .set({ coinBalance: sql`${usersTable.coinBalance} + 20` })
               .where(eq(usersTable.firebaseUid, firebaseUid));
-
             await db.insert(coinTransactionsTable).values({
-              firebaseUid,
-              type:        "credit",
-              amount:      20,
+              firebaseUid, type: "credit", amount: 20,
               description: "Referral bonus — first purchase reward",
             });
 
-            await db
-              .update(usersTable)
+            await db.update(usersTable)
               .set({ coinBalance: sql`${usersTable.coinBalance} + 50` })
               .where(eq(usersTable.firebaseUid, user.referredBy));
-
             await db.insert(coinTransactionsTable).values({
-              firebaseUid: user.referredBy,
-              type:        "credit",
-              amount:      50,
+              firebaseUid: user.referredBy, type: "credit", amount: 50,
               description: `Referral bonus — ${user.displayName} made their first purchase`,
             });
 
-            await db
-              .update(referralRedemptionsTable)
+            await db.update(referralRedemptionsTable)
               .set({ rewardPaid: true, paidAt: now })
               .where(eq(referralRedemptionsTable.id, redemption.id));
 
             markReferralBonusPaid(user.referredBy, firebaseUid, nowIso).catch(() => {});
-            logReferralTransactionToFirestore({
-              uid:         firebaseUid,
-              amount:      20,
-              description: "Referral bonus — first purchase reward",
-              timestamp:   nowIso,
-            }).catch(() => {});
-            logReferralTransactionToFirestore({
-              uid:         user.referredBy,
-              amount:      50,
-              description: `Referral bonus — ${user.displayName} made their first purchase`,
-              timestamp:   nowIso,
-            }).catch(() => {});
-
-            log.info(
-              { inviteeUid: firebaseUid, inviterUid: user.referredBy },
-              "Referral bonuses paid"
-            );
+            logReferralTransactionToFirestore({ uid: firebaseUid, amount: 20, description: "Referral bonus", timestamp: nowIso }).catch(() => {});
+            logReferralTransactionToFirestore({ uid: user.referredBy, amount: 50, description: `Referral — ${user.displayName} first purchase`, timestamp: nowIso }).catch(() => {});
+            log.info({ firebaseUid, referrerUid: user.referredBy }, "Referral bonuses paid");
           }
         }
       }
+    } catch (err) {
+      log.error({ err, firebaseUid }, "Referral bonus error (non-fatal)");
     }
-  } catch (err) {
-    log.error({ err, firebaseUid }, "Referral bonus processing error");
   }
 
-  return { alreadyProcessed: false, totalCoins };
+  log.info({ firebaseUid, coinsAdded: coinsToCredit, newBalance }, "Coins credited");
+  return { alreadyProcessed: false, coinsAdded: coinsToCredit, newBalance };
 }
 
 // ── GET /coins/packages ───────────────────────────────────────────────────────
-
-router.get("/coins/packages", async (_req, res): Promise<void> => {
+router.get("/coins/packages", (_req, res): void => {
   res.json(COIN_PACKAGES);
 });
 
 // ── GET /coins/wallet ─────────────────────────────────────────────────────────
-
 router.get("/coins/wallet", async (req, res): Promise<void> => {
   const parsed = GetCoinWalletQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const [user] = await db
-    .select()
-    .from(usersTable)
+  const [user] = await db.select().from(usersTable)
     .where(eq(usersTable.firebaseUid, parsed.data.firebaseUid));
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
 
-  if (!user) {
-    res.status(404).json({ error: "User not found" });
-    return;
-  }
-
-  const transactions = await db
-    .select()
-    .from(coinTransactionsTable)
+  const transactions = await db.select().from(coinTransactionsTable)
     .where(eq(coinTransactionsTable.firebaseUid, parsed.data.firebaseUid))
     .orderBy(desc(coinTransactionsTable.createdAt))
     .limit(50);
@@ -250,39 +187,177 @@ router.get("/coins/wallet", async (req, res): Promise<void> => {
     balance:      user.coinBalance,
     walletFrozen: user.walletFrozen,
     transactions: transactions.map((t) => ({
-      ...t,
-      id:        String(t.id),
-      createdAt: t.createdAt.toISOString(),
+      ...t, id: String(t.id), createdAt: t.createdAt.toISOString(),
     })),
   });
 });
 
-// ── POST /coins/order ─────────────────────────────────────────────────────────
-// TODO: Razorpay order creation (see Prompt 2)
-
+// ── POST /coins/order — create Razorpay order ─────────────────────────────────
 router.post("/coins/order", async (req, res): Promise<void> => {
   const parsed = CreateCoinOrderBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { firebaseUid, packageId } = parsed.data;
+
+  const pkg = COIN_PACKAGES.find((p) => p.id === packageId);
+  if (!pkg) { res.status(400).json({ error: "Package not found" }); return; }
+
+  const [user] = await db.select().from(usersTable)
+    .where(eq(usersTable.firebaseUid, firebaseUid));
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+  if (user.gender === "female") { res.status(403).json({ error: "Only male accounts can purchase coins" }); return; }
+  if (user.walletFrozen) { res.status(403).json({ error: "Your wallet has been frozen. Contact support." }); return; }
+
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  if (!keyId) { res.status(503).json({ error: "Payment gateway not configured" }); return; }
+
+  // Apply streak discount to USD price
+  const discountPct = user.streakDiscountPct ?? 0;
+  const finalUsd    = discountPct > 0
+    ? Math.round(pkg.usd * (1 - discountPct / 100) * 100) / 100
+    : pkg.usd;
+
+  // Calculate coins: base + bonusPct%
+  let totalCoins = Math.floor(pkg.coins * (1 + pkg.bonusPct / 100));
+
+  // First-purchase 30% bonus
+  const isFirstPurchase = !user.hasEverPurchased;
+  if (isFirstPurchase) totalCoins = Math.floor(totalCoins * 1.30);
+
+  // Create Razorpay order
+  let order: any;
+  try {
+    order = await getRazorpay().orders.create({
+      amount:   Math.round(finalUsd * 100),  // cents
+      currency: "USD",
+      receipt:  `order_${firebaseUid}_${Date.now()}`,
+      notes:    { firebaseUid, packageId, totalCoins: String(totalCoins) },
+    });
+  } catch (err) {
+    req.log.error({ err }, "Razorpay order creation failed");
+    res.status(502).json({ error: "Failed to create payment order. Please try again." });
     return;
   }
 
-  req.log.info({ packageId: parsed.data.packageId }, "Coin order requested — payment gateway not yet configured");
-  res.status(503).json({ error: "Payment gateway not yet configured. Please check back soon." });
+  // Store pending order in Postgres
+  await db.insert(pendingCoinOrdersTable).values({
+    razorpayOrderId:  order.id,
+    firebaseUid,
+    packageId,
+    amountCents:      Math.round(finalUsd * 100),
+    coinsToCredit:    totalCoins,
+    isFirstPurchase:  isFirstPurchase ? "true" : "false",
+  });
+
+  req.log.info({ firebaseUid, packageId, totalCoins, orderId: order.id }, "Razorpay order created");
+
+  res.json({
+    orderId:     order.id,
+    amount:      order.amount,
+    currency:    order.currency,
+    keyId,
+    totalCoins,
+  });
 });
 
-// ── POST /coins/capture ───────────────────────────────────────────────────────
-// TODO: Razorpay payment capture (see Prompt 2)
+// ── POST /coins/verify — verify Razorpay payment + credit coins ───────────────
+router.post("/coins/verify", async (req, res): Promise<void> => {
+  const parsed = VerifyPaymentBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-router.post("/coins/capture", async (req, res): Promise<void> => {
-  const parsed = CaptureCoinOrderBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, firebaseUid } = parsed.data;
+
+  // Verify Razorpay signature
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keySecret) { res.status(503).json({ error: "Payment gateway not configured" }); return; }
+
+  const bodyStr     = `${razorpay_order_id}|${razorpay_payment_id}`;
+  const expectedSig = crypto.createHmac("sha256", keySecret).update(bodyStr).digest("hex");
+  if (expectedSig !== razorpay_signature) {
+    req.log.warn({ razorpay_order_id }, "Invalid Razorpay signature on verify");
+    res.status(400).json({ error: "Invalid payment signature" });
     return;
   }
 
-  req.log.info({ orderId: parsed.data.orderId }, "Coin capture requested — payment gateway not yet configured");
-  res.status(503).json({ error: "Payment gateway not yet configured. Please check back soon." });
+  try {
+    const result = await creditCoinsForRazorpay(req.log, razorpay_order_id, razorpay_payment_id);
+    if (result.alreadyProcessed) {
+      res.json({ success: true, coinsAdded: 0, newBalance: result.newBalance });
+      return;
+    }
+    res.json({ success: true, coinsAdded: result.coinsAdded, newBalance: result.newBalance });
+  } catch (err) {
+    req.log.error({ err, razorpay_order_id }, "Coin credit failed during verify");
+    res.status(500).json({ error: "Failed to credit coins. Contact support with your payment ID." });
+  }
+});
+
+// ── POST /coins/webhook — Razorpay webhook (raw body, idempotent backup) ──────
+router.post("/coins/webhook", async (req, res): Promise<void> => {
+  // express.raw() in app.ts gives us a Buffer here
+  const rawBody  = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : JSON.stringify(req.body);
+  const signature = req.headers["x-razorpay-signature"] as string | undefined;
+
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (webhookSecret && signature) {
+    const expected = crypto.createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
+    if (expected !== signature) {
+      req.log.warn("Invalid Razorpay webhook signature — ignoring");
+      res.status(200).send("OK");
+      return;
+    }
+  }
+
+  let payload: any;
+  try { payload = JSON.parse(rawBody); }
+  catch { res.status(200).send("OK"); return; }
+
+  const event = payload?.event as string | undefined;
+  req.log.info({ event }, "Razorpay webhook received");
+
+  try {
+    if (event === "payment.captured") {
+      const payment = payload?.payload?.payment?.entity;
+      if (payment?.order_id && payment?.id) {
+        await creditCoinsForRazorpay(req.log, payment.order_id, payment.id);
+      }
+    } else if (event === "payment.failed") {
+      const payment = payload?.payload?.payment?.entity;
+      await logPaymentIssue({
+        eventType: "payment.failed",
+        paymentId: payment?.id ?? "unknown",
+        firebaseUid: payment?.notes?.firebaseUid,
+        reason:    payment?.error_description ?? "unknown",
+      });
+    } else if (event === "refund.created") {
+      const refund    = payload?.payload?.refund?.entity;
+      const paymentId = refund?.payment_id ?? "unknown";
+      const uid       = await getProcessedPaymentUid(paymentId).catch(() => null);
+
+      await logPaymentIssue({ eventType: "refund.created", paymentId, firebaseUid: uid ?? undefined, amount: refund?.amount });
+      if (uid) {
+        await db.update(usersTable).set({ walletFrozen: true }).where(eq(usersTable.firebaseUid, uid));
+        req.log.info({ uid }, "Wallet frozen due to refund");
+      }
+    } else if (event === "payment.dispute.created") {
+      const dispute   = payload?.payload?.dispute?.entity;
+      const paymentId = dispute?.payment_id ?? "unknown";
+      const uid       = await getProcessedPaymentUid(paymentId).catch(() => null);
+
+      await logPaymentIssue({ eventType: "payment.dispute.created", paymentId, firebaseUid: uid ?? undefined });
+      if (uid) {
+        await db.update(usersTable)
+          .set({ walletFrozen: true, flagged: true })
+          .where(eq(usersTable.firebaseUid, uid));
+        req.log.info({ uid }, "Wallet frozen and account flagged due to dispute");
+      }
+    }
+  } catch (err) {
+    req.log.error({ err, event }, "Webhook handler error (non-fatal)");
+  }
+
+  // Always return 200 to prevent Razorpay retry floods
+  res.status(200).send("OK");
 });
 
 export default router;

@@ -4,7 +4,9 @@ import { useAuth } from "@/lib/auth-context";
 import {
   useEndCall,
   useGetMyProfile,
+  useGetCoinPackages,
 } from "@workspace/api-client-react";
+import { useRazorpay } from "@/hooks/use-razorpay";
 import AgoraRTC, {
   IAgoraRTCClient,
   ICameraVideoTrack,
@@ -22,6 +24,7 @@ import {
   AlertTriangle,
   Coins,
   Zap,
+  X,
 } from "lucide-react";
 import { ENV } from "@/lib/env";
 import { useToast } from "@/hooks/use-toast";
@@ -72,7 +75,12 @@ export default function Call() {
   const [countdown, setCountdown]               = useState<number | null>(null);
   const [ranOutOfCoins, setRanOutOfCoins]        = useState(false);
 
-  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const countdownRef      = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [purchasingId, setPurchasingId] = useState<string | null>(null);
+  const { purchaseCoins } = useRazorpay();
+  const { data: allPackages } = useGetCoinPackages();
+  // Show 3 cheapest packages in the in-call sheet
+  const topUpPackages = allPackages?.slice(0, 3) ?? [];
 
   // Poll balance every 30 s (enables top-up detection mid-call)
   const { data: myProfile, refetch: refetchProfile } = useGetMyProfile(
@@ -467,7 +475,96 @@ export default function Call() {
         </Button>
       </div>
 
-      {/* TODO: Razorpay in-call top-up (see Prompt 2) */}
+      {/* ── In-call Razorpay top-up bottom sheet ── */}
+      {showTopUpSheet && (
+        <div className="absolute inset-0 z-40 flex items-end">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => !purchasingId && setShowTopUpSheet(false)}
+          />
+          {/* Sheet */}
+          <div className="relative w-full bg-zinc-900 border-t border-white/10 rounded-t-3xl p-6 space-y-4 z-50 animate-in slide-in-from-bottom duration-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-white font-serif text-lg font-semibold">Quick Top Up</p>
+                <p className="text-white/60 text-xs mt-0.5">Keep the call going — pick a coin pack</p>
+              </div>
+              <button
+                onClick={() => !purchasingId && setShowTopUpSheet(false)}
+                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {topUpPackages.map((pkg) => {
+                const totalCoins = Math.floor(pkg.coins * (1 + pkg.bonusPct / 100));
+                const isPurchasing = purchasingId === pkg.id;
+                return (
+                  <button
+                    key={pkg.id}
+                    disabled={!!purchasingId}
+                    onClick={async () => {
+                      if (!user?.uid || purchasingId) return;
+                      setPurchasingId(pkg.id);
+                      try {
+                        const result = await purchaseCoins(pkg.id, user.uid);
+                        setShowTopUpSheet(false);
+                        await refetchProfile();
+                        // Reset countdown since user topped up
+                        setCountdown(null);
+                        if (countdownRef.current) {
+                          clearInterval(countdownRef.current);
+                          countdownRef.current = null;
+                        }
+                        toast({
+                          title: `+${result.coinsAdded} coins added!`,
+                          description: "Enjoy the rest of your call.",
+                        });
+                      } catch (err: any) {
+                        const msg = err?.message ?? "Payment failed";
+                        if (!msg.includes("cancelled")) {
+                          toast({ title: "Payment issue", description: msg, variant: "destructive" });
+                        }
+                      } finally {
+                        setPurchasingId(null);
+                      }
+                    }}
+                    className={`relative flex flex-col items-center justify-center gap-1.5 rounded-2xl p-4 border transition-all
+                      ${pkg.badge
+                        ? "bg-primary/20 border-primary/50 text-white"
+                        : "bg-white/5 border-white/10 text-white hover:bg-white/10"}
+                      ${purchasingId && !isPurchasing ? "opacity-40 cursor-not-allowed" : ""}
+                    `}
+                  >
+                    {pkg.badge && (
+                      <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground text-[8px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap uppercase">
+                        {pkg.badge}
+                      </span>
+                    )}
+                    {isPurchasing ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-white/80" />
+                    ) : (
+                      <>
+                        <Coins className="w-5 h-5 text-yellow-400" />
+                        <span className="text-base font-bold">{totalCoins}</span>
+                        <span className="text-[10px] text-white/60">coins</span>
+                        <span className="text-xs font-semibold text-white/80">${pkg.usd.toFixed(2)}</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-center text-[10px] text-white/30">
+              Secure payments via Razorpay · Coins added instantly
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

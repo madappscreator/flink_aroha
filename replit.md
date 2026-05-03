@@ -101,19 +101,20 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - Events: `incoming_call` (ringing modal on female client) → `call_declined` or Agora join
 - Server creates both caller and callee tokens; passed via URL params to call screen
 
-### Coin Wallet (Male users) — PayPal / USD
+### Coin Wallet (Male users) — Razorpay / USD
 - `GET /api/coins/wallet` — balance + transaction history
-- `GET /api/coins/packages` — available purchase packages (USD pricing: $0.99–$12.99)
-- `POST /api/coins/order` — creates PayPal Order (REST API v2); applies streak discount; returns `{checkoutUrl (approvalUrl), sessionId (orderId), ...}`
-- `POST /api/coins/capture` — called by frontend after PayPal return with `?token=ORDER_ID`; captures order + credits coins synchronously
-- PayPal webhook `POST /api/paypal/webhook` — `PAYMENT.CAPTURE.COMPLETED` credits coins as idempotent backup
-- COIN_TO_USD = $0.01/coin; packages: 50/$0.99, 150/$1.99, 350/$3.99, 700/$6.99, 1500/$12.99
+- `GET /api/coins/packages` — 5 packages: $0.99/100c, $1.99/210c, $4.99/550c, $9.99/1150c, $19.99/2400c (with bonusPct 0–20%)
+- `POST /api/coins/order` — creates Razorpay Order; applies streak discount + calculates totalCoins (incl. bonusPct + 30% first-purchase bonus); stores in `pending_coin_orders`; returns `{orderId, amount, currency, keyId, totalCoins}`
+- `POST /api/coins/verify` — verifies Razorpay HMAC signature (`order_id|payment_id` + key_secret), credits coins, handles referrals, resets streak discount
+- `POST /api/coins/webhook` — raw-body webhook (express.raw before express.json in app.ts); verifies with `RAZORPAY_WEBHOOK_SECRET`; handles `payment.captured` (backup credit), `payment.failed`, `refund.created` (freeze wallet), `payment.dispute.created` (freeze + flag)
+- COIN_TO_USD = $0.01/coin; all prices in USD; Razorpay handles currency conversion
 - First purchase: +30% bonus coins; sets `hasEverPurchased=true`
-- Streak discount: `streakDiscountPct` consumed on successful capture
-- Wallet frozen after chargebacks: purchase buttons disabled, lock banner shown
-- Return URL: `${baseUrl}/wallet?payment=success` — PayPal appends `?token=ORDER_ID&PayerID=`
-- In-call top-up: opens PayPal in new window; wallet polls every 30 s
-- Env vars: `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_MODE` (sandbox|live, defaults live)
+- Streak discount: `streakDiscountPct` applied to USD price, reset after successful purchase
+- Idempotency: Firestore `processed_payments/{paymentId}` prevents double-credit; `pending_coin_orders` table tracks order status
+- Wallet frozen after refunds/disputes: purchase buttons disabled, lock banner shown
+- In-call top-up: bottom sheet with 3 cheapest packages; Razorpay modal opens over the call screen
+- Frontend: `useRazorpay()` hook in `src/hooks/use-razorpay.ts`; Razorpay checkout.js loaded in `index.html`
+- Env vars: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
 
 ### Earnings Dashboard + KYC (Female users) — USD
 - Coin balance with USD equivalent ($0.01/coin)

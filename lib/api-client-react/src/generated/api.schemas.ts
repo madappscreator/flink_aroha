@@ -93,11 +93,11 @@ export interface UpsertProfileBody {
 
 export interface CoinPackage {
   id: string;
-  name: string;
+  usd: number;
   coins: number;
-  priceUsd: number;
-  bonusCoins: number;
-  popular: boolean;
+  bonusPct: number;
+  label: string;
+  badge?: string;
 }
 
 export type CoinTransactionType =
@@ -131,28 +131,25 @@ export interface CreateCoinOrderBody {
 }
 
 export interface CoinOrderSession {
-  /** Checkout URL — redirect user here to complete payment */
-  checkoutUrl: string;
-  /** Order ID */
-  sessionId: string;
-  amount: number;
-  originalAmount: number;
-  discountApplied: number;
-  currency: string;
-  packageId: string;
-  coins: number;
-}
-
-export interface CaptureCoinOrderBody {
-  firebaseUid: string;
-  /** Order ID returned from the order creation endpoint */
   orderId: string;
+  /** Amount in cents (e.g. 99 for $0.99) */
+  amount: number;
+  currency: string;
+  keyId: string;
+  totalCoins: number;
 }
 
-export interface CaptureCoinOrderResponse {
+export interface VerifyPaymentBody {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+  firebaseUid: string;
+}
+
+export interface VerifyPaymentResponse {
   success: boolean;
-  alreadyProcessed: boolean;
-  coins: number;
+  coinsAdded: number;
+  newBalance: number;
 }
 
 export interface CallTokenBody {

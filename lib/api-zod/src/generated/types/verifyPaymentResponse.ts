@@ -6,8 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface CaptureCoinOrderResponse {
+export interface VerifyPaymentResponse {
   success: boolean;
-  alreadyProcessed: boolean;
-  coins: number;
+  coinsAdded: number;
+  newBalance: number;
 }

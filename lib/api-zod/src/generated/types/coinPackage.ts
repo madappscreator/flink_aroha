@@ -8,9 +8,9 @@
 
 export interface CoinPackage {
   id: string;
-  name: string;
+  usd: number;
   coins: number;
-  priceUsd: number;
-  bonusCoins: number;
-  popular: boolean;
+  bonusPct: number;
+  label: string;
+  badge?: string;
 }

@@ -25,6 +25,9 @@ app.use(
 );
 app.use(cors());
 
+// Razorpay webhook needs raw body for signature verification — must be before express.json()
+app.use("/api/coins/webhook", express.raw({ type: "*/*" }));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

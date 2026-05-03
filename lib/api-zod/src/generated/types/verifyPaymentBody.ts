@@ -6,8 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface CaptureCoinOrderBody {
+export interface VerifyPaymentBody {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
   firebaseUid: string;
-  /** Order ID returned from the order creation endpoint */
-  orderId: string;
 }

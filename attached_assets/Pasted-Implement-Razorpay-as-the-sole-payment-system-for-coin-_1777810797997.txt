@@ -1,0 +1,170 @@
+Implement Razorpay as the sole payment system for coin purchases. All prices shown in USD. Razorpay handles currency conversion internally. Follow every step exactly.
+
+=== BACKEND ===
+
+STEP 1 — Install Razorpay SDK:
+  pnpm --filter @workspace/api-server add razorpay
+
+STEP 2 — Create api-server/src/lib/razorpay.ts:
+  import Razorpay from 'razorpay';
+  export const razorpay = new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID!,
+    key_secret: process.env.RAZORPAY_KEY_SECRET!,
+  });
+
+STEP 3 — Define coin packages in a shared config file (api-server/src/lib/coin-packages.ts):
+  export const COIN_PACKAGES = [
+    { id: 'pkg_099',  usd: 0.99,  coins: 100,  bonusPct: 0,  label: 'Starter' },
+    { id: 'pkg_199',  usd: 1.99,  coins: 210,  bonusPct: 5,  label: 'Basic' },
+    { id: 'pkg_499',  usd: 4.99,  coins: 550,  bonusPct: 10, label: 'Popular', badge: 'Most Popular' },
+    { id: 'pkg_999',  usd: 9.99,  coins: 1150, bonusPct: 15, label: 'Value' },
+    { id: 'pkg_1999', usd: 19.99, coins: 2400, bonusPct: 20, label: 'Pro' },
+  ];
+  export const COIN_TO_USD = 0.01; // host payout rate: 1 coin = $0.01
+
+STEP 4 — Create route GET /api/coins/packages:
+  Returns COIN_PACKAGES array as JSON. No auth required (public endpoint for display).
+
+STEP 5 — Create route POST /api/coins/order:
+  Auth required (male users only).
+  Body: { packageId: string, firebaseUid: string }
+  Logic:
+  a) Find the package in COIN_PACKAGES by packageId. Return 400 if not found.
+  b) Check if user has streakDiscountPct > 0 in their DB row. If yes, apply it: discountedUsd = usd * (1 - streakDiscountPct/100). Round to 2 decimal places.
+  c) Calculate total coins including bonus: totalCoins = Math.floor(coins * (1 + bonusPct/100))
+  d) If user's hasEverPurchased === false: apply first-purchase bonus — totalCoins = Math.floor(totalCoins * 1.30)
+  e) Create Razorpay order:
+     const order = await razorpay.orders.create({
+       amount: Math.round(finalUsdPrice * 100), // cents
+       currency: 'USD',
+       receipt: `order_${firebaseUid}_${Date.now()}`,
+       notes: { firebaseUid, packageId, totalCoins: String(totalCoins) }
+     });
+  f) Store a pending transaction in Postgres: (razorpay_order_id, firebaseUid, packageId, amount_usd, coins_to_credit: totalCoins, status: 'pending', created_at)
+  g) Return: { orderId: order.id, amount: order.amount, currency: order.currency, keyId: process.env.RAZORPAY_KEY_ID, totalCoins }
+
+STEP 6 — Create route POST /api/coins/verify:
+  Auth required.
+  Body: { razorpay_order_id, razorpay_payment_id, razorpay_signature, firebaseUid }
+  Logic:
+  a) Verify signature:
+     import crypto from 'crypto';
+     const body = razorpay_order_id + '|' + razorpay_payment_id;
+     const expectedSig = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!).update(body).digest('hex');
+     if (expectedSig !== razorpay_signature) return res.status(400).json({ error: 'Invalid signature' });
+  b) Check Postgres: if razorpay_payment_id already exists in processed_payments → return 200 (idempotent, already credited)
+  c) Fetch the pending transaction by razorpay_order_id. If not found or status !== 'pending' → return 400.
+  d) In a single Postgres transaction:
+     - Add coins to user's wallet balance
+     - Insert into transaction_history: (firebaseUid, type: 'purchase', amount: totalCoins, description: package label, ref: razorpay_payment_id)
+     - Update pending transaction status to 'completed'
+     - Insert razorpay_payment_id into processed_payments (idempotency)
+     - If hasEverPurchased === false: set hasEverPurchased = true; apply first-purchase bonus note in history
+     - If streakDiscountPct > 0: reset streakDiscountPct = 0
+     - Check referral: if invitee has referral row with bonus_paid = false → credit +50 coins to inviter, +20 to invitee, set bonus_paid = true
+  e) Return: { success: true, coinsAdded: totalCoins, newBalance: updatedBalance }
+
+STEP 7 — Create route POST /api/coins/webhook (Razorpay webhook — idempotent backup):
+  No auth. Raw body required for signature verification.
+  a) Verify webhook signature:
+     const signature = req.headers['x-razorpay-signature'];
+     const expectedSig = crypto.createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET!).update(rawBody).digest('hex');
+     if (signature !== expectedSig) return res.status(400).send('Invalid signature');
+  b) On event payment.captured:
+     - Extract payment_id and order_id from payload
+     - Check processed_payments — if already credited, return 200 immediately
+     - Run the same coin-crediting logic as /api/coins/verify step (d) above
+  c) On event payment.failed: log to payment_issues table (uid, order_id, reason, timestamp)
+  d) On event refund.created: log to payment_issues; freeze user wallet (set wallet_frozen = true)
+  e) On event payment.dispute.created: freeze wallet; flag account for admin review
+  f) Always return 200 to Razorpay — even on errors (to prevent Razorpay retries flooding your server)
+
+=== FRONTEND ===
+
+STEP 8 — Install Razorpay frontend script loader:
+  In dating-app/index.html, add to :
+  
+  Add to TypeScript: in dating-app/src/razorpay.d.ts:
+  declare const Razorpay: any;
+
+STEP 9 — Create hook dating-app/src/hooks/use-razorpay.ts:
+  export function useRazorpay() {
+    const purchaseCoins = async (packageId: string, firebaseUid: string) => {
+      // 1. Create order on server
+      const res = await fetch('/api/coins/order', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageId, firebaseUid })
+      });
+      const { orderId, amount, currency, keyId, totalCoins } = await res.json();
+
+      // 2. Open Razorpay checkout — in a Chrome Custom Tab on Android (via Capacitor Browser plugin), not a WebView
+      return new Promise((resolve, reject) => {
+        const rzp = new Razorpay({
+          key: keyId,
+          amount, currency,
+          order_id: orderId,
+          name: 'Flink Aroha',
+          description: `${totalCoins} Coins`,
+          image: '/logo-icon.png',
+          theme: { color: '#FF3D6D' },
+          handler: async (response: any) => {
+            // 3. Verify payment on server
+            const verifyRes = await fetch('/api/coins/verify', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ...response, firebaseUid })
+            });
+            const result = await verifyRes.json();
+            if (result.success) resolve(result);
+            else reject(new Error('Payment verification failed'));
+          },
+          modal: { ondismiss: () => reject(new Error('Payment cancelled')) }
+        });
+        rzp.open();
+      });
+    };
+    return { purchaseCoins };
+  }
+
+STEP 10 — Update /wallet page:
+  a) Display coin packages from GET /api/coins/packages
+  b) Show prices as "$X.XX" — use .toFixed(2) on the usd field
+  c) Show coin amounts with bonus: "550 coins" + "+10% bonus" badge
+  d) Show "Most Popular" badge on pkg_499
+  e) On package tap: call purchaseCoins(packageId, firebaseUid) from the hook
+  f) On success: show toast "✓ {totalCoins} coins added to your wallet!" and refetch balance
+  g) On error/cancel: show toast "Payment cancelled"
+  h) If user wallet is frozen (wallet_frozen = true from API): show a red banner "Your wallet has been temporarily frozen. Contact support." and disable all purchase buttons.
+  i) First-purchase banner: if hasEverPurchased === false, show banner at top of wallet: "🎁 First top-up bonus — get 30% extra coins on any pack!"
+
+STEP 11 — In-call top-up bottom sheet:
+  In the call screen (/call/:channelName):
+  a) Show live coin balance + "X min remaining" counter
+  b) When remaining minutes <= 3: show banner "⚠ 3 min left — Top up to continue"
+  c) Tap opens a bottom sheet (overlaid on call, video continues) with the 3 smallest packages ($0.99, $1.99, $4.99)
+  d) On tap: call purchaseCoins() — Razorpay opens over the call
+  e) On success: dismiss sheet, refresh balance, show "+X coins" toast
+  f) Countdown overlay at 0 balance: "Call ending in 10s..." with Top Up button
+
+=== ENVIRONMENT & DOCS ===
+
+STEP 12 — Update environment variables:
+  Add to Replit secrets (mark ALL as required ✅):
+  - RAZORPAY_KEY_ID — Razorpay Dashboard → Settings → API Keys → Key ID
+  - RAZORPAY_KEY_SECRET — Razorpay Dashboard → Settings → API Keys → Key Secret
+  - RAZORPAY_WEBHOOK_SECRET — Razorpay Dashboard → Settings → Webhooks → Secret
+
+STEP 13 — Update replit.md:
+  Replace the entire Coin Wallet section with the new Razorpay/USD structure documented above.
+  Update Economics section: remove ₹ references. Set:
+    "1 coin = $0.01 (host payout rate)"
+    "Men pay USD via Razorpay (international cards + UPI for Indians)"
+    "Packages: $0.99 / $1.99 / $4.99 / $9.99 / $19.99"
+  Update All Required Environment Secrets table: remove PayPal vars, add/keep Razorpay vars.
+
+STEP 14 — Final verification:
+  - pnpm run typecheck — must pass with 0 errors
+  - Visit /wallet — packages show in USD, purchase button opens Razorpay checkout
+  - Complete a test payment using Razorpay test keys (test card: 4111 1111 1111 1111)
+  - Confirm coins are credited after test payment
+  - Confirm transaction appears in /history
+  - Confirm webhook endpoint returns 200 on a test webhook from Razorpay dashboard

@@ -7,14 +7,10 @@
  */
 
 export interface CoinOrderSession {
-  /** Checkout URL — redirect user here to complete payment */
-  checkoutUrl: string;
-  /** Order ID */
-  sessionId: string;
+  orderId: string;
+  /** Amount in cents (e.g. 99 for $0.99) */
   amount: number;
-  originalAmount: number;
-  discountApplied: number;
   currency: string;
-  packageId: string;
-  coins: number;
+  keyId: string;
+  totalCoins: number;
 }

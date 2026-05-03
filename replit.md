@@ -55,11 +55,12 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - Any visitor can try **1 free 30-second video call** without creating an account
 - Accessed via "Try Free Call" buttons on `/landing` and `/users`
 - Rate-limited to **1 call per IP address per 24 hours** (in-memory, resets on server restart)
-- Connects to a random KYC-verified online female host via Agora RTC
+- Connects to a random KYC-verified online female host via Agora RTC who has `acceptGuestCalls = true`
 - Host receives a standard incoming call notification ("Guest Caller")
 - After 30 seconds (or if no host accepts within 20 s), the call ends and a **sign-up CTA** is shown
 - localStorage key `guestCallUsed` prevents the call from being replayed in the same browser
 - API: `POST /api/guest-call/match` — no auth, returns Agora token + channel for a 30 s call
+- Hosts can opt out via `/privacy-safety` → "Accept calls from guests" toggle (DB-backed: `users.accept_guest_calls`)
 
 ### Host KYC Gate
 - **API enforcement**: `POST /api/random-call/match` uses a Drizzle subquery to filter — only KYC-**verified** female hosts are eligible as call candidates for male users

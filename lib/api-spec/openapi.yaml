@@ -762,6 +762,8 @@ components:
           type: boolean
         streakDiscountPct:
           type: integer
+        acceptGuestCalls:
+          type: boolean
         createdAt:
           type: string
           format: date-time
@@ -784,6 +786,7 @@ components:
         - ratingCount
         - hasEverPurchased
         - streakDiscountPct
+        - acceptGuestCalls
         - createdAt
         - interests
 

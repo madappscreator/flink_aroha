@@ -49,6 +49,7 @@ export const GetMyProfileResponse = zod.object({
   lastSeen: zod.coerce.date().nullish(),
   hasEverPurchased: zod.boolean(),
   streakDiscountPct: zod.number(),
+  acceptGuestCalls: zod.boolean(),
   createdAt: zod.coerce.date(),
 });
 
@@ -97,6 +98,7 @@ export const UpsertProfileResponse = zod.object({
   lastSeen: zod.coerce.date().nullish(),
   hasEverPurchased: zod.boolean(),
   streakDiscountPct: zod.number(),
+  acceptGuestCalls: zod.boolean(),
   createdAt: zod.coerce.date(),
 });
 
@@ -135,6 +137,7 @@ export const GetUserByIdResponse = zod.object({
   lastSeen: zod.coerce.date().nullish(),
   hasEverPurchased: zod.boolean(),
   streakDiscountPct: zod.number(),
+  acceptGuestCalls: zod.boolean(),
   createdAt: zod.coerce.date(),
 });
 
@@ -178,6 +181,7 @@ export const DiscoverUsersResponseItem = zod.object({
   lastSeen: zod.coerce.date().nullish(),
   hasEverPurchased: zod.boolean(),
   streakDiscountPct: zod.number(),
+  acceptGuestCalls: zod.boolean(),
   createdAt: zod.coerce.date(),
 });
 export const DiscoverUsersResponse = zod.array(DiscoverUsersResponseItem);

@@ -1,9 +1,10 @@
 import { useState, useEffect, type ElementType } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
+import { useGetMyProfile } from "@workspace/api-client-react";
 import {
   ChevronLeft, ChevronRight, Shield, Eye, EyeOff, Lock, Ban,
-  AlertTriangle, Trash2, ExternalLink, Info,
+  AlertTriangle, Trash2, ExternalLink, Info, Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -55,6 +56,15 @@ export default function PrivacySafety() {
   const { toast } = useToast();
   const [prefs, setPrefs] = useState<PrivacyPrefs>(loadPrefs);
   const [requestingSend, setRequestingSend] = useState(false);
+  const [togglingGuest, setTogglingGuest] = useState(false);
+
+  const { data: profile, refetch: refetchProfile } = useGetMyProfile(
+    { firebaseUid: user?.uid || "" },
+    { query: { enabled: !!user?.uid } }
+  );
+
+  const isFemale = profile?.gender === "female";
+  const acceptGuestCalls = profile?.acceptGuestCalls ?? true;
 
   useEffect(() => {
     savePrefs(prefs);
@@ -62,6 +72,30 @@ export default function PrivacySafety() {
 
   const toggle = (key: keyof PrivacyPrefs) => {
     setPrefs((p) => ({ ...p, [key]: !p[key] }));
+  };
+
+  const toggleGuestCalls = async () => {
+    if (!user?.uid || togglingGuest) return;
+    setTogglingGuest(true);
+    try {
+      const res = await fetch(`/api/users/${user.uid}/guest-call-preference`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ acceptGuestCalls: !acceptGuestCalls }),
+      });
+      if (!res.ok) throw new Error("Failed to update");
+      await refetchProfile();
+      toast({
+        title: !acceptGuestCalls ? "Guest calls enabled" : "Guest calls disabled",
+        description: !acceptGuestCalls
+          ? "Non-registered visitors can now try a free call with you."
+          : "Only registered users can now call you.",
+      });
+    } catch {
+      toast({ title: "Failed to update setting", variant: "destructive" });
+    } finally {
+      setTogglingGuest(false);
+    }
   };
 
   const handleDataRequest = async () => {
@@ -145,6 +179,36 @@ export default function PrivacySafety() {
             Some settings may take a few minutes to reflect across the app.
           </p>
         </div>
+
+        {/* Guest calls — female hosts only */}
+        {isFemale && (
+          <div className="space-y-2">
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1">Incoming Calls</h2>
+            <Card className="border-none shadow-sm">
+              <CardContent className="p-0">
+                <div className="flex items-center justify-between px-5 py-4 gap-4">
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="p-1.5 rounded-lg bg-muted shrink-0">
+                      <Users className="w-4 h-4 text-foreground" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm">Accept calls from guests</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
+                        Guests can try a free 30-second call with you. You can turn this off anytime.
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={acceptGuestCalls}
+                    onCheckedChange={toggleGuestCalls}
+                    disabled={togglingGuest}
+                    aria-label="Accept calls from guests"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         {/* Safety actions */}
         <div className="space-y-2">

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, inArray, sql, gt } from "drizzle-orm";
+import { and, eq, inArray, sql, gt, ne } from "drizzle-orm";
 import { createHash } from "crypto";
 import { RtcTokenBuilder, RtcRole } from "agora-token";
 import { db, usersTable, userKycTable, guestCallAttemptsTable } from "@workspace/db";
@@ -101,6 +101,7 @@ router.post("/guest-call/match", async (req, res): Promise<void> => {
       and(
         eq(usersTable.gender, "female"),
         eq(usersTable.isOnline, true),
+        eq(usersTable.acceptGuestCalls, true),
         inArray(usersTable.firebaseUid, verifiedUids)
       )
     )

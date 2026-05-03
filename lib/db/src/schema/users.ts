@@ -46,6 +46,7 @@ export const usersTable = pgTable("users", {
     .notNull()
     .default(false),
   flagged: boolean("flagged").notNull().default(false),
+  acceptGuestCalls: boolean("accept_guest_calls").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

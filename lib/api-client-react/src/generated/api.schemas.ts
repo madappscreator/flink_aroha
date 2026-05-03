@@ -58,6 +58,7 @@ export interface UserProfile {
   lastSeen?: string | null;
   hasEverPurchased: boolean;
   streakDiscountPct: number;
+  acceptGuestCalls: boolean;
   createdAt: string;
 }
 

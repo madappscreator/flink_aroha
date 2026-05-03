@@ -50,6 +50,7 @@ function serializeUser(user: User) {
     lastSeen:          user.lastSeen?.toISOString() ?? null,
     hasEverPurchased:  user.hasEverPurchased,
     streakDiscountPct: user.streakDiscountPct,
+    acceptGuestCalls:  user.acceptGuestCalls,
   };
 }
 
@@ -225,6 +226,31 @@ router.get("/users/:userId", async (req, res): Promise<void> => {
   }
 
   res.json(serializeUser(user));
+});
+
+// ── PATCH /users/:uid/guest-call-preference ────────────────────────────────
+// Allows female hosts to opt in/out of receiving guest (non-registered) calls.
+router.patch("/users/:uid/guest-call-preference", async (req, res): Promise<void> => {
+  const uid = String(req.params.uid);
+  const { acceptGuestCalls } = req.body as { acceptGuestCalls?: unknown };
+
+  if (typeof acceptGuestCalls !== "boolean") {
+    res.status(400).json({ error: "acceptGuestCalls must be a boolean" });
+    return;
+  }
+
+  const [updated] = await db
+    .update(usersTable)
+    .set({ acceptGuestCalls })
+    .where(eq(usersTable.firebaseUid, uid))
+    .returning();
+
+  if (!updated) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  res.json({ ok: true, acceptGuestCalls: updated.acceptGuestCalls });
 });
 
 // ── PATCH /users/:uid/presence ─────────────────────────────────────────────

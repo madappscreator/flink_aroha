@@ -4,6 +4,7 @@ import {
   useRequestWithdrawal,
   useGetKycStatus,
   useSubmitKyc,
+  useGetMyProfile,
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -80,6 +81,12 @@ export default function Earnings() {
 
   const requestWithdrawal = useRequestWithdrawal();
   const submitKyc         = useSubmitKyc();
+
+  const { data: profile } = useGetMyProfile(
+    { firebaseUid: user?.uid || "" },
+    { query: { enabled: !!user?.uid } }
+  );
+  const acceptGuestCalls = profile?.acceptGuestCalls ?? true;
 
   const rate     = (summary as any)?.coinToUsdRate ?? 0.01;
   const minCoins = summary?.minimumCoinsRequired ?? 500;
@@ -264,9 +271,15 @@ export default function Earnings() {
 
   return (
     <div className="p-4 sm:p-6 space-y-6 pb-24">
-      <div>
-        <h1 className="text-3xl font-serif mb-2">Earnings</h1>
-        <p className="text-muted-foreground">Track your income from video calls.</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-serif mb-2">Earnings</h1>
+          <p className="text-muted-foreground">Track your income from video calls.</p>
+        </div>
+        <div className={`mt-1 shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${acceptGuestCalls ? "bg-green-500/10 text-green-600" : "bg-muted text-muted-foreground"}`}>
+          <span className={`w-1.5 h-1.5 rounded-full ${acceptGuestCalls ? "bg-green-500" : "bg-muted-foreground"}`} />
+          Guest calls: {acceptGuestCalls ? "On" : "Off"}
+        </div>
       </div>
 
       {kycBanner}

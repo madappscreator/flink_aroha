@@ -230,7 +230,7 @@ router.post("/coins/order", async (req, res): Promise<void> => {
     order = await getRazorpay().orders.create({
       amount:   Math.round(finalUsd * 100),  // cents
       currency: "USD",
-      receipt:  `order_${firebaseUid}_${Date.now()}`,
+      receipt:  `r_${firebaseUid.slice(0, 16)}_${Date.now().toString(36)}`,
       notes:    { firebaseUid, packageId, totalCoins: String(totalCoins) },
     });
   } catch (err) {

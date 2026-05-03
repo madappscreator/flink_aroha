@@ -288,7 +288,7 @@ Postgres `user_kyc.status` is synced on each admin action (pending / verified / 
 - `POST /api/kyc/v2/bank` — upsert bank details; validates IFSC format, 9-18 digit account no.
 - `POST /api/kyc/v2/document/upload-url` — creates Supabase Storage signed upload URL (5 min TTL)
 - `POST /api/kyc/v2/document/confirm` — records upload path in `kyc_documents`
-- `POST /api/kyc/v2/submit` — validates all sections complete, sets `under_review`, syncs Postgres
+- `POST /api/kyc/v2/submit` — validates all sections complete, sets `under_review`, syncs Postgres, fires auto-verification in background
 
 **Legacy (Postgres-backed, kept for compat):**
 - `GET /api/kyc/status?firebaseUid=` — tries Supabase first, falls back to Postgres
@@ -407,7 +407,35 @@ service cloud.firestore {
 
 ### KYC Tables SQL
 
-Run `kyc-setup.sql` (project root) in Supabase SQL Editor. Also create a private bucket named `kyc-documents` in Supabase Storage.
+Run `kyc-setup.sql` then `kyc-verification-setup.sql` (both in project root) in Supabase SQL Editor. Also create a private bucket named `kyc-documents` in Supabase Storage.
+
+### Automated PAN + Bank Verification
+
+Provider: **Setu** (`https://setu.co/data`)
+
+| Env Var | Purpose |
+|---|---|
+| `SETU_CLIENT_ID` | Setu dashboard client ID |
+| `SETU_CLIENT_SECRET` | Setu dashboard client secret |
+| `SETU_PRODUCT_INSTANCE_ID` | Optional — required for some Setu product setups |
+| `SETU_ENVIRONMENT` | `"sandbox"` (default) or `"production"` |
+| `KYC_ENCRYPTION_KEY` | 64-char hex key for AES-256-GCM bank account encryption |
+
+Generate `KYC_ENCRYPTION_KEY`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+
+Verification flow (background, fires immediately after submit):
+1. PAN number → Setu `/api/verify/pan` → returns registered name
+2. Bank account + IFSC → Setu `/api/verify/ban` (penny drop) → returns account holder name
+3. Jaro-Winkler + token-set fuzzy match: submitted name vs API name, 0–100 score
+4. If PAN match ≥ 80% AND bank match ≥ 80% → auto-approve (status = `verified`, withdrawal unlocked immediately)
+5. If either check fails threshold or API is unavailable → stays `under_review` for manual admin check
+
+When `SETU_CLIENT_ID`/`SETU_CLIENT_SECRET` are not set, both checks are **SKIPPED** and all submissions go to manual review.
+
+Security:
+- PAN stored masked (`ABCDE****F`) after verification
+- Bank account number encrypted (AES-256-GCM) + masked (`********1234`) in Supabase
+- Full account number never returned to frontend; raw PAN accessible to admin only before masking
 
 ### Messages Table SQL
 ```sql

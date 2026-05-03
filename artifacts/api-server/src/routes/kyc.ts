@@ -2,6 +2,11 @@ import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable, userKycTable } from "@workspace/db";
 import { getSupabaseClient, KYC_BUCKET } from "../lib/supabase";
+import { verifyPan }         from "../lib/pan-verify";
+import { verifyBankAccount } from "../lib/bank-verify";
+import { nameMatchScore }    from "../lib/name-match";
+import { maskPan, maskAccountNumber, encrypt } from "../lib/encrypt";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -342,6 +347,96 @@ router.post("/kyc/v2/document/confirm", async (req, res): Promise<void> => {
   }
 });
 
+// ── Auto-verification engine ──────────────────────────────────────────────────
+const AUTO_VERIFY_THRESHOLD = 80; // minimum name-match score (0–100) for auto-approval
+
+async function runAutoVerification(firebaseUid: string): Promise<void> {
+  const sb = getSupabaseClient();
+
+  const [profileRes, bankRes] = await Promise.all([
+    sb.from("kyc_profiles").select("full_name, pan_number").eq("firebase_uid", firebaseUid).maybeSingle(),
+    sb.from("bank_accounts").select("account_holder_name, account_number, ifsc_code, upi_id").eq("firebase_uid", firebaseUid).maybeSingle(),
+  ]);
+
+  const profile = profileRes.data as Record<string, string> | null;
+  const bank    = bankRes.data    as Record<string, string> | null;
+  if (!profile || !bank) { logger.warn({ firebaseUid }, "Auto-verify: missing profile or bank"); return; }
+
+  // Run PAN + bank penny drop in parallel
+  const [panResult, bankResult] = await Promise.allSettled([
+    verifyPan(profile.pan_number),
+    verifyBankAccount(bank.account_number, bank.ifsc_code),
+  ]);
+
+  const pan = panResult.status  === "fulfilled" ? panResult.value  : { panStatus:  "ERROR" as const, nameFromApi: null, provider: "unknown", error: "exception" };
+  const bnk = bankResult.status === "fulfilled" ? bankResult.value : { accountStatus: "ERROR" as const, nameFromApi: null, bankName: null, provider: "unknown", error: "exception" };
+
+  // Compute name-match scores
+  const panScore  = pan.nameFromApi ? nameMatchScore(profile.full_name, pan.nameFromApi) : 0;
+  const bankScore = bnk.nameFromApi ? nameMatchScore(bank.account_holder_name, bnk.nameFromApi) : 0;
+
+  const now = new Date().toISOString();
+
+  logger.info({ firebaseUid, panStatus: pan.panStatus, panScore, bankScore }, "Auto-verification scores");
+
+  // Persist PAN verification data + masked PAN
+  await sb.from("kyc_profiles").update({
+    pan_masked:          maskPan(profile.pan_number),
+    pan_name_from_api:   pan.nameFromApi,
+    pan_match_score:     panScore,
+    pan_verified:        pan.panStatus === "VALID" && panScore >= AUTO_VERIFY_THRESHOLD,
+    pan_verified_at:     pan.panStatus === "VALID" ? now : null,
+    pan_verify_provider: pan.provider,
+    pan_verify_error:    "error" in pan ? pan.error ?? null : null,
+    updated_at:          now,
+  }).eq("firebase_uid", firebaseUid);
+
+  // Persist bank verification data + masked + encrypted account number
+  await sb.from("bank_accounts").update({
+    account_number_masked:    maskAccountNumber(bank.account_number),
+    account_number_encrypted: encrypt(bank.account_number),
+    bank_name_from_api:       "bankName" in bnk ? bnk.bankName : null,
+    bank_match_score:         bankScore,
+    bank_verify_provider:     bnk.provider,
+    bank_verify_error:        "error" in bnk ? bnk.error ?? null : null,
+    penny_drop_at:            bnk.accountStatus === "VALID" ? now : null,
+  }).eq("firebase_uid", firebaseUid);
+
+  // Auto-approve only when at least one real check ran AND every check passed
+  const panSkipped  = pan.panStatus    === "SKIPPED";
+  const bankSkipped = bnk.accountStatus === "SKIPPED";
+  if (panSkipped && bankSkipped) { logger.info({ firebaseUid }, "Auto-verify: both skipped — manual review required"); return; }
+
+  const panOk  = panSkipped  || (pan.panStatus     === "VALID" && panScore  >= AUTO_VERIFY_THRESHOLD);
+  const bankOk = bankSkipped || (bnk.accountStatus  === "VALID" && bankScore >= AUTO_VERIFY_THRESHOLD);
+
+  if (panOk && bankOk) {
+    logger.info({ firebaseUid, panScore, bankScore }, "Auto-verify: PASSED — setting verified");
+    await sb.from("kyc_profiles").update({
+      status:        "verified",
+      auto_verified: true,
+      reviewed_at:   now,
+      reviewed_by:   "system",
+      updated_at:    now,
+    }).eq("firebase_uid", firebaseUid);
+
+    await sb.from("bank_accounts").update({ verified: true }).eq("firebase_uid", firebaseUid);
+
+    // Sync to Postgres so withdrawal gate opens immediately
+    await syncToPostgres({
+      firebaseUid,
+      fullName:      profile.full_name,
+      panNumber:     profile.pan_number,
+      accountNumber: bank.account_number,
+      ifscCode:      bank.ifsc_code,
+      upiId:         bank.upi_id ?? "",
+      status:        "verified",
+    }).catch(() => {});
+  } else {
+    logger.info({ firebaseUid, panOk, bankOk, panScore, bankScore }, "Auto-verify: FAILED threshold — needs manual review");
+  }
+}
+
 // ── POST /kyc/v2/submit ───────────────────────────────────────────────────────
 // Final step — marks KYC as under_review after all sections completed
 router.post("/kyc/v2/submit", async (req, res): Promise<void> => {
@@ -385,6 +480,13 @@ router.post("/kyc/v2/submit", async (req, res): Promise<void> => {
     }).catch(() => {});
 
     res.json({ ok: true, status: "under_review" });
+
+    // Fire off auto-verification in the background — does not block the response
+    setImmediate(() => {
+      runAutoVerification(firebaseUid).catch((err: unknown) => {
+        logger.warn({ err, firebaseUid }, "Background auto-verification threw");
+      });
+    });
   } catch {
     res.status(500).json({ error: "Failed to submit KYC for review" });
   }

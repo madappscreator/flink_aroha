@@ -505,14 +505,21 @@ router.get("/admin/kyc", requireAdmin, async (req, res): Promise<void> => {
         const bank = bankMap[uid] ?? {};
         return {
           ...p,
-          display_name:     nameMap[uid]?.displayName ?? null,
-          email:            nameMap[uid]?.email ?? null,
-          account_number:   bank.account_number ?? null,
-          ifsc_code:        bank.ifsc_code ?? null,
-          bank_name:        bank.bank_name ?? null,
-          upi_id:           bank.upi_id ?? null,
-          account_holder:   bank.account_holder_name ?? null,
-          doc_types:        docMap[uid] ?? [],
+          display_name:            nameMap[uid]?.displayName ?? null,
+          email:                   nameMap[uid]?.email ?? null,
+          // bank details
+          account_number:          bank.account_number ?? null,
+          account_number_masked:   bank.account_number_masked ?? null,
+          ifsc_code:               bank.ifsc_code ?? null,
+          bank_name:               bank.bank_name ?? null,
+          bank_name_from_api:      bank.bank_name_from_api ?? null,
+          bank_match_score:        bank.bank_match_score ?? null,
+          bank_verify_provider:    bank.bank_verify_provider ?? null,
+          bank_verify_error:       bank.bank_verify_error ?? null,
+          penny_drop_at:           bank.penny_drop_at ?? null,
+          upi_id:                  bank.upi_id ?? null,
+          account_holder:          bank.account_holder_name ?? null,
+          doc_types:               docMap[uid] ?? [],
         };
       })
     );

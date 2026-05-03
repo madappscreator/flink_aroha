@@ -471,14 +471,61 @@ lib/
 
 ## KYC & Host Onboarding Flow
 
+KYC (Know Your Customer) is required for all female hosts before they can receive payouts or appear in call matching. It is a **manual admin review** process — there is no automated third-party ID verification service.
+
+### What the host submits
+
+| Field | Required | Notes |
+|---|---|---|
+| Full legal name | Yes | Minimum 2 characters |
+| Country | Yes | Free-text country code/name |
+| Bank account number | Conditional | Required if no payout email |
+| SWIFT / BIC / payout info | Conditional | Required if using bank wire |
+| Payout email | Conditional | Alternative to bank wire (e.g. PayPal) |
+
+At least one valid payout route must be provided: **payout email** OR **bank account + SWIFT/BIC**.
+
+### Submission flow
+
 1. Female user completes signup + onboarding → automatically redirected to `/earnings`
-2. User fills in KYC form: full legal name, PAN, bank account number, IFSC, optional UPI ID
-3. `POST /api/kyc/submit` validates fields (PAN regex, IFSC regex, account number format) and sets `status = "pending"`
-4. KYC data mirrored to Firestore `users/{uid}.kyc` for admin visibility
-5. Admin reviews and approves/rejects KYC in the admin Withdrawals tab
-6. On approval (`status = "verified"`): host appears as a candidate in random call matching, withdrawals unlock
-7. Host sees real-time KYC status banner on their Discover page
-8. `POST /api/earnings/withdrawal` enforced: requires `kycVerified = true`
+2. User fills in the KYC form on the Earnings page and submits
+3. `POST /api/kyc/submit` validates the fields and inserts a row in `user_kyc` with `status = "pending"`
+4. KYC details are mirrored to Firestore `users/{uid}.kyc` for real-time admin visibility
+5. Host sees a yellow "KYC pending" banner on their Discover page until reviewed
+6. If rejected: host is shown a red banner with the rejection reason and can resubmit (resubmission resets status to `pending`)
+7. Verified hosts: appear as candidates in random/guest call matching; withdrawal button unlocks
+
+### Admin verification process
+
+- Admin opens the **Admin Dashboard → Withdrawals tab**
+- Pending KYC submissions appear for review with all submitted details
+- Admin clicks **Approve** or **Reject** (rejection requires a reason, which is shown to the host)
+- Status transitions: `not_submitted → pending → verified | rejected`
+- There is no automatic ID verification — the admin manually checks the submitted name and banking details
+
+### How verification works in practice
+
+Since there is no third-party identity check, the admin verification process should follow these manual steps:
+
+1. **Name check** — confirm the submitted full name looks genuine (not a pseudonym or placeholder)
+2. **Payout validity** — confirm the bank account number or payout email is plausible and correctly formatted
+3. **Country match** — verify the country aligns with the banking details provided
+4. **Profile review** — optionally cross-reference with the host's profile photo and display name for consistency
+5. **Approve or Reject** — if anything looks suspicious or incomplete, reject with a clear reason so the host can correct it
+
+### KYC status effects
+
+| Status | Can appear in calls? | Can withdraw? | Banner shown |
+|---|---|---|---|
+| `not_submitted` | No | No | Gradient "Submit KYC" prompt |
+| `pending` | No | No | Yellow "Under review" notice |
+| `verified` | Yes | Yes | None (hidden) |
+| `rejected` | No | No | Red alert with rejection reason + resubmit button |
+
+### API endpoints
+
+- `GET /api/kyc/status?firebaseUid=` — returns current KYC record (or empty shell if never submitted)
+- `POST /api/kyc/submit` — creates or updates KYC record; only allowed for female users; 409 if already pending or verified
 
 ---
 

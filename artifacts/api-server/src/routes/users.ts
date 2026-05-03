@@ -140,13 +140,20 @@ router.post("/users/profile", async (req, res): Promise<void> => {
         .where(eq(usersTable.referralCode, codeNorm));
 
       if (referrer && referrer.firebaseUid !== firebaseUid) {
-        // Check that the inviter has not already hit the 50-referral cap.
-        const existingReferrals = await db
+        // Cap based on PAID referrals only — pending signups must not count
+        // against the limit, otherwise 50 abandoned signups could permanently
+        // block an inviter from ever earning another bonus.
+        const paidReferrals = await db
           .select()
           .from(referralRedemptionsTable)
-          .where(eq(referralRedemptionsTable.referrerUid, referrer.firebaseUid));
+          .where(
+            and(
+              eq(referralRedemptionsTable.referrerUid, referrer.firebaseUid),
+              eq(referralRedemptionsTable.rewardPaid, true)
+            )
+          );
 
-        if (existingReferrals.length < MAX_PAID_REFERRALS) {
+        if (paidReferrals.length < MAX_PAID_REFERRALS) {
           referredBy = referrer.firebaseUid;
         }
       }

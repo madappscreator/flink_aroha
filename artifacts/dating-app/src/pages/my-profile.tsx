@@ -36,7 +36,7 @@ export default function MyProfile() {
   const handleShare = async () => {
     if (!referral?.referralCode) return;
     const appUrl = `${window.location.origin}/landing`;
-    const text = `Join me on Flink Aroha! Use my code ${referral.referralCode} to get 20 bonus coins when you sign up.\n\n👉 ${appUrl}`;
+    const text = `Join me on Flink Aroha! Use my code ${referral.referralCode} and get 20 bonus coins on your first purchase.\n\n👉 ${appUrl}`;
     if (navigator.share) {
       try { await navigator.share({ title: "Flink Aroha", text, url: appUrl }); } catch {}
     } else {
@@ -205,7 +205,7 @@ export default function MyProfile() {
                 <h3 className="font-bold">Invite friends, earn coins</h3>
               </div>
               <p className="text-xs text-muted-foreground">
-                Share your code. They get 20 bonus coins. You get 50 once they finish their first activity.
+                Share your code. They get 20 bonus coins on their first purchase. You get 50 once they do.
               </p>
               <div className="flex items-center gap-2 bg-background/80 rounded-xl p-3">
                 <span className="font-mono font-bold text-lg tracking-widest flex-1" data-testid="text-referral-code">

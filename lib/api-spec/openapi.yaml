@@ -1450,17 +1450,36 @@ components:
       properties:
         referralCode:
           type: string
+        total:
+          type: integer
+          description: Total invitees who signed up with this code
+        pending:
+          type: integer
+          description: Signed up but not yet made their first purchase
+        completed:
+          type: integer
+          description: Made first purchase — referral bonus paid
+        totalCoinsEarned:
+          type: integer
+          description: Total coins earned by the inviter from referrals
         totalReferred:
           type: integer
-        totalRewardEarned:
+          description: Alias for total (backward compat)
+        activeReferred:
           type: integer
-        pendingReward:
+          description: Alias for pending (backward compat)
+        coinsEarned:
           type: integer
+          description: Alias for totalCoinsEarned (backward compat)
       required:
         - referralCode
+        - total
+        - pending
+        - completed
+        - totalCoinsEarned
         - totalReferred
-        - totalRewardEarned
-        - pendingReward
+        - activeReferred
+        - coinsEarned
 
     RandomMatchBody:
       type: object

@@ -446,9 +446,20 @@ export interface GiftHistoryItem {
 
 export interface ReferralInfo {
   referralCode: string;
+  /** Total invitees who signed up with this code */
+  total: number;
+  /** Signed up but not yet made their first purchase */
+  pending: number;
+  /** Made first purchase — referral bonus paid */
+  completed: number;
+  /** Total coins earned by the inviter from referrals */
+  totalCoinsEarned: number;
+  /** Alias for total (backward compat) */
   totalReferred: number;
-  totalRewardEarned: number;
-  pendingReward: number;
+  /** Alias for pending (backward compat) */
+  activeReferred: number;
+  /** Alias for totalCoinsEarned (backward compat) */
+  coinsEarned: number;
 }
 
 export interface RandomMatchBody {

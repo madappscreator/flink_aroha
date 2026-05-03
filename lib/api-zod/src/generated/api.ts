@@ -637,9 +637,19 @@ export const GetReferralInfoQueryParams = zod.object({
 
 export const GetReferralInfoResponse = zod.object({
   referralCode: zod.string(),
-  totalReferred: zod.number(),
-  totalRewardEarned: zod.number(),
-  pendingReward: zod.number(),
+  total: zod.number().describe("Total invitees who signed up with this code"),
+  pending: zod
+    .number()
+    .describe("Signed up but not yet made their first purchase"),
+  completed: zod.number().describe("Made first purchase — referral bonus paid"),
+  totalCoinsEarned: zod
+    .number()
+    .describe("Total coins earned by the inviter from referrals"),
+  totalReferred: zod.number().describe("Alias for total (backward compat)"),
+  activeReferred: zod.number().describe("Alias for pending (backward compat)"),
+  coinsEarned: zod
+    .number()
+    .describe("Alias for totalCoinsEarned (backward compat)"),
 });
 
 /**

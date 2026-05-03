@@ -27,19 +27,21 @@ router.get("/referral/info", async (req, res): Promise<void> => {
     .from(referralRedemptionsTable)
     .where(eq(referralRedemptionsTable.referrerUid, parsed.data.firebaseUid));
 
-  const totalReferred = redemptions.length;
-  const totalRewardEarned = redemptions
-    .filter((r) => r.rewardPaid)
-    .reduce((sum, r) => sum + r.referrerReward, 0);
-  const pendingReward = redemptions
-    .filter((r) => !r.rewardPaid)
-    .reduce((sum, r) => sum + r.referrerReward, 0);
+  const completed       = redemptions.filter((r) => r.rewardPaid);
+  const pending         = redemptions.filter((r) => !r.rewardPaid);
+  const totalCoinsEarned = completed.reduce((sum, r) => sum + r.referrerReward, 0);
 
   res.json({
-    referralCode: user.referralCode ?? "",
-    totalReferred,
-    totalRewardEarned,
-    pendingReward,
+    referralCode:     user.referralCode ?? "",
+    // Canonical new fields
+    total:            redemptions.length,
+    pending:          pending.length,
+    completed:        completed.length,
+    totalCoinsEarned,
+    // Aliases kept for frontend compatibility
+    totalReferred:    redemptions.length,
+    activeReferred:   pending.length,
+    coinsEarned:      totalCoinsEarned,
   });
 });
 

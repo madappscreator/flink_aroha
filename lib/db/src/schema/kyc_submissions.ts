@@ -16,9 +16,14 @@ export const kycSubmissionsTable = pgTable("kyc_submissions", {
   accountType:       text("account_type").notNull().default("savings"),
   status:            text("status").notNull().default("pending"),
   rejectionReason:   text("rejection_reason"),
+  // Penny drop fields
+  pennyDropRef:      text("penny_drop_ref"),            // Razorpay payout ID (pout_xxxxx)
+  pennyDropError:    text("penny_drop_error"),          // failure description from webhook
+  fundAccountId:     text("fund_account_id"),           // Razorpay fund account ID (fa_xxxxx)
   submittedAt:       timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
   reviewedAt:        timestamp("reviewed_at",  { withTimezone: true }),
   reviewedBy:        text("reviewed_by"),
+  verifiedAt:        timestamp("verified_at",  { withTimezone: true }),
   updatedAt:         timestamp("updated_at",   { withTimezone: true }).notNull().defaultNow(),
 });
 

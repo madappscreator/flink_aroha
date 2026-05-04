@@ -1,0 +1,173 @@
+Add automated bank account verification using a Razorpay penny drop (₹1 test payout). This triggers when an admin approves a KYC submission.
+
+=== WHAT IS A PENNY DROP ===
+Send ₹1 to the host's bank account via Razorpay Payouts. If it succeeds, the account is real and active. Razorpay returns the account holder name from the bank record — admin cross-checks this against the PAN name. If it fails, the account details are wrong.
+
+=== BACKEND ===
+
+STEP 1 — Install required package (if not already present):
+  pnpm --filter @workspace/api-server add axios
+
+STEP 2 — Create api-server/src/lib/razorpay-payouts.ts:
+
+  import axios from 'axios';
+  import crypto from 'crypto';
+
+  const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID!;
+  const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET!;
+  const auth = Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64');
+
+  // Step 1: Create a Fund Account for the host
+  export async function createFundAccount(params: {
+    contactId: string;
+    accountNumber: string;
+    ifsc: string;
+    name: string;
+    accountType: string;
+  }) {
+    const res = await axios.post(
+      'https://api.razorpay.com/v1/fund_accounts',
+      {
+        contact_id: params.contactId,
+        account_type: 'bank_account',
+        bank_account: {
+          name: params.name,
+          ifsc: params.ifsc,
+          account_number: params.accountNumber,
+        },
+      },
+      { headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' } }
+    );
+    return res.data; // returns { id: 'fa_xxxxx', ... }
+  }
+
+  // Step 2: Create a Razorpay Contact for the host
+  export async function createContact(params: {
+    name: string;
+    email?: string;
+    referenceId: string;
+  }) {
+    const res = await axios.post(
+      'https://api.razorpay.com/v1/contacts',
+      {
+        name: params.name,
+        email: params.email,
+        reference_id: params.referenceId,
+        type: 'vendor',
+      },
+      { headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' } }
+    );
+    return res.data; // returns { id: 'cont_xxxxx', ... }
+  }
+
+  // Step 3: Trigger the ₹1 penny drop payout
+  export async function triggerPennyDrop(params: {
+    fundAccountId: string;
+    idempotencyKey: string; // use kyc_submission id
+  }) {
+    const res = await axios.post(
+      'https://api.razorpay.com/v1/payouts',
+      {
+        account_number: process.env.RAZORPAY_ACCOUNT_NUMBER, // your Razorpay account number
+        fund_account_id: params.fundAccountId,
+        amount: 100,          // ₹1 in paise
+        currency: 'INR',
+        mode: 'IMPS',
+        purpose: 'verification',
+        queue_if_low_balance: false,
+        reference_id: `pd_${params.idempotencyKey}`,
+        narration: 'Flink Aroha KYC Verify',
+      },
+      {
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+          'X-Payout-Idempotency': params.idempotencyKey,
+        },
+      }
+    );
+    return res.data; // returns { id: 'pout_xxxxx', status: 'processing' | 'processed' | 'failed' }
+  }
+
+STEP 3 — Create route POST /api/admin/kyc/:submissionId/approve (admin only):
+  Logic:
+  a) Fetch the kyc_submission by ID from DB. Decrypt panNumber and bankAccountNumber.
+  b) Update kyc_submissions.status = 'bank_verification'
+  c) Create Razorpay Contact:
+     const contact = await createContact({
+       name: submission.legalName,
+       email: hostUser.email,
+       referenceId: submission.userId
+     });
+  d) Create Fund Account:
+     const fundAccount = await createFundAccount({
+       contactId: contact.id,
+       accountNumber: decrypted bankAccountNumber,
+       ifsc: submission.bankIfsc,
+       name: submission.legalName,
+       accountType: submission.accountType
+     });
+  e) Trigger penny drop:
+     const payout = await triggerPennyDrop({
+       fundAccountId: fundAccount.id,
+       idempotencyKey: submission.id
+     });
+  f) Store in kyc_submissions: penny_drop_ref = payout.id
+  g) Store fund_account_id on the user record for future withdrawal payouts
+  h) Return { success: true, payoutId: payout.id, status: payout.status }
+  i) If any step throws: set status back to 'pending', log the error, return 500
+
+STEP 4 — Handle payout webhook for penny drop result:
+  In your existing POST /api/coins/webhook (or create a separate /api/payouts/webhook):
+  
+  On event payout.processed:
+    - Find kyc_submission where penny_drop_ref = payload.payout.id
+    - If found: set status = 'verified', update users.kyc_status = 'verified'
+    - Send in-app notification: "🎉 KYC verified! Withdrawals are now enabled."
+    - Log: kyc_verified_at = now()
+  
+  On event payout.failed:
+    - Find kyc_submission where penny_drop_ref = payload.payout.id
+    - If found: set status = 'bank_failed'
+    - Update users.kyc_status = 'bank_failed'
+    - Store failure reason from payload: error_description
+    - Send notification: "Bank verification failed: {error_description}. Please recheck details."
+  
+  Register payout webhook events in Razorpay dashboard:
+  Add these to your existing webhook: payout.processed, payout.failed
+
+STEP 5 — Add to Razorpay dashboard (manual):
+  Add RAZORPAY_ACCOUNT_NUMBER to Replit secrets:
+  - This is your Razorpay current account number shown in Dashboard → Payouts → Account Details
+  - Mark as ✅ Required
+
+STEP 6 — Create route POST /api/admin/kyc/:submissionId/reject (admin only):
+  Body: { reason: string }
+  a) Validate reason is not empty and max 300 chars
+  b) Update kyc_submissions: status = 'rejected', rejection_reason = reason, reviewed_at = now(), reviewed_by = adminUid
+  c) Update users.kyc_status = 'rejected'
+  d) Send in-app notification to host: "KYC review: Action needed. Reason: {reason}. Please resubmit."
+  e) Return { success: true }
+
+=== ADMIN PANEL UPDATE ===
+
+In the admin KYC tab, update the Approve button:
+- Button label: "Approve & Send ₹1 Verification"
+- On click: show confirmation modal "This will send ₹1 to {maskedAccount} at {bankName}. Confirm?"
+- On confirm: call POST /api/admin/kyc/:id/approve
+- Show loading state: "Sending verification payment..."
+- On success: show "Verification payment sent. Status will update automatically via webhook."
+- On failure: show error details so admin can investigate
+
+Show penny drop status in the KYC table:
+- bank_verification: show spinner "Penny drop in progress..."
+- verified: show "✓ Bank verified" in green
+- bank_failed: show "✗ Bank failed — {error}" in red with "Re-review" button
+
+=== replit.md UPDATE ===
+
+Add to the KYC section:
+- Penny drop flow: admin approves → Razorpay Contact created → Fund Account created → ₹1 payout sent → webhook confirms → status updated
+- RAZORPAY_ACCOUNT_NUMBER: mark as ✅ Required
+- Webhook events needed: payout.processed, payout.failed (add to existing webhook)
+- Fund account IDs stored on user record for reuse in future withdrawals (no need to recreate on each withdrawal)

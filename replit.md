@@ -243,7 +243,13 @@ KYC (Know Your Customer) is required for all female hosts before they can receiv
 - IFSC validated via free Razorpay IFSC API (`https://ifsc.razorpay.com/:code`) with 1-hour in-memory server cache
 - On approval/rejection admin writes to `kyc_submissions` and syncs to `user_kyc` (withdrawal gate mirror)
 
-**Status values:** `pending` → `verified` | `rejected` (rejected hosts can resubmit, creating a new `pending` row)
+**Status values:**
+- `pending` — awaiting admin action
+- `bank_verification` — ₹1 penny drop payout in-flight via Razorpay
+- `verified` — penny drop succeeded (set by `payout.processed` webhook)
+- `bank_failed` — penny drop failed (set by `payout.failed` webhook); admin can retry
+- `rejected` — admin rejected; host can resubmit
+- `resubmitted` — host resubmitted after rejection (treated same as `pending`)
 
 #### Host KYC Wizard (`/kyc`) — 3 Steps
 
@@ -251,12 +257,29 @@ KYC (Know Your Customer) is required for all female hosts before they can receiv
 2. **Bank** — Account number + confirmation, IFSC with live server-side lookup showing bank name/branch/city, account type (savings/current)
 3. **Review** — Confirm masked details before submit
 
-#### Admin KYC Tab
+#### Admin KYC Tab — Penny Drop Verification
 
 - Lists `kyc_submissions` rows joined with `users` for display name + email
+- Filter tabs: All / Pending / Bank Verification / Bank Failed / Verified / Rejected
 - Expandable rows showing masked PAN, masked account, IFSC, bank name/branch, account type, DOB
-- **Approve** — sets `kyc_submissions.status = "verified"`, syncs to `user_kyc`
-- **Reject** — sets `kyc_submissions.status = "rejected"` with reason shown to host; host can resubmit
+- **Approve & Verify ₹1** button (shown for `pending`, `resubmitted`, `bank_failed`) — opens a confirmation modal showing the exact bank account/IFSC/bank name before sending
+  1. Sets status to `bank_verification`, marks `reviewedAt`
+  2. Creates Razorpay Contact + Fund Account via Payouts API
+  3. Triggers a ₹1 IMPS payout (`purpose: "verification"`)
+  4. Stores `pennyDropRef` (payout ID) + `fundAccountId` on the submission
+  5. Stores `razorpayFundAccountId` on `users` for future withdrawal reuse
+  6. On error → reverts status back to `pending` so admin can retry
+- **Reject** — requires a non-empty reason (≤300 chars); syncs to `user_kyc` as rejected
+- Penny drop status shown inline: spinner for in-progress, green checkmark for verified, orange alert with `pennyDropError` for failed
+
+#### Penny Drop Webhook — `payout.processed` / `payout.failed`
+
+These events arrive at the existing `POST /api/coins/webhook` endpoint (same Razorpay webhook secret).
+
+- `payout.processed` → looks up `kyc_submissions` by `penny_drop_ref = payoutId` → sets status to `verified`, records `verifiedAt`, syncs to `user_kyc`
+- `payout.failed` → same lookup → sets status to `bank_failed`, stores failure reason in `pennyDropError`, syncs `user_kyc` status to `rejected`
+
+**Required Razorpay Dashboard webhook events:** add `payout.processed` and `payout.failed` to the existing webhook (`payment.captured`, `payment.failed`, `refund.created`, `payment.dispute.created`).
 
 ### V2 System (Legacy — Supabase-backed, kept for compat)
 
@@ -287,9 +310,9 @@ The old 4-step wizard (Personal, Address, Documents, Bank) with Setu auto-verifi
 - `GET /api/kyc/ifsc/:code` — server-side IFSC lookup (Razorpay API, 1-hour in-memory cache)
 
 **V3 Admin:**
-- `GET /api/admin/kyc-submissions?adminUid=` — list all from `kyc_submissions` + joined display name/email
-- `PUT /api/admin/kyc-submissions/:id/approve` — approve + sync `user_kyc`
-- `PUT /api/admin/kyc-submissions/:id/reject` — reject with reason + sync `user_kyc`
+- `GET /api/admin/kyc-submissions?adminUid=` — list all from `kyc_submissions` + joined display name/email; includes `pennyDropRef`, `pennyDropError`, `fundAccountId`, `verifiedAt`
+- `PUT /api/admin/kyc-submissions/:id/approve` — initiates ₹1 penny drop; status → `bank_verification`; final status set by webhook
+- `PUT /api/admin/kyc-submissions/:id/reject` — reject with required reason (≤300 chars) + sync `user_kyc`
 
 **V2 (Supabase-backed, legacy):**
 - `GET /api/kyc/v2/status`, `POST /api/kyc/v2/profile`, `POST /api/kyc/v2/bank`, `POST /api/kyc/v2/document/*`, `POST /api/kyc/v2/submit`
@@ -489,9 +512,12 @@ ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 
 1. Create an account at https://razorpay.com
 2. Dashboard → Settings → API Keys → Generate Key
-3. Dashboard → Settings → Webhooks → Add webhook:
+3. **Razorpay X (Payouts)** — Enable the Payouts product to get a current account number for penny drop:
+   - Razorpay Dashboard → Payouts → Settings → note your `Account Number`
+   - Set as `RAZORPAY_ACCOUNT_NUMBER` secret
+4. Dashboard → Settings → Webhooks → Add webhook:
    - URL: `https://flinkaroha.com/api/coins/webhook`
-   - Events: `payment.captured`, `payment.failed`, `refund.created`, `payment.dispute.created`
+   - Events: `payment.captured`, `payment.failed`, `refund.created`, `payment.dispute.created`, **`payout.processed`**, **`payout.failed`**
    - Copy the webhook secret and set as `RAZORPAY_WEBHOOK_SECRET`
 
 ### Environment Secrets (Razorpay)
@@ -500,6 +526,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 | `RAZORPAY_KEY_ID` | Razorpay Dashboard → Settings → API Keys |
 | `RAZORPAY_KEY_SECRET` | Razorpay Dashboard → Settings → API Keys |
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay Dashboard → Settings → Webhooks → Secret |
+| `RAZORPAY_ACCOUNT_NUMBER` | Razorpay Dashboard → Payouts → Settings → Account Number (required for penny drop) |
 
 ---
 
@@ -517,6 +544,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 | `RAZORPAY_KEY_ID` | Yes | Razorpay key ID |
 | `RAZORPAY_KEY_SECRET` | Yes | Razorpay secret key |
 | `RAZORPAY_WEBHOOK_SECRET` | Yes | Razorpay webhook signature secret |
+| `RAZORPAY_ACCOUNT_NUMBER` | Yes (penny drop) | Razorpay X current account number — from Payouts dashboard |
 | `AGORA_APP_ID` | Yes | Agora application ID |
 | `AGORA_APP_CERTIFICATE` | Yes | Agora app certificate |
 | `SESSION_SECRET` | Yes | Express session secret (random string) |

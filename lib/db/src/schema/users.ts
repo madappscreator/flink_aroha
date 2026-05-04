@@ -47,6 +47,7 @@ export const usersTable = pgTable("users", {
     .default(false),
   flagged: boolean("flagged").notNull().default(false),
   acceptGuestCalls: boolean("accept_guest_calls").notNull().default(true),
+  razorpayFundAccountId: text("razorpay_fund_account_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

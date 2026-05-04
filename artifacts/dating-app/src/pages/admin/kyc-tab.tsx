@@ -9,6 +9,7 @@ import {
 import {
   Loader2, RefreshCw, CheckCircle, XCircle, ChevronDown, ChevronUp,
   User, Landmark, AlertCircle, ShieldCheck, Building2, MapPin,
+  IndianRupee, AlertTriangle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format }   from "date-fns";
@@ -30,9 +31,13 @@ interface KycSubmission {
   accountType:        string;
   status:             string;
   rejectionReason:    string | null;
+  pennyDropRef:       string | null;
+  pennyDropError:     string | null;
+  fundAccountId:      string | null;
   submittedAt:        string;
   reviewedAt:         string | null;
   reviewedBy:         string | null;
+  verifiedAt:         string | null;
   displayName:        string | null;
   email:              string | null;
 }
@@ -49,6 +54,7 @@ const STATUS_STYLE: Record<string, string> = {
   bank_verification: "text-blue-600  border-blue-500/30",
   verified:          "text-green-600 border-green-600/30",
   rejected:          "text-destructive border-destructive/30",
+  bank_failed:       "text-orange-600 border-orange-500/30",
   resubmitted:       "text-purple-600 border-purple-500/30",
 };
 
@@ -57,6 +63,7 @@ const STATUS_LABEL: Record<string, string> = {
   bank_verification: "Bank Verification",
   verified:          "Verified",
   rejected:          "Rejected",
+  bank_failed:       "Bank Failed",
   resubmitted:       "Resubmitted",
 };
 
@@ -67,13 +74,13 @@ function SubmissionRow({
   onApprove,
   onReject,
 }: {
-  sub:      KycSubmission;
-  adminUid: string;
-  onApprove:(id: string) => void;
-  onReject: (sub: KycSubmission) => void;
+  sub:       KycSubmission;
+  adminUid:  string;
+  onApprove: (sub: KycSubmission) => void;
+  onReject:  (sub: KycSubmission) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const canAct = sub.status === "pending" || sub.status === "bank_verification" || sub.status === "resubmitted";
+  const canAct = sub.status === "pending" || sub.status === "bank_failed" || sub.status === "resubmitted";
 
   return (
     <div className="border border-border rounded-xl overflow-hidden">
@@ -91,6 +98,21 @@ function SubmissionRow({
             <Badge variant="outline" className={`text-[10px] h-5 ${STATUS_STYLE[sub.status] ?? ""}`}>
               {STATUS_LABEL[sub.status] ?? sub.status}
             </Badge>
+            {sub.status === "bank_verification" && (
+              <span className="text-[10px] text-blue-500 flex items-center gap-1">
+                <Loader2 className="w-2.5 h-2.5 animate-spin" /> Penny drop in progress…
+              </span>
+            )}
+            {sub.status === "verified" && (
+              <span className="text-[10px] text-green-600 flex items-center gap-1">
+                <CheckCircle className="w-2.5 h-2.5" /> Bank verified
+              </span>
+            )}
+            {sub.status === "bank_failed" && sub.pennyDropError && (
+              <span className="text-[10px] text-orange-600 flex items-center gap-1">
+                <AlertTriangle className="w-2.5 h-2.5" /> {sub.pennyDropError}
+              </span>
+            )}
             <span className="text-[10px] text-muted-foreground">
               {format(new Date(sub.submittedAt), "MMM d, yyyy")}
             </span>
@@ -103,9 +125,9 @@ function SubmissionRow({
               <Button
                 variant="ghost" size="sm"
                 className="h-7 px-2 text-xs gap-1 text-green-600 hover:bg-green-600/10"
-                onClick={(e) => { e.stopPropagation(); onApprove(sub.id); }}
+                onClick={(e) => { e.stopPropagation(); onApprove(sub); }}
               >
-                <CheckCircle className="w-3 h-3" /> Approve
+                <IndianRupee className="w-3 h-3" /> Approve & Verify ₹1
               </Button>
               <Button
                 variant="ghost" size="sm"
@@ -164,7 +186,38 @@ function SubmissionRow({
             </div>
           </div>
 
-          {sub.rejectionReason && (
+          {/* Penny drop status block */}
+          {(sub.pennyDropRef || sub.status === "bank_verification" || sub.status === "bank_failed") && (
+            <div className={`rounded-lg border p-3 text-xs flex items-start gap-2
+              ${sub.status === "verified"          ? "border-green-500/30 bg-green-500/5 text-green-700"  :
+                sub.status === "bank_failed"       ? "border-orange-500/30 bg-orange-500/5 text-orange-700" :
+                "border-blue-500/30 bg-blue-500/5 text-blue-700"}`}
+            >
+              {sub.status === "bank_verification" && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 mt-0.5" />}
+              {sub.status === "verified"           && <CheckCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
+              {sub.status === "bank_failed"        && <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
+              <div>
+                <p className="font-semibold">
+                  {sub.status === "bank_verification" ? "Penny drop in progress" :
+                   sub.status === "verified"          ? "Bank account verified via ₹1 transfer" :
+                   "Bank verification failed"}
+                </p>
+                {sub.pennyDropRef && (
+                  <p className="mt-0.5 font-mono opacity-70">Payout ID: {sub.pennyDropRef}</p>
+                )}
+                {sub.pennyDropError && (
+                  <p className="mt-1">Reason: {sub.pennyDropError}</p>
+                )}
+                {sub.verifiedAt && (
+                  <p className="mt-0.5 opacity-70">
+                    Verified at {format(new Date(sub.verifiedAt), "dd MMM yyyy, HH:mm")}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {sub.rejectionReason && sub.status === "rejected" && (
             <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-3 text-xs text-destructive">
               <strong>Rejection reason:</strong> {sub.rejectionReason}
             </div>
@@ -188,9 +241,10 @@ function SubmissionRow({
 export default function KycTab({ adminUid }: { adminUid: string }) {
   const { toast } = useToast();
   const qc        = useQueryClient();
-  const [filter,       setFilter]       = useState("all");
-  const [rejectTarget, setRejectTarget] = useState<KycSubmission | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
+  const [filter,        setFilter]        = useState("all");
+  const [approveTarget, setApproveTarget] = useState<KycSubmission | null>(null);
+  const [rejectTarget,  setRejectTarget]  = useState<KycSubmission | null>(null);
+  const [rejectReason,  setRejectReason]  = useState("");
 
   const { data: list = [], isLoading, refetch } = useQuery({
     queryKey:  ["admin-kyc-submissions"],
@@ -201,17 +255,22 @@ export default function KycTab({ adminUid }: { adminUid: string }) {
   const approveMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`${BASE}/api/admin/kyc-submissions/${encodeURIComponent(id)}/approve`, {
-        method: "PUT",
+        method:  "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminUid }),
+        body:    JSON.stringify({ adminUid }),
       });
       if (!res.ok) {
         const b = await res.json().catch(() => ({})) as Record<string, string>;
         throw new Error(b.error ?? "Failed");
       }
+      return res.json() as Promise<{ payoutId: string; status: string }>;
     },
-    onSuccess: () => {
-      toast({ title: "KYC Approved" });
+    onSuccess: (data) => {
+      toast({
+        title:       "Verification payment sent",
+        description: `Payout ${data.payoutId} — status: ${data.status}. KYC will update automatically once the transfer completes.`,
+      });
+      setApproveTarget(null);
       qc.invalidateQueries({ queryKey: ["admin-kyc-submissions"] });
     },
     onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
@@ -220,9 +279,9 @@ export default function KycTab({ adminUid }: { adminUid: string }) {
   const rejectMutation = useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
       const res = await fetch(`${BASE}/api/admin/kyc-submissions/${encodeURIComponent(id)}/reject`, {
-        method: "PUT",
+        method:  "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminUid, reason }),
+        body:    JSON.stringify({ adminUid, reason }),
       });
       if (!res.ok) {
         const b = await res.json().catch(() => ({})) as Record<string, string>;
@@ -238,9 +297,11 @@ export default function KycTab({ adminUid }: { adminUid: string }) {
     onError: (e: Error) => toast({ title: e.message, variant: "destructive" }),
   });
 
-  const FILTERS   = ["all", "pending", "bank_verification", "verified", "rejected"];
+  const FILTERS   = ["all", "pending", "bank_verification", "bank_failed", "verified", "rejected"];
   const displayed = filter === "all" ? list : list.filter((s) => s.status === filter);
-  const pendingCnt = list.filter((s) => s.status === "pending" || s.status === "bank_verification" || s.status === "resubmitted").length;
+  const pendingCnt = list.filter((s) =>
+    s.status === "pending" || s.status === "bank_failed" || s.status === "resubmitted"
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -249,7 +310,7 @@ export default function KycTab({ adminUid }: { adminUid: string }) {
         <h2 className="font-semibold">KYC Submissions</h2>
         {pendingCnt > 0 && (
           <Badge className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30 border">
-            {pendingCnt} pending
+            {pendingCnt} need action
           </Badge>
         )}
         <div className="flex gap-1 ml-auto flex-wrap">
@@ -272,13 +333,14 @@ export default function KycTab({ adminUid }: { adminUid: string }) {
       </div>
 
       {/* Info banner */}
-      <div className="rounded-lg border border-green-500/30 bg-green-500/5 p-3 text-xs text-green-700 flex items-start gap-2">
-        <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
+      <div className="rounded-lg border border-blue-500/30 bg-blue-500/5 p-3 text-xs text-blue-700 flex items-start gap-2">
+        <IndianRupee className="w-4 h-4 mt-0.5 shrink-0" />
         <div>
-          <p className="font-semibold">Postgres-native KYC</p>
-          <p className="text-green-700/80 mt-0.5">
-            Submissions below use the v3 system — encrypted PAN + bank account stored directly in Postgres.
-            No Supabase or paid verification API required.
+          <p className="font-semibold">Automated Bank Verification via Penny Drop</p>
+          <p className="text-blue-700/80 mt-0.5">
+            Clicking "Approve &amp; Verify ₹1" sends a real ₹1 transfer to the host's bank account via Razorpay.
+            If it succeeds the KYC is automatically marked Verified. If it fails the status updates to Bank Failed.
+            Requires <span className="font-mono">RAZORPAY_ACCOUNT_NUMBER</span> to be set.
           </p>
         </div>
       </div>
@@ -299,12 +361,53 @@ export default function KycTab({ adminUid }: { adminUid: string }) {
               key={sub.id}
               sub={sub}
               adminUid={adminUid}
-              onApprove={(id) => approveMutation.mutate(id)}
+              onApprove={(s) => setApproveTarget(s)}
               onReject={(s) => { setRejectTarget(s); setRejectReason(""); }}
             />
           ))}
         </div>
       )}
+
+      {/* Approve / penny drop confirmation modal */}
+      <Dialog open={!!approveTarget} onOpenChange={(o) => { if (!o) setApproveTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <IndianRupee className="w-4 h-4 text-green-600" />
+              Send ₹1 Bank Verification
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p className="text-muted-foreground">
+              This will send <strong>₹1</strong> to{" "}
+              <span className="font-mono font-medium">{approveTarget?.bankAccountMasked}</span>{" "}
+              at <strong>{approveTarget?.bankName ?? approveTarget?.bankIfsc}</strong>{" "}
+              for <strong>{approveTarget?.legalName}</strong>.
+            </p>
+            <div className="rounded-lg bg-muted/40 p-3 space-y-1 text-xs">
+              <p><span className="text-muted-foreground">Account:</span> <span className="font-mono">{approveTarget?.bankAccountMasked}</span></p>
+              <p><span className="text-muted-foreground">IFSC:</span> <span className="font-mono">{approveTarget?.bankIfsc}</span></p>
+              {approveTarget?.bankName && <p><span className="text-muted-foreground">Bank:</span> {approveTarget.bankName}{approveTarget.bankBranch ? ` — ${approveTarget.bankBranch}` : ""}</p>}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              KYC status will update automatically via webhook once the transfer is processed.
+            </p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setApproveTarget(null)}>Cancel</Button>
+            <Button
+              className="gap-1.5 bg-green-600 hover:bg-green-700 text-white"
+              disabled={approveMutation.isPending}
+              onClick={() => approveTarget && approveMutation.mutate(approveTarget.id)}
+            >
+              {approveMutation.isPending
+                ? <><Loader2 className="w-4 h-4 animate-spin" /> Sending ₹1…</>
+                : <><IndianRupee className="w-4 h-4" /> Confirm &amp; Send ₹1</>
+              }
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Reject dialog */}
       <Dialog open={!!rejectTarget} onOpenChange={(o) => { if (!o) setRejectTarget(null); }}>
@@ -322,7 +425,9 @@ export default function KycTab({ adminUid }: { adminUid: string }) {
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
             className="min-h-[100px]"
+            maxLength={300}
           />
+          <p className="text-xs text-muted-foreground text-right">{rejectReason.length}/300</p>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setRejectTarget(null)}>Cancel</Button>
             <Button

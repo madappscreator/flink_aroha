@@ -12,6 +12,9 @@ import {
   kycSubmissionsTable,
 } from "@workspace/db";
 import { getSupabaseClient } from "../lib/supabase";
+import { decrypt } from "../lib/encrypt";
+import { createContact, createFundAccount, triggerPennyDrop } from "../lib/razorpay-payouts";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -669,9 +672,13 @@ router.get("/admin/kyc-submissions", requireAdmin, async (req, res): Promise<voi
       accountType:       kycSubmissionsTable.accountType,
       status:            kycSubmissionsTable.status,
       rejectionReason:   kycSubmissionsTable.rejectionReason,
+      pennyDropRef:      kycSubmissionsTable.pennyDropRef,
+      pennyDropError:    kycSubmissionsTable.pennyDropError,
+      fundAccountId:     kycSubmissionsTable.fundAccountId,
       submittedAt:       kycSubmissionsTable.submittedAt,
       reviewedAt:        kycSubmissionsTable.reviewedAt,
       reviewedBy:        kycSubmissionsTable.reviewedBy,
+      verifiedAt:        kycSubmissionsTable.verifiedAt,
       displayName:       usersTable.displayName,
       email:             usersTable.email,
     })
@@ -686,11 +693,14 @@ router.get("/admin/kyc-submissions", requireAdmin, async (req, res): Promise<voi
       id:          String(r.id),
       submittedAt: r.submittedAt.toISOString(),
       reviewedAt:  r.reviewedAt?.toISOString() ?? null,
+      verifiedAt:  r.verifiedAt?.toISOString() ?? null,
     }))
   );
 });
 
 // PUT /admin/kyc-submissions/:id/approve
+// Initiates a ₹1 penny-drop bank verification via Razorpay Payouts.
+// Status flow: pending → bank_verification → verified (webhook) | bank_failed (webhook)
 router.put("/admin/kyc-submissions/:id/approve", requireAdmin, async (req, res): Promise<void> => {
   const id       = parseInt(String(req.params.id), 10);
   const adminUid = String(req.body?.adminUid ?? "");
@@ -701,43 +711,95 @@ router.put("/admin/kyc-submissions/:id/approve", requireAdmin, async (req, res):
     .from(kycSubmissionsTable)
     .where(eq(kycSubmissionsTable.id, id));
   if (!sub) { res.status(404).json({ error: "Submission not found" }); return; }
-
-  await db
-    .update(kycSubmissionsTable)
-    .set({ status: "verified", reviewedAt: now, reviewedBy: adminUid, updatedAt: now })
-    .where(eq(kycSubmissionsTable.id, id));
-
-  // Sync to user_kyc for withdrawal gate
-  const kycVals = {
-    firebaseUid:       sub.userId,
-    fullName:          sub.legalName,
-    countryCode:       sub.panMasked,
-    bankAccountNumber: sub.bankAccountMasked,
-    payoutInfo:        sub.bankIfsc,
-    payoutEmail:       null as string | null,
-    status:            "verified" as const,
-    rejectionReason:   null as string | null,
-    updatedAt:         now,
-  };
-  const [existingKyc] = await db
-    .select({ id: userKycTable.id })
-    .from(userKycTable)
-    .where(eq(userKycTable.firebaseUid, sub.userId));
-  if (existingKyc) {
-    await db.update(userKycTable).set(kycVals).where(eq(userKycTable.firebaseUid, sub.userId));
-  } else {
-    await db.insert(userKycTable).values(kycVals);
+  if (!["pending", "resubmitted", "bank_failed"].includes(sub.status)) {
+    res.status(400).json({ error: `Cannot approve submission in status: ${sub.status}` });
+    return;
   }
 
-  res.json({ ok: true });
+  // Get host's email for Razorpay contact
+  const [hostUser] = await db
+    .select({ email: usersTable.email })
+    .from(usersTable)
+    .where(eq(usersTable.firebaseUid, sub.userId));
+
+  // Mark as bank_verification immediately so admin sees progress
+  await db
+    .update(kycSubmissionsTable)
+    .set({ status: "bank_verification", reviewedAt: now, reviewedBy: adminUid, updatedAt: now })
+    .where(eq(kycSubmissionsTable.id, id));
+
+  try {
+    // Decrypt sensitive fields
+    const plainAccountNumber = decrypt(sub.bankAccountNumber);
+
+    // Step 1: Create Razorpay Contact
+    const contact = await createContact({
+      name:        sub.legalName,
+      email:       hostUser?.email ?? null,
+      referenceId: sub.userId,
+    });
+
+    // Step 2: Create Fund Account
+    const fundAccount = await createFundAccount({
+      contactId:     contact.id,
+      accountNumber: plainAccountNumber,
+      ifsc:          sub.bankIfsc,
+      name:          sub.legalName,
+    });
+
+    // Step 3: Trigger ₹1 penny drop
+    const payout = await triggerPennyDrop({
+      fundAccountId:  fundAccount.id,
+      idempotencyKey: String(id),
+    });
+
+    // Persist fund account ID + payout reference
+    await db
+      .update(kycSubmissionsTable)
+      .set({
+        pennyDropRef:  payout.id,
+        fundAccountId: fundAccount.id,
+        updatedAt:     new Date(),
+      })
+      .where(eq(kycSubmissionsTable.id, id));
+
+    // Store fund account ID on user record for future withdrawal reuse
+    await db
+      .update(usersTable)
+      .set({ razorpayFundAccountId: fundAccount.id })
+      .where(eq(usersTable.firebaseUid, sub.userId));
+
+    logger.info({ submissionId: id, payoutId: payout.id, status: payout.status }, "Penny drop initiated");
+    res.json({ ok: true, payoutId: payout.id, status: payout.status });
+
+  } catch (err) {
+    // Revert to pending so admin can retry
+    await db
+      .update(kycSubmissionsTable)
+      .set({ status: "pending", updatedAt: new Date() })
+      .where(eq(kycSubmissionsTable.id, id));
+    const msg = err instanceof Error ? err.message : "Penny drop initiation failed";
+    logger.error({ err, submissionId: id }, "Penny drop failed to initiate");
+    res.status(500).json({ error: msg });
+  }
 });
 
 // PUT /admin/kyc-submissions/:id/reject
 router.put("/admin/kyc-submissions/:id/reject", requireAdmin, async (req, res): Promise<void> => {
   const id       = parseInt(String(req.params.id), 10);
-  const reason   = String(req.body?.reason ?? "Rejected by admin");
+  const reason   = String(req.body?.reason ?? "").trim();
   const adminUid = String(req.body?.adminUid ?? "");
-  const now      = new Date();
+
+  if (!reason) {
+    res.status(400).json({ error: "Rejection reason is required" });
+    return;
+  }
+  if (reason.length > 300) {
+    res.status(400).json({ error: "Reason must be 300 characters or fewer" });
+    return;
+  }
+
+  const now = new Date();
 
   const [sub] = await db
     .select()

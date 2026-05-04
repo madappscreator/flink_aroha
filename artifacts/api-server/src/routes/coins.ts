@@ -7,6 +7,8 @@ import {
   coinTransactionsTable,
   referralRedemptionsTable,
   pendingCoinOrdersTable,
+  kycSubmissionsTable,
+  userKycTable,
 } from "@workspace/db";
 import { GetCoinWalletQueryParams, CreateCoinOrderBody, VerifyPaymentBody } from "@workspace/api-zod";
 import { COIN_PACKAGES } from "../lib/coin-packages";
@@ -330,6 +332,94 @@ router.post("/coins/webhook", async (req, res): Promise<void> => {
         firebaseUid: payment?.notes?.firebaseUid,
         reason:    payment?.error_description ?? "unknown",
       });
+
+    } else if (event === "payout.processed") {
+      // ── Penny drop succeeded — mark KYC verified ────────────────────────
+      const payoutId = payload?.payload?.payout?.entity?.id as string | undefined;
+      if (payoutId) {
+        const [sub] = await db
+          .select()
+          .from(kycSubmissionsTable)
+          .where(eq(kycSubmissionsTable.pennyDropRef, payoutId));
+
+        if (sub) {
+          const now = new Date();
+          await db
+            .update(kycSubmissionsTable)
+            .set({ status: "verified", verifiedAt: now, updatedAt: now })
+            .where(eq(kycSubmissionsTable.id, sub.id));
+
+          // Sync to user_kyc withdrawal gate
+          const kycVals = {
+            firebaseUid:       sub.userId,
+            fullName:          sub.legalName,
+            countryCode:       sub.panMasked,
+            bankAccountNumber: sub.bankAccountMasked,
+            payoutInfo:        sub.bankIfsc,
+            payoutEmail:       null as string | null,
+            status:            "verified" as const,
+            rejectionReason:   null as string | null,
+            updatedAt:         now,
+          };
+          const [existingKyc] = await db
+            .select({ id: userKycTable.id })
+            .from(userKycTable)
+            .where(eq(userKycTable.firebaseUid, sub.userId));
+          if (existingKyc) {
+            await db.update(userKycTable).set(kycVals).where(eq(userKycTable.firebaseUid, sub.userId));
+          } else {
+            await db.insert(userKycTable).values(kycVals);
+          }
+
+          req.log.info({ submissionId: sub.id, payoutId }, "KYC penny drop verified — marked as verified");
+        }
+      }
+
+    } else if (event === "payout.failed") {
+      // ── Penny drop failed — mark KYC bank_failed ─────────────────────────
+      const payout     = payload?.payload?.payout?.entity;
+      const payoutId   = payout?.id as string | undefined;
+      const failReason = (payout?.failure_reason ?? payout?.error_description ?? "Bank transfer failed") as string;
+
+      if (payoutId) {
+        const [sub] = await db
+          .select()
+          .from(kycSubmissionsTable)
+          .where(eq(kycSubmissionsTable.pennyDropRef, payoutId));
+
+        if (sub) {
+          const now = new Date();
+          await db
+            .update(kycSubmissionsTable)
+            .set({ status: "bank_failed", pennyDropError: failReason, updatedAt: now })
+            .where(eq(kycSubmissionsTable.id, sub.id));
+
+          // Sync to user_kyc
+          const [existingKyc] = await db
+            .select({ id: userKycTable.id })
+            .from(userKycTable)
+            .where(eq(userKycTable.firebaseUid, sub.userId));
+          const failKycVals = {
+            firebaseUid:       sub.userId,
+            fullName:          sub.legalName,
+            countryCode:       sub.panMasked,
+            bankAccountNumber: "",
+            payoutInfo:        "",
+            payoutEmail:       null as string | null,
+            status:            "rejected" as const,
+            rejectionReason:   `Bank verification failed: ${failReason}`,
+            updatedAt:         now,
+          };
+          if (existingKyc) {
+            await db.update(userKycTable).set(failKycVals).where(eq(userKycTable.firebaseUid, sub.userId));
+          } else {
+            await db.insert(userKycTable).values(failKycVals);
+          }
+
+          req.log.info({ submissionId: sub.id, payoutId, failReason }, "KYC penny drop failed — marked as bank_failed");
+        }
+      }
+
     } else if (event === "refund.created") {
       const refund    = payload?.payload?.refund?.entity;
       const paymentId = refund?.payment_id ?? "unknown";

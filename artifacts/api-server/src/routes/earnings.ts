@@ -7,11 +7,13 @@ import {
   callRecordsTable,
   withdrawalRequestsTable,
   userKycTable,
+  kycSubmissionsTable,
 } from "@workspace/db";
 import {
   GetEarningsSummaryQueryParams,
   RequestWithdrawalBody,
 } from "@workspace/api-zod";
+import { sendWithdrawalNotification } from "../lib/email";
 
 const router: IRouter = Router();
 
@@ -295,6 +297,53 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     payoutInfo:  kyc.payoutInfo,
     bankDetails: kyc.bankAccountNumber,
     timestamp:   now.toISOString(),
+  });
+
+  // Send admin email notification (non-fatal — runs after response)
+  const requestId = String(withdrawal.id);
+  setImmediate(async () => {
+    try {
+      // Fetch full bank details from kyc_submissions for email body
+      const [kycSub] = await db
+        .select({
+          bankName:          kycSubmissionsTable.bankName,
+          bankBranch:        kycSubmissionsTable.bankBranch,
+          bankCity:          kycSubmissionsTable.bankCity,
+          bankIfsc:          kycSubmissionsTable.bankIfsc,
+          bankAccountMasked: kycSubmissionsTable.bankAccountMasked,
+          accountType:       kycSubmissionsTable.accountType,
+          legalName:         kycSubmissionsTable.legalName,
+        })
+        .from(kycSubmissionsTable)
+        .where(
+          and(
+            eq(kycSubmissionsTable.userId, firebaseUid),
+            eq(kycSubmissionsTable.status, "verified")
+          )
+        )
+        .orderBy(desc(kycSubmissionsTable.submittedAt))
+        .limit(1);
+
+      await sendWithdrawalNotification({
+        requestId,
+        requestedAt:       withdrawal.createdAt,
+        displayName:       user.displayName,
+        email:             user.email,
+        firebaseUid,
+        legalName:         kycSub?.legalName  ?? kyc.fullName,
+        bankAccountMasked: kycSub?.bankAccountMasked ?? kyc.bankAccountNumber,
+        bankIfsc:          kycSub?.bankIfsc   ?? kyc.payoutInfo,
+        bankName:          kycSub?.bankName   ?? null,
+        bankBranch:        kycSub?.bankBranch ?? null,
+        bankCity:          kycSub?.bankCity   ?? null,
+        accountType:       kycSub?.accountType ?? "savings",
+        coins,
+        amountInr,
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error("Withdrawal email error (non-fatal):", err);
+    }
   });
 
   res.json({

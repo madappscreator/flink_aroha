@@ -530,6 +530,40 @@ ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 
 ---
 
+## Email Notifications (Withdrawal Alerts)
+
+When a verified host submits a withdrawal request, an email is automatically sent to the admin with full bank and host details so the payment can be processed manually via RTGS / NEFT / IMPS.
+
+### Email includes:
+- Amount highlighted (coins + INR equivalent)
+- Request ID + timestamp (IST)
+- Host display name, legal name (from KYC), email address, Firebase UID
+- Full bank details: masked account number, IFSC, bank name, branch, city, account type
+- Step-by-step instructions: transfer amount, narration to use, and link to mark as Completed in Admin panel
+
+### Setup (Gmail recommended)
+
+1. Enable 2FA on your Gmail account
+2. Go to https://myaccount.google.com/apppasswords → create an App Password for "Mail"
+3. Set the following secrets:
+
+| Secret | Value |
+|---|---|
+| `ADMIN_EMAIL` | Your admin email address (where alerts are delivered) |
+| `SMTP_USER` | Your Gmail address (e.g. `flinkaroha@gmail.com`) |
+| `SMTP_PASS` | The 16-character Gmail App Password (not your normal password) |
+
+Optional (only needed if using a custom SMTP provider instead of Gmail):
+
+| Secret | Default | Description |
+|---|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` | SMTP server hostname |
+| `SMTP_PORT` | `587` | SMTP port (587 = STARTTLS, 465 = SSL) |
+
+If `ADMIN_EMAIL`, `SMTP_USER`, or `SMTP_PASS` are not set, the notification is silently skipped — withdrawals still work normally, just no email is sent.
+
+---
+
 ## All Required Environment Secrets
 
 | Secret | Required | Description |
@@ -545,6 +579,9 @@ ALTER PUBLICATION supabase_realtime ADD TABLE messages;
 | `RAZORPAY_KEY_SECRET` | Yes | Razorpay secret key |
 | `RAZORPAY_WEBHOOK_SECRET` | Yes | Razorpay webhook signature secret |
 | `RAZORPAY_ACCOUNT_NUMBER` | Yes (penny drop) | Razorpay X current account number — from Payouts dashboard |
+| `ADMIN_EMAIL` | Yes (email alerts) | Admin email address for withdrawal notifications |
+| `SMTP_USER` | Yes (email alerts) | Gmail / SMTP sender address |
+| `SMTP_PASS` | Yes (email alerts) | Gmail App Password or SMTP password |
 | `AGORA_APP_ID` | Yes | Agora application ID |
 | `AGORA_APP_CERTIFICATE` | Yes | Agora app certificate |
 | `SESSION_SECRET` | Yes | Express session secret (random string) |

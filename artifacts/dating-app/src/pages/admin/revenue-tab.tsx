@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, TrendingUp, Phone, Gift, DollarSign } from "lucide-react";
+import { Loader2, TrendingUp, Phone, Gift, IndianRupee } from "lucide-react";
 
 interface RevenueData {
   coinsPurchased:   { today: number; week: number; month: number; allTime: number };
@@ -84,12 +84,12 @@ export default function RevenueTab({ adminUid }: { adminUid: string }) {
 
   const { coinsPurchased, callCoinsCharged, giftCoinsCharged, platformEarnings } = data;
 
-  // Approx USD value (1 coin = $0.01, based on pack pricing)
-  const COIN_TO_USD = 0.01;
-  const usdToday   = (platformEarnings.today   * COIN_TO_USD).toFixed(2);
-  const usdWeek    = (platformEarnings.week    * COIN_TO_USD).toFixed(2);
-  const usdMonth   = (platformEarnings.month   * COIN_TO_USD).toFixed(2);
-  const usdAllTime = (platformEarnings.allTime * COIN_TO_USD).toFixed(2);
+  // INR value of platform coins (1 coin = ₹0.40 host payout rate)
+  const COIN_TO_INR = 0.40;
+  const inrToday   = (platformEarnings.today   * COIN_TO_INR).toFixed(2);
+  const inrWeek    = (platformEarnings.week    * COIN_TO_INR).toFixed(2);
+  const inrMonth   = (platformEarnings.month   * COIN_TO_INR).toFixed(2);
+  const inrAllTime = (platformEarnings.allTime * COIN_TO_INR).toFixed(2);
 
   return (
     <div className="space-y-5">
@@ -129,21 +129,21 @@ export default function RevenueTab({ adminUid }: { adminUid: string }) {
       <div className="rounded-xl border border-green-600/20 bg-green-600/5 p-5 space-y-4">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500 to-green-700 flex items-center justify-center">
-            <DollarSign className="w-4 h-4 text-white" />
+            <IndianRupee className="w-4 h-4 text-white" />
           </div>
           <span className="font-semibold text-sm text-green-600">Platform Earnings (60% share)</span>
         </div>
         <div className="grid grid-cols-4 gap-3">
           {[
-            { label: "Today",    coins: platformEarnings.today,   usd: usdToday   },
-            { label: "7 days",   coins: platformEarnings.week,    usd: usdWeek    },
-            { label: "Month",    coins: platformEarnings.month,   usd: usdMonth   },
-            { label: "All time", coins: platformEarnings.allTime, usd: usdAllTime },
-          ].map(({ label, coins, usd }) => (
+            { label: "Today",    coins: platformEarnings.today,   inr: inrToday   },
+            { label: "7 days",   coins: platformEarnings.week,    inr: inrWeek    },
+            { label: "Month",    coins: platformEarnings.month,   inr: inrMonth   },
+            { label: "All time", coins: platformEarnings.allTime, inr: inrAllTime },
+          ].map(({ label, coins, inr }) => (
             <div key={label} className="text-center">
               <div className="text-2xl font-bold text-green-600">{coins.toLocaleString()}</div>
               <div className="text-xs text-muted-foreground mt-0.5">{label}</div>
-              <div className="text-xs font-medium text-green-600/80">≈ ${usd}</div>
+              <div className="text-xs font-medium text-green-600/80">≈ ₹{inr}</div>
             </div>
           ))}
         </div>
@@ -151,7 +151,7 @@ export default function RevenueTab({ adminUid }: { adminUid: string }) {
 
       <p className="text-xs text-muted-foreground">
         Platform earnings = 60% of all call coins + 60% of all gift coins.
-        USD estimates use $0.01/coin.
+        INR estimates use ₹0.40/coin.
       </p>
     </div>
   );

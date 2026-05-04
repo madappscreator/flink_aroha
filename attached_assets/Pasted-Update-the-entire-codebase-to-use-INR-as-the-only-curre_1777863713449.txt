@@ -1,0 +1,143 @@
+Update the entire codebase to use INR (₹) as the only currency. Remove all USD/$ references and replace with INR/₹. Follow every step below.
+
+=== COIN PACKAGES — replace all existing package definitions ===
+
+Update the coin packages config to exactly this (create or update api-server/src/lib/coin-packages.ts):
+
+export const COIN_PACKAGES = [
+  { id: 'pkg_49',  inr: 49,  paise: 4900,  coins: 50,   bonusPct: 0,  label: 'Starter' },
+  { id: 'pkg_99',  inr: 99,  paise: 9900,  coins: 110,  bonusPct: 10, label: 'Basic' },
+  { id: 'pkg_299', inr: 299, paise: 29900, coins: 360,  bonusPct: 20, label: 'Popular', badge: 'Most Popular' },
+  { id: 'pkg_499', inr: 499, paise: 49900, coins: 650,  bonusPct: 30, label: 'Value' },
+  { id: 'pkg_999', inr: 999, paise: 99900, coins: 1400, bonusPct: 40, label: 'Pro' },
+];
+
+export const COIN_TO_INR = 0.40;      // host payout rate: 1 coin = ₹0.40
+export const PLATFORM_SHARE = 0.60;   // platform keeps 60% of all coins earned
+
+=== BACKEND — Razorpay order creation ===
+
+In POST /api/coins/order:
+1. Use the paise field (NOT inr × 100 — use the pre-calculated paise value from COIN_PACKAGES)
+2. Set currency: 'INR' in the Razorpay order creation call:
+   const order = await razorpay.orders.create({
+     amount: pkg.paise,
+     currency: 'INR',
+     receipt: `rcpt_${firebaseUid}_${Date.now()}`,
+     notes: { firebaseUid, packageId, totalCoins: String(totalCoins) }
+   });
+3. Return from this endpoint: { orderId: order.id, amount: order.amount, currency: 'INR', keyId: process.env.RAZORPAY_KEY_ID, totalCoins, inrAmount: pkg.inr }
+
+=== BACKEND — host earnings and payouts ===
+
+1. Replace COIN_TO_USD with COIN_TO_INR = 0.40 everywhere
+2. In the earnings dashboard endpoint (GET /api/earnings or equivalent):
+   - Return: { coinsEarned, inrEquivalent: coinsEarned * 0.40 }
+3. In withdrawal_requests: store amount_inr = coins_requested * 0.40
+4. In the withdrawal eligibility check:
+   - First withdrawal minimum: 500 coins = ₹200
+   - Subsequent withdrawals minimum: 200 coins = ₹80
+5. Update any TDS logic: hosts earning above ₹50,000/year are subject to 10% TDS deduction (Section 194J). Add a note in the withdrawal approval admin function to deduct TDS if annual_earnings_inr > 50000.
+
+=== FRONTEND — wallet page ===
+
+1. Fetch packages from GET /api/coins/packages
+2. Display each package showing:
+   - Price: "₹{inr}" (use the Rupee symbol ₹, not Rs or INR text)
+   - Coins: "{coins} coins"
+   - Bonus badge: "+{bonusPct}% bonus" (hide if bonusPct === 0)
+   - Special badge: "Most Popular" on pkg_299
+3. Remove all "$", "USD", "dollar" text from the wallet page
+4. First-purchase banner: "🎁 First top-up bonus — get 30% extra coins on any pack!"
+5. Streak discount banner (if applicable): "🔥 You have a {pct}% streak discount on your next purchase!"
+
+=== FRONTEND — Razorpay checkout handler ===
+
+Update the useRazorpay hook (or equivalent payment handler):
+const rzp = new Razorpay({
+  key: keyId,
+  amount,              // already in paise from server
+  currency: 'INR',
+  order_id: orderId,
+  name: 'Flink Aroha',
+  description: `${totalCoins} Coins`,
+  image: '/logo-icon.png',
+  theme: { color: '#FF3D6D' },
+  prefill: {
+    name: currentUser.displayName || '',
+    email: currentUser.email || '',
+  },
+  handler: async (response) => {
+    // verify on server
+    const res = await fetch('/api/coins/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...response, firebaseUid: currentUser.uid })
+    });
+    const result = await res.json();
+    if (result.success) {
+      showToast(`✓ ${result.coinsAdded} coins added!`);
+      refreshBalance();
+    }
+  },
+  modal: { ondismiss: () => showToast('Payment cancelled') }
+});
+rzp.open();
+
+=== FRONTEND — earnings dashboard (women) ===
+
+1. Replace all "$X.XX" displays with "₹X.XX"
+2. Show: "Total earned: ₹{(coinsEarned * 0.40).toFixed(2)}"
+3. Withdrawal button label: "Withdraw ₹{(coinsRequested * 0.40).toFixed(2)}"
+4. Minimum withdrawal display: "Minimum withdrawal: 500 coins (₹200)"
+5. Remove all COIN_TO_USD references in frontend code
+
+=== FRONTEND — in-call top-up bottom sheet ===
+
+Show these 3 quick packages inside the call screen bottom sheet:
+- ₹49 → 50 coins
+- ₹99 → 110 coins  
+- ₹299 → 360 coins (+20% bonus)
+
+=== GLOBAL FIND AND REPLACE — do all of these ===
+
+Search the entire codebase and replace:
+- "USD" → "INR"
+- "$" (when used as currency symbol) → "₹"
+- "dollar" or "dollars" → "rupee" or "rupees"
+- "COIN_TO_USD" → "COIN_TO_INR"
+- "usd" field names in DB/objects → "inr"
+- "amount_usd" column → "amount_inr"
+- currency: 'USD' → currency: 'INR'
+- .toFixed(2) displays showing $ → show ₹ instead
+- Any text "coins × $0.01" → "coins × ₹0.40"
+- Any text "1 coin = $0.01" → "1 coin = ₹0.40"
+- Any text "$0.01/coin" → "₹0.40/coin"
+
+=== DATABASE — update column names if needed ===
+
+If there are columns named amount_usd in Postgres/Drizzle schema:
+1. Add migration to rename: amount_usd → amount_inr
+2. Update all Drizzle schema files (.ts) to reflect the new column name
+3. Update all SELECT/INSERT queries referencing amount_usd
+
+=== replit.md — update documentation ===
+
+Find the Economics / Coin Wallet section and update to:
+- Currency: INR (₹)
+- Payment gateway: Razorpay (Indian freelancer account)
+- Coin packages: ₹49 / ₹99 / ₹299 / ₹499 / ₹999
+- Host payout rate: 1 coin = ₹0.40
+- Platform margin: 60% of all coins spent
+- Razorpay amount format: paise (multiply INR × 100)
+- Withdrawal: min 500 coins = ₹200 (first), 200 coins = ₹80 (subsequent)
+
+=== FINAL VERIFICATION ===
+
+After all changes:
+1. Run: pnpm run typecheck — must pass with 0 errors
+2. Check /wallet page — shows ₹ prices, no $ signs anywhere
+3. Check /earnings (women) — shows ₹ equivalent, withdrawal in ₹
+4. Test Razorpay order creation with test keys — currency field must be 'INR'
+5. Confirm Razorpay test payment completes and coins are credited
+6. Search entire codebase one final time for "$" and "USD" and "usd:" — should return 0 results (except in comments about past PayPal removal)

@@ -75,7 +75,7 @@ const features = [
 const howItWorksMen = [
   "Create your account and complete age verification",
   "Browse women's profiles on the Discover page",
-  "Buy coins securely (USD) to start calling",
+  "Buy coins securely (₹ INR) to start calling",
   "Start a live video call — coins deduct per minute",
   "Rate your experience and build your history",
 ];
@@ -91,7 +91,7 @@ const howItWorksFemale = [
 const stats = [
   { value: "HD", label: "Video Quality" },
   { value: "24/7", label: "Availability" },
-  { value: "$0.01", label: "Per Coin (cash rate)" },
+  { value: "₹0.40", label: "Per Coin (host rate)" },
   { value: "7-Day", label: "Streak Rewards" },
 ];
 
@@ -286,7 +286,7 @@ export default function Landing() {
             </p>
           </div>
           {[
-            { emoji: "🪙", label: "1 Coin = $0.01 USD (cash rate)" },
+            { emoji: "🪙", label: "1 Coin = ₹0.40 (host payout rate)" },
             { emoji: "📈", label: "Women earn 40% of call revenue" },
             { emoji: "🎁", label: "30% bonus on first purchase" },
             { emoji: "🔥", label: "5% streak discount for returning buyers" },

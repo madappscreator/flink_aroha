@@ -6,10 +6,17 @@ export interface RazorpayResult {
   newBalance: number;
 }
 
+export interface RazorpayPrefill {
+  name?:  string;
+  email?: string;
+  contact?: string;
+}
+
 export function useRazorpay() {
   const purchaseCoins = async (
     packageId:   string,
-    firebaseUid: string
+    firebaseUid: string,
+    prefill?:    RazorpayPrefill,
   ): Promise<RazorpayResult> => {
     if (typeof Razorpay === "undefined") {
       throw new Error("Payment SDK not loaded. Please refresh the page and try again.");
@@ -29,17 +36,22 @@ export function useRazorpay() {
 
     const { orderId, amount, currency, keyId, totalCoins } = await orderRes.json();
 
-    // 2. Open Razorpay checkout (modal on web, sheet on mobile)
+    // 2. Open Razorpay checkout (modal on web)
     return new Promise<RazorpayResult>((resolve, reject) => {
       const rzp = new Razorpay({
         key:         keyId,
         amount,
-        currency,
+        currency:    currency ?? "INR",
         order_id:    orderId,
         name:        "Flink Aroha",
         description: `${totalCoins} Coins`,
         image:       "/logo-icon.png",
         theme:       { color: "#FF3D6D" },
+        prefill: {
+          name:    prefill?.name    ?? "",
+          email:   prefill?.email   ?? "",
+          contact: prefill?.contact ?? "",
+        },
         handler: async (response) => {
           // 3. Verify payment server-side and credit coins
           try {

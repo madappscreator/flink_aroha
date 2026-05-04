@@ -101,7 +101,7 @@ export default function WithdrawalsTab({ adminUid }: { adminUid: string }) {
         <div className="font-medium">{w.fullName || "—"}</div>
         {w.payoutEmail && <div>Payout: {w.payoutEmail}</div>}
         {w.bankAccount && <div>Bank: {w.bankAccount}</div>}
-        {w.payoutInfo  && <div>SWIFT: {w.payoutInfo}</div>}
+        {w.payoutInfo  && <div>Bank/UPI: {w.payoutInfo}</div>}
         {w.countryCode && <div className="text-muted-foreground/70">{w.countryCode}</div>}
       </td>
       <td className="px-4 py-3 text-xs text-muted-foreground">{new Date(w.createdAt).toLocaleDateString()}</td>

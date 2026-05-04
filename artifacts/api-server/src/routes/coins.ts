@@ -211,11 +211,11 @@ router.post("/coins/order", async (req, res): Promise<void> => {
   const keyId = process.env.RAZORPAY_KEY_ID;
   if (!keyId) { res.status(503).json({ error: "Payment gateway not configured" }); return; }
 
-  // Apply streak discount to INR price
-  const discountPct = user.streakDiscountPct ?? 0;
-  const finalInr    = discountPct > 0
-    ? Math.round(pkg.inr * (1 - discountPct / 100))
-    : pkg.inr;
+  // Apply streak discount — use pre-calculated paise when no discount
+  const discountPct  = user.streakDiscountPct ?? 0;
+  const finalPaise   = discountPct > 0
+    ? Math.round(pkg.inr * (1 - discountPct / 100)) * 100
+    : pkg.paise;
 
   // Calculate coins: base + bonusPct%
   let totalCoins = Math.floor(pkg.coins * (1 + pkg.bonusPct / 100));
@@ -224,11 +224,11 @@ router.post("/coins/order", async (req, res): Promise<void> => {
   const isFirstPurchase = !user.hasEverPurchased;
   if (isFirstPurchase) totalCoins = Math.floor(totalCoins * 1.30);
 
-  // Create Razorpay order (amount in paise = INR × 100)
+  // Create Razorpay order (amount in paise)
   let order: any;
   try {
     order = await getRazorpay().orders.create({
-      amount:   finalInr * 100,  // paise
+      amount:   finalPaise,
       currency: "INR",
       receipt:  `r_${firebaseUid.slice(0, 16)}_${Date.now().toString(36)}`,
       notes:    { firebaseUid, packageId, totalCoins: String(totalCoins) },
@@ -244,7 +244,7 @@ router.post("/coins/order", async (req, res): Promise<void> => {
     razorpayOrderId:  order.id,
     firebaseUid,
     packageId,
-    amountCents:      finalInr * 100,  // paise
+    amountCents:      finalPaise,
     coinsToCredit:    totalCoins,
     isFirstPurchase:  isFirstPurchase ? "true" : "false",
   });
@@ -254,9 +254,10 @@ router.post("/coins/order", async (req, res): Promise<void> => {
   res.json({
     orderId:     order.id,
     amount:      order.amount,
-    currency:    order.currency,
+    currency:    "INR",
     keyId,
     totalCoins,
+    inrAmount:   pkg.inr,
   });
 });
 

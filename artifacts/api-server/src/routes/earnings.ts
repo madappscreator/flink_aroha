@@ -16,9 +16,9 @@ import {
 const router: IRouter = Router();
 
 // ── Conversion + withdrawal rules ─────────────────────────────────────────────
-const COIN_TO_INR                     = 0.50;  // ₹0.50 per coin (host payout rate)
-const FIRST_WITHDRAWAL_MIN_COINS      = 500;   // ₹250 payout
-const SUBSEQUENT_WITHDRAWAL_MIN_COINS = 200;   // ₹100 payout
+const COIN_TO_INR                     = 0.40;  // ₹0.40 per coin (host payout rate)
+const FIRST_WITHDRAWAL_MIN_COINS      = 500;   // ₹200 payout (500 × ₹0.40)
+const SUBSEQUENT_WITHDRAWAL_MIN_COINS = 200;   // ₹80 payout  (200 × ₹0.40)
 const WITHDRAWAL_COOLDOWN_MS          = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function minimumCoinsFor(firstWithdrawalCompleted: boolean): number {
@@ -43,7 +43,7 @@ async function mirrorWithdrawalToFirestore(opts: {
   id: string;
   uid: string;
   coins: number;
-  amountUsd: number;
+  amountInr: number;
   payoutInfo: string | null;
   bankDetails: string | null;
   timestamp: string;
@@ -56,7 +56,7 @@ async function mirrorWithdrawalToFirestore(opts: {
       fields: {
         uid:          fsStr(opts.uid),
         amount_coins: fsInt(opts.coins),
-        amount_usd:   fsDbl(opts.amountUsd),
+        amount_inr:   fsDbl(opts.amountInr),
         payout_info:  fsStr(opts.payoutInfo ?? ""),
         bank_details: fsStr(opts.bankDetails ?? ""),
         status:       fsStr("pending"),
@@ -285,11 +285,13 @@ router.post("/earnings/withdraw", async (req, res): Promise<void> => {
     .returning();
 
   // Mirror to Firestore (non-fatal)
+  // NOTE: Hosts earning above ₹50,000/year are subject to 10% TDS (Section 194J).
+  // Deduct TDS when approving if annual_earnings_inr > 50000.
   mirrorWithdrawalToFirestore({
     id:          String(withdrawal.id),
     uid:         firebaseUid,
     coins,
-    amountUsd:   amountInr,
+    amountInr,
     payoutInfo:  kyc.payoutInfo,
     bankDetails: kyc.bankAccountNumber,
     timestamp:   now.toISOString(),

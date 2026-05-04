@@ -100,11 +100,11 @@ A full-stack dating and video calling platform where men purchase coins and spen
 #### Coin Packages
 | ID | Price | Base Coins | Bonus | Total Coins | Label |
 |---|---|---|---|---|---|
-| `pkg_49` | ₹49 | 50 | 0% | 50 | Starter |
-| `pkg_99` | ₹99 | 100 | +10% | 110 | Basic |
-| `pkg_299` | ₹299 | 300 | +20% | 360 | Popular (Most Popular badge) |
-| `pkg_499` | ₹499 | 500 | +30% | 650 | Value |
-| `pkg_999` | ₹999 | 1000 | +40% | 1400 | Pro |
+| `pkg_49` | ₹49 (4900 paise) | 50 | 0% | 50 | Starter |
+| `pkg_99` | ₹99 (9900 paise) | 110 | +10% | 110 | Basic |
+| `pkg_299` | ₹299 (29900 paise) | 360 | +20% | 360 | Popular (Most Popular badge) |
+| `pkg_499` | ₹499 (49900 paise) | 650 | +30% | 650 | Value |
+| `pkg_999` | ₹999 (99900 paise) | 1400 | +40% | 1400 | Pro |
 
 #### Payment Flow
 - `GET /api/coins/packages` — returns all packages with `inr`, `coins`, `bonusPct`, `label`, `badge`
@@ -113,8 +113,8 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - `POST /api/coins/webhook` — raw-body Razorpay webhook (registered before `express.json`); verifies with `RAZORPAY_WEBHOOK_SECRET`; handles `payment.captured` (backup credit), `payment.failed`, `refund.created` (freeze wallet), `payment.dispute.created` (freeze + flag)
 
 #### Wallet Rules
-- `COIN_TO_INR = ₹0.50` per coin (host payout rate); purchase rate ~₹1/coin
-- All Razorpay amounts sent in paise; `currency: "INR"`
+- `COIN_TO_INR = ₹0.40` per coin (host payout rate); purchase rate ~₹1/coin (₹99 → 110 coins)
+- Razorpay amounts use pre-calculated `paise` field from `COIN_PACKAGES`; `currency: "INR"`
 - **First purchase**: +30% bonus coins; sets `hasEverPurchased = true`
 - **Streak discount**: `streakDiscountPct` (5%) applied to purchase price; reset to 0 after successful purchase
 - **Idempotency**: Firestore `processed_payments/{paymentId}` prevents double-credit; `pending_coin_orders` table tracks order status
@@ -124,9 +124,9 @@ A full-stack dating and video calling platform where men purchase coins and spen
 - Webhook events to enable: `payment.captured`, `payment.failed`, `refund.created`, `payment.dispute.created`
 
 ### Earnings Dashboard (Female Users) — INR Payouts
-- Coin balance displayed with INR equivalent (1 coin = ₹0.50 payout rate)
+- Coin balance displayed with INR equivalent (1 coin = ₹0.40 payout rate)
 - KYC form and status shown inline (see KYC section below)
-- `POST /api/earnings/withdrawal` — requires `kycVerified = true`; minimum first withdrawal 500 coins (~₹250); subsequent minimum 200 coins (~₹100); 7-day cooldown between requests
+- `POST /api/earnings/withdrawal` — requires `kycVerified = true`; minimum first withdrawal 500 coins (₹200); subsequent minimum 200 coins (₹80); 7-day cooldown between requests
 - One in-flight withdrawal request at a time; 409 if a pending or processing request already exists
 - Coins are **not** deducted until admin marks the withdrawal as `completed`
 - `GET /api/earnings/summary` — returns `availableCoins`, `coinToInrRate`, `kycStatus`, `pendingWithdrawal`, `withdrawalHistory`, `minimumCoinsRequired`, `withdrawalCooldownUntil`
@@ -306,15 +306,16 @@ Postgres `user_kyc.status` is synced on each admin action (pending / verified / 
 
 | Item | Rate |
 |---|---|
-| Host payout rate | ₹0.50 per coin |
-| Purchase rate | ~₹1 per coin (base; ₹99 for 100 coins) |
+| Host payout rate | ₹0.40 per coin (`COIN_TO_INR = 0.40`) |
+| Purchase rate | ~₹1 per coin (base; ₹99 for 110 coins) |
 | Call billing | `ceil(durationSeconds / 60) × callRate` coins/minute |
 | Host call earnings | 40% of coins charged to caller |
-| Platform call cut | 60% of coins charged |
+| Platform call cut | 60% of coins charged (`PLATFORM_SHARE = 0.60`) |
 | Gift split | 40% to recipient, 60% platform |
-| First withdrawal minimum | 500 coins (~₹250) |
-| Subsequent withdrawal minimum | 200 coins (~₹100) |
+| First withdrawal minimum | 500 coins (= ₹200 at ₹0.40/coin) |
+| Subsequent withdrawal minimum | 200 coins (= ₹80 at ₹0.40/coin) |
 | Withdrawal cooldown | 7 days between requests |
+| TDS | Section 194J, 10% TDS on hosts earning ₹50,000+/year |
 
 ---
 

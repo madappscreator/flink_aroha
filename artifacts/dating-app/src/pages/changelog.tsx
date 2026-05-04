@@ -21,9 +21,26 @@ interface Version {
 
 const VERSIONS: Version[] = [
   {
+    version: "1.9.0",
+    date: "May 4, 2026",
+    tag: "latest",
+    summary: "Full INR migration — Razorpay live, new coin packages, ₹0.40/coin host payout rate.",
+    changes: [
+      { type: "feature",     text: "Razorpay payment gateway fully integrated — real INR payments live with signature verification" },
+      { type: "feature",     text: "New coin packages: ₹49 / 50c · ₹99 / 110c · ₹299 / 360c · ₹499 / 650c · ₹999 / 1,400c" },
+      { type: "improvement", text: "Host payout rate updated to ₹0.40/coin (COIN_TO_INR = 0.40)" },
+      { type: "improvement", text: "All $ and USD references replaced with ₹ and INR across the entire codebase" },
+      { type: "improvement", text: "Withdrawal thresholds: first 500 coins = ₹200 · subsequent 200 coins = ₹80" },
+      { type: "improvement", text: "TDS note added: hosts earning ₹50,000+/year subject to 10% TDS (Section 194J)" },
+      { type: "improvement", text: "In-call top-up sheet shows ₹49, ₹99, ₹299 packages with correct coin totals" },
+      { type: "improvement", text: "Razorpay order uses pre-calculated paise values from COIN_PACKAGES (not inr × 100)" },
+      { type: "improvement", text: "Platform earnings admin panel uses INR estimates at ₹0.40/coin" },
+      { type: "fix",         text: "Terms, hosts page, blog, landing, help pages all show ₹ payout rates" },
+    ],
+  },
+  {
     version: "1.8.0",
     date: "May 3, 2026",
-    tag: "latest",
     summary: "Platform payment gateway removed — all PayPal code removed, Razorpay integration pending.",
     changes: [
       { type: "improvement", text: "All PayPal packages, routes, hooks, and components removed from the codebase" },

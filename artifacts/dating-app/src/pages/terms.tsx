@@ -80,12 +80,12 @@ export default function Terms() {
 
         <Section title="4. Host Earnings Terms">
           <ul style={{ paddingLeft: "1.25rem", margin: 0 }}>
-            <li style={{ marginBottom: "0.5rem" }}><strong>Earnings rate</strong> — female hosts earn 40% of the coin value of every call minute billed to the male caller. The coin-to-USD rate is $0.01 per coin.</li>
-            <li style={{ marginBottom: "0.5rem" }}><strong>KYC requirement</strong> — hosts must complete and pass KYC verification (government ID + payout account) before they can request a withdrawal.</li>
-            <li style={{ marginBottom: "0.5rem" }}><strong>Minimum payout</strong> — the minimum withdrawal amount is 500 coins (~$5). Withdrawals below this threshold will not be processed.</li>
+            <li style={{ marginBottom: "0.5rem" }}><strong>Earnings rate</strong> — female hosts earn 40% of the coin value of every call minute billed to the male caller. The coin-to-INR rate is ₹0.40 per coin.</li>
+            <li style={{ marginBottom: "0.5rem" }}><strong>KYC requirement</strong> — hosts must complete and pass KYC verification (PAN card + bank account) before they can request a withdrawal.</li>
+            <li style={{ marginBottom: "0.5rem" }}><strong>Minimum payout</strong> — the minimum first withdrawal is 500 coins (~₹200). Subsequent withdrawals require a minimum of 200 coins (~₹80).</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Payout cooldown</strong> — only one withdrawal request may be in-flight at a time; a 7-day cooldown applies between approved payouts.</li>
-            <li style={{ marginBottom: "0.5rem" }}><strong>Payout methods</strong> — international bank wire (SWIFT/BIC). Processing time: 3–7 business days. Currency conversion fees may apply for non-USD bank accounts.</li>
-            <li style={{ marginBottom: "0.5rem" }}><strong>Tax responsibility</strong> — hosts are solely responsible for declaring and paying any applicable income tax on earnings received. Flink Aroha does not withhold tax.</li>
+            <li style={{ marginBottom: "0.5rem" }}><strong>Payout methods</strong> — Indian bank transfer (NEFT/IMPS) or UPI. Processing time: 3–7 business days. All payouts are in INR (₹).</li>
+            <li style={{ marginBottom: "0.5rem" }}><strong>Tax (TDS)</strong> — hosts earning above ₹50,000/year may be subject to 10% TDS deduction under Section 194J of the Income Tax Act. Flink Aroha will deduct TDS where applicable and issue Form 16A.</li>
             <li style={{ marginBottom: "0.5rem" }}><strong>Rate changes</strong> — the platform call rate and earnings share percentage may be updated with 14 days notice to hosts via in-app notification.</li>
             <li><strong>Misconduct</strong> — earnings from calls that result in a verified policy violation may be withheld pending investigation.</li>
           </ul>

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ne, notInArray } from "drizzle-orm";
+import { eq, and, ne, notInArray, desc, sql } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -330,6 +330,10 @@ router.get("/discover", async (req, res): Promise<void> => {
           ? notInArray(usersTable.firebaseUid, excludedUids)
           : undefined
       )
+    )
+    .orderBy(
+      desc(sql`CASE WHEN ${usersTable.isOnline} THEN 1 ELSE 0 END`),
+      desc(usersTable.createdAt)
     )
     .limit(limitNum)
     .offset(offset);

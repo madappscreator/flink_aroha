@@ -1,0 +1,179 @@
+Build a complete KYC verification system for female hosts. This covers the KYC form, PAN validation, IFSC auto-lookup, database schema, and admin review flow. No paid external API needed for this step.
+
+=== DATABASE SCHEMA ===
+
+Add to Drizzle schema — create a kyc_submissions table:
+  id: serial primary key
+  user_id: text NOT NULL references users(firebase_uid)
+  legal_name: text NOT NULL
+  pan_number: text NOT NULL  (store AES-256 encrypted)
+  pan_photo_url: text NOT NULL  (Cloudinary private URL)
+  dob: date NOT NULL
+  bank_account_number: text NOT NULL  (store AES-256 encrypted)
+  bank_ifsc: text NOT NULL
+  bank_name: text  (auto-filled from IFSC API)
+  bank_branch: text  (auto-filled from IFSC API)
+  account_type: text NOT NULL  (savings / current)
+  status: text NOT NULL DEFAULT 'pending'
+    (values: pending | bank_verification | verified | rejected | bank_failed | resubmitted)
+  rejection_reason: text
+  penny_drop_ref: text  (Razorpay payout ID from penny drop)
+  submitted_at: timestamptz DEFAULT now()
+  reviewed_at: timestamptz
+  reviewed_by: text  (admin firebase_uid)
+
+Also add to users table:
+  kyc_status: text DEFAULT 'not_submitted'
+  (mirror of kyc_submissions.status for fast queries — update whenever kyc_submissions.status changes)
+
+Run: pnpm run db:push to apply schema
+
+=== BACKEND ROUTES ===
+
+1. GET /api/kyc/status (auth required — host only)
+   Returns: { status, submittedAt, rejectionReason } from kyc_submissions for current user
+   If no submission exists: return { status: 'not_submitted' }
+
+2. GET /api/kyc/ifsc/:ifscCode (no auth — public)
+   a) Validate IFSC format: /^[A-Z]{4}0[A-Z0-9]{6}$/i — return 400 if invalid
+   b) Fetch: const res = await fetch(`https://ifsc.razorpay.com/${ifscCode.toUpperCase()}`)
+   c) If 200: return { valid: true, bankName, branch, city, state, address }
+   d) If 404: return { valid: false, error: 'IFSC code not found' }
+   e) Cache results in memory for 1 hour (same IFSC should not re-fetch)
+
+3. POST /api/kyc/submit (auth required — host only)
+   Body: { legalName, panNumber, panPhotoUrl, dob, bankAccountNumber, bankIfsc, accountType }
+   
+   Validations (return 400 with specific error if any fail):
+   a) legalName: minimum 3 chars, max 100, only letters and spaces
+   b) panNumber: must match /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/ — return "Invalid PAN format"
+   c) dob: must be a valid date, user must be 18+ years old
+   d) bankAccountNumber: 9–18 digits only
+   e) bankIfsc: must match /^[A-Z]{4}0[A-Z0-9]{6}$/
+   f) accountType: must be 'savings' or 'current'
+   g) panPhotoUrl: must be a valid Cloudinary URL (starts with https://res.cloudinary.com)
+   
+   If user already has a submission with status 'pending' or 'bank_verification':
+     return 400 "KYC review already in progress"
+   
+   Encryption before storage:
+   - Encrypt panNumber and bankAccountNumber using AES-256-CBC
+   - Use environment variable ENCRYPTION_KEY (32-character random string) as the key
+   - Store the encrypted value + IV as: encryptedValue:iv format
+   
+   On success:
+   - Insert into kyc_submissions
+   - Update users.kyc_status = 'pending'
+   - Return { success: true, message: 'KYC submitted successfully. Review within 24 hours.' }
+
+=== ENCRYPTION HELPER ===
+
+Create api-server/src/lib/encrypt.ts:
+  import crypto from 'crypto';
+  const ALGO = 'aes-256-cbc';
+  const KEY = Buffer.from(process.env.ENCRYPTION_KEY!, 'hex'); // 32 bytes = 64 hex chars
+
+  export function encrypt(text: string): string {
+    const iv = crypto.randomBytes(16);
+    const cipher = crypto.createCipheriv(ALGO, KEY, iv);
+    const encrypted = Buffer.concat([cipher.update(text), cipher.final()]);
+    return `${encrypted.toString('hex')}:${iv.toString('hex')}`;
+  }
+
+  export function decrypt(stored: string): string {
+    const [encHex, ivHex] = stored.split(':');
+    const decipher = crypto.createDecipheriv(ALGO, KEY, Buffer.from(ivHex, 'hex'));
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(encHex, 'hex')), decipher.final()]);
+    return decrypted.toString();
+  }
+
+  export function maskPAN(pan: string): string {
+    return pan.slice(0, 5) + '****' + pan.slice(-1); // ABCDE****F
+  }
+
+  export function maskAccount(acc: string): string {
+    return '****' + acc.slice(-4); // ****6789
+  }
+
+Add to Replit secrets:
+  ENCRYPTION_KEY — generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+  Mark as ✅ Required
+
+=== FRONTEND — KYC Form (/kyc or /profile/kyc) ===
+
+Build a multi-step form with 3 steps:
+
+STEP 1 — Personal details:
+  - Full legal name (text input) — label: "Name as on PAN card"
+  - Date of birth (date picker) — auto-validates 18+
+  - PAN number (text input, uppercase auto-convert)
+    * Live validation: show green tick when format matches /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
+    * Show red error if format wrong: "PAN format should be like ABCDE1234F"
+  - PAN card photo upload (Cloudinary upload widget)
+    * Label: "Upload a clear photo of your PAN card"
+    * Accepted: JPG, PNG — max 5MB
+    * Show preview after upload
+
+STEP 2 — Bank details:
+  - Bank account number (number input — disable paste, user must type)
+  - Confirm bank account number (number input — disable paste)
+    * Validate both match before allowing next step
+  - IFSC code (text input, uppercase auto-convert)
+    * On blur (when user leaves field): call GET /api/kyc/ifsc/:code
+    * If valid: show green box below: "✓ State Bank of India — Connaught Place, New Delhi"
+    * If invalid: show red: "IFSC code not found — please check and retry"
+  - Account type: radio buttons — Savings / Current
+
+STEP 3 — Review and confirm:
+  - Show all entered details (mask PAN as ABCDE****F, mask account as ****6789)
+  - Checkbox: "I confirm all details are accurate and match my official documents"
+  - Submit button — calls POST /api/kyc/submit
+  - On success: show success screen with status tracker
+
+STATUS TRACKER (show after submission and on /kyc page if already submitted):
+  Show a visual progress tracker:
+  [Submitted ✓] → [Under Review ...] → [Bank Verification ...] → [Verified ✓]
+  Show current status with estimated time: "Usually reviewed within 24 hours"
+  If rejected: show rejection reason + "Edit and Resubmit" button
+  If bank_failed: show "Bank verification failed — please check your account details" + re-enter bank form
+
+WITHDRAWAL GATE:
+  In the earnings dashboard, when host taps "Withdraw":
+  - If kyc_status === 'not_submitted': show modal "Complete KYC to withdraw" with link to /kyc
+  - If kyc_status === 'pending' or 'bank_verification': show "KYC under review. You can withdraw once verified."
+  - If kyc_status === 'verified': proceed with withdrawal flow
+  - If kyc_status === 'rejected' or 'bank_failed': show rejection message + resubmit link
+
+=== ADMIN PANEL — KYC Review Tab ===
+
+Add a KYC tab to the admin panel:
+1. Table showing all pending KYC submissions: host name, submitted date, PAN (masked), status
+2. Clicking a row opens a review modal showing:
+   - Full legal name
+   - PAN number (unmasked — admin only)
+   - PAN card photo (signed Cloudinary URL)
+   - Bank account (unmasked — admin only)
+   - IFSC + auto-fetched bank name/branch
+   - Account type, DOB
+3. Two action buttons:
+   - "Approve & Verify Bank" → sets status to 'bank_verification', triggers penny drop (see Prompt 2)
+   - "Reject" → opens reason input → sets status to 'rejected', updates user's kyc_status, sends notification
+4. Filter by status: All | Pending | Verified | Rejected | Bank Failed
+
+=== NOTIFICATIONS ===
+
+Send in-app notification to host when:
+- KYC submitted: "KYC submitted successfully. Review within 24 hours."
+- KYC approved: "🎉 KYC verified! You can now withdraw your earnings."
+- KYC rejected: "KYC review: Action needed. Reason: {rejectionReason}"
+- Bank failed: "Bank verification failed. Please recheck your account details."
+
+=== replit.md UPDATE ===
+
+Add a KYC section documenting:
+- kyc_submissions table schema
+- Status flow: not_submitted → pending → bank_verification → verified
+- Encryption: PAN + bank account encrypted with AES-256-CBC using ENCRYPTION_KEY env var
+- IFSC validation: free Razorpay IFSC API (no key required)
+- Admin KYC tab in admin panel
+- ENCRYPTION_KEY: mark as ✅ Required in env vars table

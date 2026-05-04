@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
@@ -6,92 +6,102 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import {
-  User, MapPin, FileImage, Landmark, CheckCircle2,
-  ArrowLeft, ArrowRight, Loader2, Upload, X, Shield,
-  ShieldCheck, ShieldQuestion, ShieldAlert, Clock,
+  User, Landmark, Shield, CheckCircle2,
+  ArrowLeft, ArrowRight, Loader2,
+  ShieldCheck, ShieldAlert, Clock,
+  Building2, MapPin, AlertCircle, Info,
+  RefreshCw,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 
 const STEPS = [
-  { id: "personal",  label: "Personal Info", icon: User },
-  { id: "address",   label: "Address",       icon: MapPin },
-  { id: "documents", label: "Documents",     icon: FileImage },
-  { id: "bank",      label: "Bank Details",  icon: Landmark },
+  { id: "personal", label: "Personal",   icon: User },
+  { id: "bank",     label: "Bank",       icon: Landmark },
+  { id: "review",   label: "Review",     icon: Shield },
 ];
 
-type KycStatus = "not_started" | "incomplete" | "ready_to_submit" | "under_review" | "verified" | "rejected";
+const PAN_RE   = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const IFSC_RE  = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const ACCNO_RE = /^[0-9]{9,18}$/;
 
-interface KycV2Status {
-  overallStatus: KycStatus;
-  profile: Record<string, string> | null;
-  bank:    Record<string, string> | null;
-  docs:    Array<{ doc_type: string; file_name: string; uploaded_at: string }>;
+type SubmissionStatus = "pending" | "bank_verification" | "verified" | "rejected" | "resubmitted";
+
+interface KycStatusData {
+  submitted:         boolean;
+  status:            SubmissionStatus | null;
+  legalName?:        string | null;
+  panMasked?:        string | null;
+  bankAccountMasked?:string | null;
+  bankIfsc?:         string | null;
+  bankName?:         string | null;
+  accountType?:      string | null;
+  rejectionReason?:  string | null;
+  submittedAt?:      string | null;
+  reviewedAt?:       string | null;
 }
 
 async function apiFetch(path: string, opts?: RequestInit) {
-  const res = await fetch(`${BASE}/api${path}`, {
+  const res  = await fetch(`${BASE}/api${path}`, {
     headers: { "Content-Type": "application/json" },
     ...opts,
   });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? "Request failed");
+  const body = await res.json().catch(() => ({})) as Record<string, unknown>;
+  if (!res.ok) throw new Error((body.error as string) ?? "Request failed");
   return body;
 }
 
-async function uploadDocument(
-  firebaseUid: string,
-  docType: string,
-  file: File,
-): Promise<void> {
-  const { signedUrl, path } = await apiFetch("/kyc/v2/document/upload-url", {
-    method: "POST",
-    body: JSON.stringify({ firebaseUid, docType, fileName: file.name }),
-  });
-
-  const uploadRes = await fetch(signedUrl, {
-    method: "PUT",
-    body: file,
-    headers: { "Content-Type": file.type || "application/octet-stream" },
-  });
-  if (!uploadRes.ok) throw new Error("Upload to storage failed");
-
-  await apiFetch("/kyc/v2/document/confirm", {
-    method: "POST",
-    body: JSON.stringify({ firebaseUid, docType, storagePath: path, fileName: file.name, mimeType: file.type }),
-  });
-}
-
-// ── Status screen ─────────────────────────────────────────────────────────────
-function StatusScreen({ status, rejectionReason, onResubmit }: { status: KycStatus; rejectionReason?: string | null; onResubmit: () => void }) {
+// ── Status screen ──────────────────────────────────────────────────────────────
+function StatusScreen({
+  data,
+  onResubmit,
+}: {
+  data: KycStatusData;
+  onResubmit: () => void;
+}) {
   const [, navigate] = useLocation();
+  const { status, rejectionReason, submittedAt, legalName } = data;
 
   if (status === "verified") return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-6 px-6">
       <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center">
         <ShieldCheck className="w-10 h-10 text-green-600" />
       </div>
-      <div><h1 className="text-2xl font-serif font-bold mb-2">KYC Verified</h1>
-        <p className="text-muted-foreground">Your identity and bank details have been verified. You can now request payouts from your earnings.</p>
+      <div>
+        <h1 className="text-2xl font-serif font-bold mb-2">KYC Verified</h1>
+        <p className="text-muted-foreground text-sm max-w-xs">
+          Your identity and bank details have been verified. You can now request payouts from your earnings.
+        </p>
       </div>
-      <Button className="rounded-full px-8" onClick={() => navigate("/earnings")}>Go to Earnings</Button>
+      <Button className="rounded-full px-8" onClick={() => navigate("/earnings")}>
+        Go to Earnings
+      </Button>
     </div>
   );
 
-  if (status === "under_review") return (
+  if (status === "pending" || status === "bank_verification") return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-6 px-6">
       <div className="w-20 h-20 rounded-full bg-yellow-500/10 flex items-center justify-center">
-        <ShieldQuestion className="w-10 h-10 text-yellow-600" />
+        <Clock className="w-10 h-10 text-yellow-600" />
       </div>
-      <div><h1 className="text-2xl font-serif font-bold mb-2">Under Review</h1>
-        <p className="text-muted-foreground">Your KYC submission is being reviewed by our team. This usually takes 1–3 business days.</p>
+      <div>
+        <h1 className="text-2xl font-serif font-bold mb-2">Under Review</h1>
+        <p className="text-muted-foreground text-sm max-w-xs">
+          Your KYC submission is being reviewed. This usually takes 1–2 business days.
+        </p>
+        {legalName && (
+          <p className="text-xs text-muted-foreground mt-2">Submitted as: <span className="font-medium text-foreground">{legalName}</span></p>
+        )}
+        {submittedAt && (
+          <p className="text-xs text-muted-foreground mt-1">
+            Submitted on {new Date(submittedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+          </p>
+        )}
       </div>
-      <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/50 px-4 py-2.5 rounded-full">
-        <Clock className="w-4 h-4" /> Expected: 1–3 business days
-      </div>
-      <Button variant="outline" className="rounded-full px-8" onClick={() => navigate("/earnings")}>Back to Earnings</Button>
+      <Button variant="outline" className="rounded-full px-8" onClick={() => navigate("/earnings")}>
+        Back to Earnings
+      </Button>
     </div>
   );
 
@@ -100,453 +110,488 @@ function StatusScreen({ status, rejectionReason, onResubmit }: { status: KycStat
       <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center">
         <ShieldAlert className="w-10 h-10 text-destructive" />
       </div>
-      <div><h1 className="text-2xl font-serif font-bold mb-2">KYC Rejected</h1>
-        <p className="text-muted-foreground">{rejectionReason || "Your KYC submission was rejected. Please correct the issues and resubmit."}</p>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-serif font-bold">KYC Rejected</h1>
+        {rejectionReason && (
+          <div className="max-w-sm text-left bg-destructive/10 border border-destructive/30 rounded-xl px-4 py-3">
+            <p className="text-xs font-semibold text-destructive mb-1">Reason</p>
+            <p className="text-sm text-destructive/90">{rejectionReason}</p>
+          </div>
+        )}
+        <p className="text-muted-foreground text-sm max-w-xs">
+          Please correct the issue and resubmit your KYC details.
+        </p>
       </div>
-      <Button className="rounded-full px-8" onClick={onResubmit}>Resubmit KYC</Button>
+      <Button className="rounded-full px-8 gap-2" onClick={onResubmit}>
+        <RefreshCw className="w-4 h-4" /> Resubmit KYC
+      </Button>
     </div>
   );
 
   return null;
 }
 
-// ── Doc upload widget ─────────────────────────────────────────────────────────
-function DocUploader({
-  label, hint, docType, existingName, firebaseUid,
-  onDone, disabled,
-}: {
-  label: string; hint: string; docType: string; existingName?: string;
-  firebaseUid: string; onDone: (done: boolean) => void; disabled?: boolean;
-}) {
-  const { toast } = useToast();
-  const ref  = useRef<HTMLInputElement>(null);
-  const [preview,    setPreview]    = useState<string | null>(null);
-  const [uploading,  setUploading]  = useState(false);
-  const [uploaded,   setUploaded]   = useState(!!existingName);
-  const [uploadedName, setUploadedName] = useState(existingName ?? "");
-
-  const handleFile = async (file: File) => {
-    if (file.size > 10 * 1024 * 1024) { toast({ title: "File too large", description: "Max 10 MB", variant: "destructive" }); return; }
-    setPreview(URL.createObjectURL(file));
-    setUploading(true);
-    try {
-      await uploadDocument(firebaseUid, docType, file);
-      setUploaded(true);
-      setUploadedName(file.name);
-      onDone(true);
-      toast({ title: "Uploaded", description: `${label} uploaded successfully` });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Upload failed";
-      toast({ title: "Upload failed", description: msg, variant: "destructive" });
-      setPreview(null);
-      onDone(false);
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const clear = () => { setPreview(null); setUploaded(false); setUploadedName(""); onDone(false); if (ref.current) ref.current.value = ""; };
-
+// ── Step indicator ────────────────────────────────────────────────────────────
+function StepBar({ step }: { step: number }) {
   return (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      <p className="text-xs text-muted-foreground">{hint}</p>
-      {preview || uploaded ? (
-        <div className="relative rounded-xl border border-border overflow-hidden bg-muted/30">
-          {preview && <img src={preview} alt={label} className="w-full max-h-48 object-contain" />}
-          {!preview && uploaded && (
-            <div className="p-4 flex items-center gap-2 text-sm">
-              <CheckCircle2 className="w-4 h-4 text-green-600" />
-              <span className="truncate text-green-600 font-medium">{uploadedName || "Uploaded"}</span>
+    <div className="flex items-center justify-center gap-2 mb-6">
+      {STEPS.map((s, i) => {
+        const Icon    = s.icon;
+        const done    = i < step;
+        const current = i === step;
+        return (
+          <div key={s.id} className="flex items-center gap-2">
+            <div className={`flex flex-col items-center gap-1`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors
+                ${done    ? "bg-primary text-primary-foreground"
+                : current ? "bg-primary/10 text-primary ring-2 ring-primary/30"
+                : "bg-muted text-muted-foreground"}`}>
+                {done ? <CheckCircle2 className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+              </div>
+              <span className={`text-[10px] font-medium ${current ? "text-primary" : done ? "text-primary/70" : "text-muted-foreground"}`}>
+                {s.label}
+              </span>
             </div>
-          )}
-          {uploading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-              <Loader2 className="w-6 h-6 animate-spin text-primary" />
-            </div>
-          )}
-          {!uploading && !disabled && (
-            <button onClick={clear} className="absolute top-2 right-2 w-6 h-6 rounded-full bg-destructive/80 flex items-center justify-center hover:bg-destructive">
-              <X className="w-3.5 h-3.5 text-white" />
-            </button>
-          )}
-        </div>
-      ) : (
-        <button
-          type="button"
-          disabled={uploading || disabled}
-          onClick={() => ref.current?.click()}
-          className="w-full border-2 border-dashed border-border rounded-xl p-6 flex flex-col items-center gap-2 text-sm text-muted-foreground hover:border-primary/50 hover:bg-primary/5 transition-colors disabled:opacity-50"
-        >
-          {uploading ? <Loader2 className="w-6 h-6 animate-spin text-primary" /> : <Upload className="w-6 h-6" />}
-          <span>{uploading ? "Uploading…" : "Tap to upload"}</span>
-          <span className="text-xs">JPG, PNG, PDF — max 10 MB</span>
-        </button>
-      )}
-      <input
-        ref={ref}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,application/pdf"
-        className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
-      />
+            {i < STEPS.length - 1 && (
+              <div className={`w-8 h-0.5 mb-4 ${done ? "bg-primary" : "bg-muted"}`} />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-// ── Main KYC wizard ───────────────────────────────────────────────────────────
+// ── IFSC lookup result banner ─────────────────────────────────────────────────
+function IfscBanner({ result }: {
+  result: { valid: boolean; bankName: string | null; branch: string | null; city: string | null } | null;
+}) {
+  if (!result) return null;
+  if (!result.valid) return (
+    <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">
+      <AlertCircle className="w-3.5 h-3.5 shrink-0" /> IFSC not found — please check and try again
+    </div>
+  );
+  return (
+    <div className="flex items-start gap-2 text-xs bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2 text-green-700">
+      <Building2 className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+      <div>
+        <span className="font-medium">{result.bankName}</span>
+        {result.branch && <span className="text-green-600/80"> — {result.branch}</span>}
+        {result.city   && (
+          <span className="flex items-center gap-0.5 text-green-600/70 mt-0.5">
+            <MapPin className="w-3 h-3" /> {result.city}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Main component
+// ══════════════════════════════════════════════════════════════════════════════
 export default function KycPage() {
-  const { user } = useAuth();
-  const { toast } = useToast();
-  const [, navigate] = useLocation();
+  const { user }        = useAuth();
+  const { toast }       = useToast();
+  const [, navigate]    = useLocation();
 
+  // Loading / status
   const [loading,     setLoading]     = useState(true);
-  const [submitting,  setSubmitting]  = useState(false);
+  const [statusData,  setStatusData]  = useState<KycStatusData | null>(null);
+  const [forceForm,   setForceForm]   = useState(false);
+
+  // Step state
   const [step,        setStep]        = useState(0);
-  const [kycStatus,   setKycStatus]   = useState<KycV2Status | null>(null);
-  const [showWizard,  setShowWizard]  = useState(false);
+  const [submitting,  setSubmitting]  = useState(false);
 
-  // Form state
-  const [personal, setPersonal] = useState({ fullName: "", panNumber: "", dob: "" });
-  const [address,  setAddress]  = useState({ addressLine1: "", addressLine2: "", city: "", state: "", pincode: "" });
-  const [bank,     setBank]     = useState({ accountHolderName: "", accountNumber: "", confirmAccountNumber: "", ifscCode: "", bankName: "", upiId: "" });
-  const [docsDone, setDocsDone] = useState<Record<string, boolean>>({ pan_card: false, selfie: false });
-  const [fetchingBank, setFetchingBank] = useState(false);
+  // Step 0 — Personal
+  const [legalName, setLegalName]   = useState("");
+  const [dob,       setDob]         = useState("");
+  const [panNumber, setPanNumber]   = useState("");
+  const [panError,  setPanError]    = useState("");
 
-  const fetchStatus = async () => {
-    if (!user?.uid) return;
+  // Step 1 — Bank
+  const [accNo,      setAccNo]      = useState("");
+  const [accNoConf,  setAccNoConf]  = useState("");
+  const [ifscCode,   setIfscCode]   = useState("");
+  const [accType,    setAccType]    = useState<"savings" | "current">("savings");
+  const [ifscResult, setIfscResult] = useState<{
+    valid: boolean; bankName: string | null; branch: string | null; city: string | null;
+    state: string | null; address: string | null;
+  } | null>(null);
+  const [ifscLoading, setIfscLoading] = useState(false);
+  const ifscTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Load status on mount
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      try {
+        const data = await apiFetch(`/kyc/v3/status?firebaseUid=${encodeURIComponent(user.uid)}`);
+        setStatusData(data as unknown as KycStatusData);
+      } catch {
+        setStatusData({ submitted: false, status: null });
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user]);
+
+  // IFSC debounced lookup
+  const lookupIfsc = useCallback((code: string) => {
+    if (ifscTimerRef.current) clearTimeout(ifscTimerRef.current);
+    const clean = code.trim().toUpperCase();
+    if (!IFSC_RE.test(clean)) {
+      setIfscResult(null);
+      return;
+    }
+    setIfscLoading(true);
+    ifscTimerRef.current = setTimeout(async () => {
+      try {
+        const data = await apiFetch(`/kyc/ifsc/${encodeURIComponent(clean)}`);
+        setIfscResult(data as typeof ifscResult);
+      } catch {
+        setIfscResult({ valid: false, bankName: null, branch: null, city: null, state: null, address: null });
+      } finally {
+        setIfscLoading(false);
+      }
+    }, 600);
+  }, []);
+
+  // ── Validation helpers ───────────────────────────────────────────────────────
+  const step0Valid = () => {
+    if (!legalName.trim()) return false;
+    if (!dob) return false;
+    if (!PAN_RE.test(panNumber.trim().toUpperCase())) return false;
+    const dob_ = new Date(dob);
+    const age  = new Date().getFullYear() - dob_.getFullYear();
+    return age >= 18;
+  };
+
+  const step1Valid = () => {
+    if (!ACCNO_RE.test(accNo.replace(/\s/g, ""))) return false;
+    if (accNo.replace(/\s/g, "") !== accNoConf.replace(/\s/g, "")) return false;
+    if (!IFSC_RE.test(ifscCode.trim().toUpperCase())) return false;
+    return true;
+  };
+
+  // ── Navigation ───────────────────────────────────────────────────────────────
+  const handleNext = () => {
+    if (step === 0 && !step0Valid()) {
+      toast({ title: "Please complete all fields correctly", variant: "destructive" });
+      return;
+    }
+    if (step === 1 && !step1Valid()) {
+      toast({ title: "Please check your bank details", variant: "destructive" });
+      return;
+    }
+    setStep((s) => s + 1);
+  };
+
+  // ── Submit ───────────────────────────────────────────────────────────────────
+  const handleSubmit = async () => {
+    if (!user) return;
+    setSubmitting(true);
     try {
-      const data = await apiFetch(`/kyc/v2/status?firebaseUid=${encodeURIComponent(user.uid)}`);
-      setKycStatus(data);
-      // Pre-fill from existing data
-      if (data.profile) {
-        setPersonal({ fullName: data.profile.full_name ?? "", panNumber: data.profile.pan_number ?? "", dob: data.profile.dob?.slice(0, 10) ?? "" });
-        setAddress({ addressLine1: data.profile.address_line1 ?? "", addressLine2: data.profile.address_line2 ?? "", city: data.profile.city ?? "", state: data.profile.state ?? "", pincode: data.profile.pincode ?? "" });
-      }
-      if (data.bank) {
-        setBank((b) => ({ ...b, accountHolderName: data.bank?.account_holder_name ?? "", accountNumber: data.bank?.account_number ?? "", ifscCode: data.bank?.ifsc_code ?? "", bankName: data.bank?.bank_name ?? "", upiId: data.bank?.upi_id ?? "" }));
-      }
-      if (data.docs) {
-        const done: Record<string, boolean> = {};
-        data.docs.forEach((d: { doc_type: string }) => { done[d.doc_type] = true; });
-        setDocsDone((prev) => ({ ...prev, ...done }));
-      }
-      const s = data.overallStatus;
-      setShowWizard(s === "not_started" || s === "incomplete" || s === "ready_to_submit" || s === "rejected");
-    } catch {
-      setShowWizard(true); // If Supabase not set up, show wizard anyway
+      await apiFetch("/kyc/v3/submit", {
+        method: "POST",
+        body: JSON.stringify({
+          firebaseUid:         user.uid,
+          legalName:           legalName.trim(),
+          dob,
+          panNumber:           panNumber.trim().toUpperCase(),
+          bankAccountNumber:   accNo.replace(/\s/g, ""),
+          confirmAccountNumber:accNoConf.replace(/\s/g, ""),
+          bankIfsc:            ifscCode.trim().toUpperCase(),
+          accountType:         accType,
+          bankName:            ifscResult?.bankName ?? "",
+          bankBranch:          ifscResult?.branch   ?? "",
+          bankCity:            ifscResult?.city     ?? "",
+        }),
+      });
+      toast({ title: "KYC submitted successfully" });
+      // Refresh status
+      const fresh = await apiFetch(`/kyc/v3/status?firebaseUid=${encodeURIComponent(user.uid)}`);
+      setStatusData(fresh as unknown as KycStatusData);
+      setForceForm(false);
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Submission failed", variant: "destructive" });
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  useEffect(() => { fetchStatus(); }, [user?.uid]);
+  // ── Redirect non-hosts ────────────────────────────────────────────────────────
+  if (loading) return (
+    <div className="flex justify-center items-center min-h-[60vh]">
+      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
 
-  // Auto-fetch bank name from IFSC
-  useEffect(() => {
-    const ifsc = bank.ifscCode.toUpperCase();
-    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return;
-    setFetchingBank(true);
-    fetch(`https://ifsc.razorpay.com/${ifsc}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((data) => { if (data?.BANK) setBank((b) => ({ ...b, bankName: data.BANK })); })
-      .catch(() => {})
-      .finally(() => setFetchingBank(false));
-  }, [bank.ifscCode]);
-
-  const uid = user?.uid ?? "";
-
-  if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
-
-  // Stable status screens
-  if (kycStatus && !showWizard) {
-    const s = kycStatus.overallStatus;
-    if (s === "verified" || s === "under_review" || s === "rejected") {
-      return (
+  // Show status screen if already submitted (and not forcing resubmit)
+  if (statusData?.submitted && statusData.status && !forceForm) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-8 max-w-md mx-auto">
+        <button onClick={() => navigate("/earnings")} className="flex items-center gap-1 text-sm text-muted-foreground mb-6">
+          <ArrowLeft className="w-4 h-4" /> Back
+        </button>
         <StatusScreen
-          status={s}
-          rejectionReason={kycStatus.profile?.rejection_reason ?? null}
-          onResubmit={() => setShowWizard(true)}
+          data={statusData}
+          onResubmit={() => { setForceForm(true); setStep(0); }}
         />
-      );
-    }
+      </div>
+    );
   }
 
-  // ── Step handlers ───────────────────────────────────────────────────────────
-  const handlePersonalNext = async () => {
-    if (!personal.fullName.trim() || !personal.panNumber.trim() || !personal.dob) {
-      toast({ title: "All fields required", variant: "destructive" }); return;
-    }
-    setSubmitting(true);
-    try {
-      await apiFetch("/kyc/v2/profile", {
-        method: "POST",
-        body: JSON.stringify({ firebaseUid: uid, ...personal, ...address }),
-      });
-      setStep(1);
-    } catch (err: unknown) {
-      toast({ title: err instanceof Error ? err.message : "Failed", variant: "destructive" });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleAddressNext = async () => {
-    const { addressLine1, city, state, pincode } = address;
-    if (!addressLine1.trim() || !city.trim() || !state.trim() || !pincode.trim()) {
-      toast({ title: "All address fields required", variant: "destructive" }); return;
-    }
-    setSubmitting(true);
-    try {
-      await apiFetch("/kyc/v2/profile", {
-        method: "POST",
-        body: JSON.stringify({ firebaseUid: uid, ...personal, ...address }),
-      });
-      setStep(2);
-    } catch (err: unknown) {
-      toast({ title: err instanceof Error ? err.message : "Failed", variant: "destructive" });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDocsNext = () => {
-    if (!docsDone.pan_card) { toast({ title: "Upload your PAN card photo", variant: "destructive" }); return; }
-    if (!docsDone.selfie)   { toast({ title: "Upload your selfie", variant: "destructive" }); return; }
-    setStep(3);
-  };
-
-  const handleBankNext = async () => {
-    const { accountHolderName, accountNumber, confirmAccountNumber, ifscCode } = bank;
-    if (!accountHolderName.trim() || !accountNumber.trim() || !ifscCode.trim()) {
-      toast({ title: "Required fields missing", variant: "destructive" }); return;
-    }
-    if (confirmAccountNumber && confirmAccountNumber !== accountNumber) {
-      toast({ title: "Account numbers do not match", variant: "destructive" }); return;
-    }
-    setSubmitting(true);
-    try {
-      await apiFetch("/kyc/v2/bank", {
-        method: "POST",
-        body: JSON.stringify({ firebaseUid: uid, ...bank }),
-      });
-      // Submit for review
-      await apiFetch("/kyc/v2/submit", { method: "POST", body: JSON.stringify({ firebaseUid: uid }) });
-      await fetchStatus();
-      setShowWizard(false);
-      toast({ title: "KYC submitted!", description: "Our team will review your details within 1–3 business days." });
-    } catch (err: unknown) {
-      toast({ title: err instanceof Error ? err.message : "Failed", variant: "destructive" });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const progress = ((step + 1) / STEPS.length) * 100;
-
+  // ── Form ─────────────────────────────────────────────────────────────────────
   return (
-    <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
+    <div className="min-h-screen bg-background px-4 py-8 max-w-md mx-auto">
+      {/* Back button */}
+      <button
+        className="flex items-center gap-1 text-sm text-muted-foreground mb-6"
+        onClick={() => step > 0 ? setStep((s) => s - 1) : navigate("/earnings")}
+      >
+        <ArrowLeft className="w-4 h-4" />
+        {step > 0 ? "Back" : "Earnings"}
+      </button>
+
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <button onClick={() => navigate("/earnings")} className="p-2 rounded-full hover:bg-muted transition-colors">
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-serif font-bold">KYC Verification</h1>
-          <p className="text-sm text-muted-foreground">Required to unlock earnings and payouts</p>
-        </div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-serif font-bold">KYC Verification</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Complete identity verification to enable payouts
+        </p>
       </div>
 
-      {/* Step indicators */}
-      <div className="space-y-3">
-        <Progress value={progress} className="h-1.5" />
-        <div className="flex justify-between">
-          {STEPS.map((s, i) => {
-            const Icon = s.icon;
-            const done    = i < step;
-            const current = i === step;
-            return (
-              <div key={s.id} className={`flex flex-col items-center gap-1 flex-1 ${i > 0 ? "border-l border-border" : ""}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${done ? "bg-green-500 text-white" : current ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                  {done ? <CheckCircle2 className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
-                </div>
-                <span className={`text-[10px] font-medium text-center ${current ? "text-primary" : "text-muted-foreground"}`}>{s.label}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      {/* Step bar */}
+      <StepBar step={step} />
 
-      {/* ── Step 0: Personal Info ── */}
+      {/* Step 0 — Personal Info */}
       {step === 0 && (
-        <Card className="border-none shadow-sm">
-          <CardContent className="p-6 space-y-5">
-            <div>
-              <h2 className="font-semibold text-lg mb-1">Personal Information</h2>
-              <p className="text-sm text-muted-foreground">Enter your details exactly as on your PAN card</p>
+        <Card>
+          <CardContent className="pt-6 space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="legalName">Full Legal Name <span className="text-destructive">*</span></Label>
+              <Input
+                id="legalName"
+                placeholder="As on your PAN card"
+                value={legalName}
+                onChange={(e) => setLegalName(e.target.value)}
+              />
+              <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                <Info className="w-3 h-3" /> Must exactly match your PAN card
+              </p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="fullName">Full Legal Name <span className="text-destructive">*</span></Label>
-              <Input id="fullName" placeholder="As on PAN card" value={personal.fullName} onChange={(e) => setPersonal({ ...personal, fullName: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="pan">PAN Number <span className="text-destructive">*</span></Label>
-              <Input id="pan" placeholder="ABCDE1234F" value={personal.panNumber} maxLength={10}
-                onChange={(e) => setPersonal({ ...personal, panNumber: e.target.value.toUpperCase() })} className="font-mono tracking-widest" />
-              <p className="text-xs text-muted-foreground">10-character alphanumeric code on your PAN card</p>
-            </div>
-            <div className="space-y-2">
+
+            <div className="space-y-1.5">
               <Label htmlFor="dob">Date of Birth <span className="text-destructive">*</span></Label>
-              <Input id="dob" type="date" value={personal.dob} onChange={(e) => setPersonal({ ...personal, dob: e.target.value })}
-                max={new Date(Date.now() - 18 * 365.25 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)} />
+              <Input
+                id="dob"
+                type="date"
+                value={dob}
+                max={new Date(Date.now() - 18 * 365.25 * 24 * 3600 * 1000).toISOString().split("T")[0]}
+                onChange={(e) => setDob(e.target.value)}
+              />
             </div>
-            <Button className="w-full rounded-full" onClick={handlePersonalNext} disabled={submitting}>
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Continue <ArrowRight className="w-4 h-4 ml-1" />
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pan">PAN Number <span className="text-destructive">*</span></Label>
+              <Input
+                id="pan"
+                placeholder="ABCDE1234F"
+                value={panNumber}
+                maxLength={10}
+                className="font-mono uppercase"
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase();
+                  setPanNumber(val);
+                  setPanError(val.length === 10 && !PAN_RE.test(val) ? "Invalid PAN format" : "");
+                }}
+                onBlur={() => {
+                  if (panNumber && !PAN_RE.test(panNumber.trim().toUpperCase()))
+                    setPanError("Invalid PAN — format must be ABCDE1234F");
+                }}
+              />
+              {panError && <p className="text-xs text-destructive">{panError}</p>}
+              <p className="text-[11px] text-muted-foreground">10-character alphanumeric (e.g. ABCDE1234F)</p>
+            </div>
+
+            <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2.5 text-xs text-amber-700 flex items-start gap-2">
+              <Shield className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+              <span>Your PAN number is encrypted with AES-256 before storage and is never shared.</span>
+            </div>
+
+            <Button className="w-full rounded-full gap-2" onClick={handleNext} disabled={!step0Valid()}>
+              Continue <ArrowRight className="w-4 h-4" />
             </Button>
           </CardContent>
         </Card>
       )}
 
-      {/* ── Step 1: Address ── */}
+      {/* Step 1 — Bank Details */}
       {step === 1 && (
-        <Card className="border-none shadow-sm">
-          <CardContent className="p-6 space-y-5">
-            <div>
-              <h2 className="font-semibold text-lg mb-1">Residential Address</h2>
-              <p className="text-sm text-muted-foreground">Current Indian address for KYC verification</p>
+        <Card>
+          <CardContent className="pt-6 space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="accNo">Bank Account Number <span className="text-destructive">*</span></Label>
+              <Input
+                id="accNo"
+                placeholder="Enter account number"
+                value={accNo}
+                className="font-mono"
+                inputMode="numeric"
+                onChange={(e) => setAccNo(e.target.value.replace(/\D/g, ""))}
+              />
+              {accNo && !ACCNO_RE.test(accNo) && (
+                <p className="text-xs text-destructive">Must be 9–18 digits</p>
+              )}
             </div>
-            <div className="space-y-2">
-              <Label>Address Line 1 <span className="text-destructive">*</span></Label>
-              <Input placeholder="House no., Street, Area" value={address.addressLine1} onChange={(e) => setAddress({ ...address, addressLine1: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>Address Line 2 <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Input placeholder="Landmark, Colony" value={address.addressLine2} onChange={(e) => setAddress({ ...address, addressLine2: e.target.value })} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>City <span className="text-destructive">*</span></Label>
-                <Input placeholder="Mumbai" value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} />
-              </div>
-              <div className="space-y-2">
-                <Label>State <span className="text-destructive">*</span></Label>
-                <Input placeholder="Maharashtra" value={address.state} onChange={(e) => setAddress({ ...address, state: e.target.value })} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Pincode <span className="text-destructive">*</span></Label>
-              <Input placeholder="400001" maxLength={6} value={address.pincode} onChange={(e) => setAddress({ ...address, pincode: e.target.value.replace(/\D/g, "") })} />
-            </div>
-            <div className="flex gap-3">
-              <Button variant="outline" className="rounded-full flex-1" onClick={() => setStep(0)} disabled={submitting}>
-                <ArrowLeft className="w-4 h-4 mr-1" /> Back
-              </Button>
-              <Button className="rounded-full flex-1" onClick={handleAddressNext} disabled={submitting}>
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                Continue <ArrowRight className="w-4 h-4 ml-1" />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
-      {/* ── Step 2: Documents ── */}
-      {step === 2 && (
-        <Card className="border-none shadow-sm">
-          <CardContent className="p-6 space-y-6">
-            <div>
-              <h2 className="font-semibold text-lg mb-1">Upload Documents</h2>
-              <p className="text-sm text-muted-foreground">Clear photos required — no blur, no cutoff edges</p>
-            </div>
-            <DocUploader
-              label="PAN Card Photo"
-              hint="Photo of the front of your PAN card, clearly showing the PAN number and your name."
-              docType="pan_card"
-              firebaseUid={uid}
-              existingName={kycStatus?.docs.find((d) => d.doc_type === "pan_card")?.file_name}
-              onDone={(done) => setDocsDone((prev) => ({ ...prev, pan_card: done }))}
-            />
-            <DocUploader
-              label="Selfie with PAN Card"
-              hint="Hold your PAN card next to your face and take a clear selfie. Both your face and PAN must be visible."
-              docType="selfie"
-              firebaseUid={uid}
-              existingName={kycStatus?.docs.find((d) => d.doc_type === "selfie")?.file_name}
-              onDone={(done) => setDocsDone((prev) => ({ ...prev, selfie: done }))}
-            />
-            <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
-              <p className="font-medium">Tips for accepted photos:</p>
-              <p>• Good lighting, no shadows or glare</p>
-              <p>• All text on documents must be clearly readable</p>
-              <p>• Files must be under 10 MB (JPG, PNG, PDF)</p>
-            </div>
-            <div className="flex gap-3">
-              <Button variant="outline" className="rounded-full flex-1" onClick={() => setStep(1)}>
-                <ArrowLeft className="w-4 h-4 mr-1" /> Back
-              </Button>
-              <Button className="rounded-full flex-1" onClick={handleDocsNext} disabled={!docsDone.pan_card || !docsDone.selfie}>
-                Continue <ArrowRight className="w-4 h-4 ml-1" />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* ── Step 3: Bank Details ── */}
-      {step === 3 && (
-        <Card className="border-none shadow-sm">
-          <CardContent className="p-6 space-y-5">
-            <div>
-              <h2 className="font-semibold text-lg mb-1">Bank Account Details</h2>
-              <p className="text-sm text-muted-foreground">Earnings will be transferred to this account</p>
-            </div>
-            <div className="space-y-2">
-              <Label>Account Holder Name <span className="text-destructive">*</span></Label>
-              <Input placeholder="As in bank records" value={bank.accountHolderName} onChange={(e) => setBank({ ...bank, accountHolderName: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>Account Number <span className="text-destructive">*</span></Label>
-              <Input placeholder="Enter account number" value={bank.accountNumber} onChange={(e) => setBank({ ...bank, accountNumber: e.target.value.replace(/\D/g, "") })} />
-            </div>
-            <div className="space-y-2">
-              <Label>Confirm Account Number <span className="text-destructive">*</span></Label>
-              <Input placeholder="Re-enter account number" value={bank.confirmAccountNumber}
-                onPaste={(e) => e.preventDefault()}
-                onChange={(e) => setBank({ ...bank, confirmAccountNumber: e.target.value.replace(/\D/g, "") })} />
-              {bank.confirmAccountNumber && bank.confirmAccountNumber !== bank.accountNumber && (
+            <div className="space-y-1.5">
+              <Label htmlFor="accNoConf">Confirm Account Number <span className="text-destructive">*</span></Label>
+              <Input
+                id="accNoConf"
+                placeholder="Re-enter account number"
+                value={accNoConf}
+                className="font-mono"
+                inputMode="numeric"
+                onChange={(e) => setAccNoConf(e.target.value.replace(/\D/g, ""))}
+              />
+              {accNoConf && accNo !== accNoConf && (
                 <p className="text-xs text-destructive">Account numbers do not match</p>
               )}
             </div>
-            <div className="space-y-2">
-              <Label>IFSC Code <span className="text-destructive">*</span></Label>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ifsc">IFSC Code <span className="text-destructive">*</span></Label>
               <div className="relative">
-                <Input placeholder="SBIN0001234" maxLength={11} value={bank.ifscCode} className="font-mono tracking-widest uppercase"
-                  onChange={(e) => setBank({ ...bank, ifscCode: e.target.value.toUpperCase() })} />
-                {fetchingBank && <Loader2 className="absolute right-3 top-2.5 w-4 h-4 animate-spin text-muted-foreground" />}
+                <Input
+                  id="ifsc"
+                  placeholder="SBIN0001234"
+                  value={ifscCode}
+                  maxLength={11}
+                  className="font-mono uppercase pr-8"
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase();
+                    setIfscCode(val);
+                    lookupIfsc(val);
+                  }}
+                />
+                {ifscLoading && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                )}
+              </div>
+              <IfscBanner result={ifscResult} />
+              <p className="text-[11px] text-muted-foreground">11-character bank branch code — found on your cheque book</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Account Type <span className="text-destructive">*</span></Label>
+              <div className="grid grid-cols-2 gap-2">
+                {(["savings", "current"] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setAccType(type)}
+                    className={`py-2.5 rounded-xl border text-sm font-medium capitalize transition-colors
+                      ${accType === type
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "border-border text-muted-foreground hover:bg-muted/50"}`}
+                  >
+                    {type}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="space-y-2">
-              <Label>Bank Name</Label>
-              <Input placeholder="Auto-filled from IFSC" value={bank.bankName} onChange={(e) => setBank({ ...bank, bankName: e.target.value })} />
+
+            <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2.5 text-xs text-amber-700 flex items-start gap-2">
+              <Shield className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+              <span>Account number is encrypted with AES-256 before storage. We use IFSC to verify bank branch details.</span>
             </div>
-            <div className="space-y-2">
-              <Label>UPI ID <span className="text-muted-foreground text-xs">(optional)</span></Label>
-              <Input placeholder="yourname@upi" value={bank.upiId} onChange={(e) => setBank({ ...bank, upiId: e.target.value })} />
+
+            <Button className="w-full rounded-full gap-2" onClick={handleNext} disabled={!step1Valid()}>
+              Review <ArrowRight className="w-4 h-4" />
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Step 2 — Review & Confirm */}
+      {step === 2 && (
+        <Card>
+          <CardContent className="pt-6 space-y-5">
+            <p className="text-sm text-muted-foreground">
+              Please review your details before submitting. Once submitted, your KYC will be reviewed within 1–2 business days.
+            </p>
+
+            {/* Personal summary */}
+            <div className="space-y-3 rounded-xl bg-muted/30 border border-border p-4">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5" /> Personal Info
+              </p>
+              <div className="space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Name</span>
+                  <span className="font-medium">{legalName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Date of Birth</span>
+                  <span>{dob ? new Date(dob).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "—"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">PAN</span>
+                  <span className="font-mono">{panNumber.slice(0, 5)}****{panNumber.slice(-1)}</span>
+                </div>
+              </div>
             </div>
-            <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground flex gap-2">
-              <Shield className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>Your bank details are encrypted and stored securely. They are only used for processing your earnings withdrawals.</span>
+
+            {/* Bank summary */}
+            <div className="space-y-3 rounded-xl bg-muted/30 border border-border p-4">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <Landmark className="w-3.5 h-3.5" /> Bank Details
+              </p>
+              <div className="space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Account</span>
+                  <span className="font-mono">{"*".repeat(Math.max(0, accNo.length - 4))}{accNo.slice(-4)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">IFSC</span>
+                  <span className="font-mono">{ifscCode.toUpperCase()}</span>
+                </div>
+                {ifscResult?.bankName && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Bank</span>
+                    <span>{ifscResult.bankName}</span>
+                  </div>
+                )}
+                {ifscResult?.branch && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Branch</span>
+                    <span>{ifscResult.branch}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Type</span>
+                  <span className="capitalize">{accType}</span>
+                </div>
+              </div>
             </div>
-            <div className="flex gap-3">
-              <Button variant="outline" className="rounded-full flex-1" onClick={() => setStep(2)} disabled={submitting}>
-                <ArrowLeft className="w-4 h-4 mr-1" /> Back
-              </Button>
-              <Button className="rounded-full flex-1" onClick={handleBankNext} disabled={submitting}>
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                Submit for Review
-              </Button>
+
+            <div className="bg-muted/50 border border-border rounded-lg px-3 py-2.5 text-xs text-muted-foreground">
+              By submitting, you confirm that the information provided is accurate and belongs to you.
+              False information may result in account suspension.
             </div>
+
+            <Button
+              className="w-full rounded-full gap-2"
+              onClick={handleSubmit}
+              disabled={submitting}
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+              {submitting ? "Submitting…" : "Submit KYC"}
+            </Button>
           </CardContent>
         </Card>
       )}

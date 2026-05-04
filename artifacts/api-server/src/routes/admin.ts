@@ -9,6 +9,7 @@ import {
   callRecordsTable,
   giftSendsTable,
   userKycTable,
+  kycSubmissionsTable,
 } from "@workspace/db";
 import { getSupabaseClient } from "../lib/supabase";
 
@@ -645,6 +646,135 @@ router.put("/admin/kyc/:uid/reject", requireAdmin, async (req, res): Promise<voi
     const msg = err instanceof Error ? err.message : "Failed";
     res.status(500).json({ error: msg });
   }
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// KYC SUBMISSIONS — Postgres-native v3 system
+// ══════════════════════════════════════════════════════════════════════════════
+
+// GET /admin/kyc-submissions
+router.get("/admin/kyc-submissions", requireAdmin, async (req, res): Promise<void> => {
+  const rows = await db
+    .select({
+      id:                kycSubmissionsTable.id,
+      userId:            kycSubmissionsTable.userId,
+      legalName:         kycSubmissionsTable.legalName,
+      panMasked:         kycSubmissionsTable.panMasked,
+      dob:               kycSubmissionsTable.dob,
+      bankAccountMasked: kycSubmissionsTable.bankAccountMasked,
+      bankIfsc:          kycSubmissionsTable.bankIfsc,
+      bankName:          kycSubmissionsTable.bankName,
+      bankBranch:        kycSubmissionsTable.bankBranch,
+      bankCity:          kycSubmissionsTable.bankCity,
+      accountType:       kycSubmissionsTable.accountType,
+      status:            kycSubmissionsTable.status,
+      rejectionReason:   kycSubmissionsTable.rejectionReason,
+      submittedAt:       kycSubmissionsTable.submittedAt,
+      reviewedAt:        kycSubmissionsTable.reviewedAt,
+      reviewedBy:        kycSubmissionsTable.reviewedBy,
+      displayName:       usersTable.displayName,
+      email:             usersTable.email,
+    })
+    .from(kycSubmissionsTable)
+    .leftJoin(usersTable, eq(kycSubmissionsTable.userId, usersTable.firebaseUid))
+    .orderBy(desc(kycSubmissionsTable.submittedAt))
+    .limit(200);
+
+  res.json(
+    rows.map((r) => ({
+      ...r,
+      id:          String(r.id),
+      submittedAt: r.submittedAt.toISOString(),
+      reviewedAt:  r.reviewedAt?.toISOString() ?? null,
+    }))
+  );
+});
+
+// PUT /admin/kyc-submissions/:id/approve
+router.put("/admin/kyc-submissions/:id/approve", requireAdmin, async (req, res): Promise<void> => {
+  const id       = parseInt(String(req.params.id), 10);
+  const adminUid = String(req.body?.adminUid ?? "");
+  const now      = new Date();
+
+  const [sub] = await db
+    .select()
+    .from(kycSubmissionsTable)
+    .where(eq(kycSubmissionsTable.id, id));
+  if (!sub) { res.status(404).json({ error: "Submission not found" }); return; }
+
+  await db
+    .update(kycSubmissionsTable)
+    .set({ status: "verified", reviewedAt: now, reviewedBy: adminUid, updatedAt: now })
+    .where(eq(kycSubmissionsTable.id, id));
+
+  // Sync to user_kyc for withdrawal gate
+  const kycVals = {
+    firebaseUid:       sub.userId,
+    fullName:          sub.legalName,
+    countryCode:       sub.panMasked,
+    bankAccountNumber: sub.bankAccountMasked,
+    payoutInfo:        sub.bankIfsc,
+    payoutEmail:       null as string | null,
+    status:            "verified" as const,
+    rejectionReason:   null as string | null,
+    updatedAt:         now,
+  };
+  const [existingKyc] = await db
+    .select({ id: userKycTable.id })
+    .from(userKycTable)
+    .where(eq(userKycTable.firebaseUid, sub.userId));
+  if (existingKyc) {
+    await db.update(userKycTable).set(kycVals).where(eq(userKycTable.firebaseUid, sub.userId));
+  } else {
+    await db.insert(userKycTable).values(kycVals);
+  }
+
+  res.json({ ok: true });
+});
+
+// PUT /admin/kyc-submissions/:id/reject
+router.put("/admin/kyc-submissions/:id/reject", requireAdmin, async (req, res): Promise<void> => {
+  const id       = parseInt(String(req.params.id), 10);
+  const reason   = String(req.body?.reason ?? "Rejected by admin");
+  const adminUid = String(req.body?.adminUid ?? "");
+  const now      = new Date();
+
+  const [sub] = await db
+    .select()
+    .from(kycSubmissionsTable)
+    .where(eq(kycSubmissionsTable.id, id));
+  if (!sub) { res.status(404).json({ error: "Submission not found" }); return; }
+
+  await db
+    .update(kycSubmissionsTable)
+    .set({ status: "rejected", rejectionReason: reason, reviewedAt: now, reviewedBy: adminUid, updatedAt: now })
+    .where(eq(kycSubmissionsTable.id, id));
+
+  // Sync to user_kyc
+  const [existingKyc] = await db
+    .select({ id: userKycTable.id })
+    .from(userKycTable)
+    .where(eq(userKycTable.firebaseUid, sub.userId));
+  if (existingKyc) {
+    await db
+      .update(userKycTable)
+      .set({ status: "rejected", rejectionReason: reason, updatedAt: now })
+      .where(eq(userKycTable.firebaseUid, sub.userId));
+  } else {
+    await db.insert(userKycTable).values({
+      firebaseUid:       sub.userId,
+      fullName:          sub.legalName,
+      countryCode:       sub.panMasked,
+      bankAccountNumber: "",
+      payoutInfo:        "",
+      payoutEmail:       null,
+      status:            "rejected",
+      rejectionReason:   reason,
+      updatedAt:         now,
+    });
+  }
+
+  res.json({ ok: true });
 });
 
 export default router;

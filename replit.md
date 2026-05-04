@@ -232,73 +232,74 @@ A full-stack dating and video calling platform where men purchase coins and spen
 
 ## KYC & Host Onboarding Flow
 
-KYC (Know Your Customer) is required for all female hosts before they can receive payouts. It is a **manual admin review** process. Rich KYC data is stored in Supabase; a lightweight status mirror is kept in Postgres `user_kyc` for withdrawal gate checks.
+KYC (Know Your Customer) is required for all female hosts before they can receive payouts. It is a **manual admin review** process. The v3 system stores all data natively in Postgres — no Supabase or paid verification API required.
 
-### Supabase Setup Required
+### V3 System (Current — Postgres-native)
 
-Run `kyc-setup.sql` (in project root) in Supabase SQL Editor, then create a **private** Storage bucket named `kyc-documents`.
+**Drizzle table:** `kyc_submissions` (`lib/db/src/schema/kyc_submissions.ts`)
 
-#### Supabase Tables
+- PAN number and bank account number encrypted at rest with **AES-256-GCM** using `KYC_ENCRYPTION_KEY` env var (64-char hex)
+- Masked values (`panMasked`, `bankAccountMasked`) stored alongside for admin display
+- IFSC validated via free Razorpay IFSC API (`https://ifsc.razorpay.com/:code`) with 1-hour in-memory server cache
+- On approval/rejection admin writes to `kyc_submissions` and syncs to `user_kyc` (withdrawal gate mirror)
+
+**Status values:** `pending` → `verified` | `rejected` (rejected hosts can resubmit, creating a new `pending` row)
+
+#### Host KYC Wizard (`/kyc`) — 3 Steps
+
+1. **Personal** — Legal name (as on PAN), Date of Birth (18+ check), PAN number (validated `ABCDE1234F`)
+2. **Bank** — Account number + confirmation, IFSC with live server-side lookup showing bank name/branch/city, account type (savings/current)
+3. **Review** — Confirm masked details before submit
+
+#### Admin KYC Tab
+
+- Lists `kyc_submissions` rows joined with `users` for display name + email
+- Expandable rows showing masked PAN, masked account, IFSC, bank name/branch, account type, DOB
+- **Approve** — sets `kyc_submissions.status = "verified"`, syncs to `user_kyc`
+- **Reject** — sets `kyc_submissions.status = "rejected"` with reason shown to host; host can resubmit
+
+### V2 System (Legacy — Supabase-backed, kept for compat)
+
+Requires Supabase setup: run `kyc-setup.sql` in Supabase SQL Editor + create `kyc-documents` private bucket.
+The old 4-step wizard (Personal, Address, Documents, Bank) with Setu auto-verification. Routes remain live at `/api/kyc/v2/*` and `/api/admin/kyc/*`.
+
+### Postgres Tables
 
 | Table | Purpose |
 |---|---|
-| `kyc_profiles` | Personal info: name, PAN, DOB, address, status |
-| `kyc_documents` | Document upload records (paths in Storage) |
-| `bank_accounts` | Bank account no., IFSC, UPI ID, verified flag |
-
-### Host KYC Wizard (`/kyc`) — 4 Steps
-
-1. **Personal Info** — Full legal name, PAN number (validated `ABCDE1234F`), Date of Birth (18+ check)
-2. **Address** — Line 1, Line 2, City, State, Pincode (6-digit, validated)
-3. **Documents** — Upload PAN card photo + selfie; direct browser-to-Supabase Storage upload via signed URLs
-4. **Bank Details** — Account holder name, account number (with confirmation), IFSC (auto-fetches bank name via Razorpay IFSC API), UPI ID (optional)
-
-After all 4 steps are complete, host clicks "Submit for Review" → status set to `under_review`.
-
-### Status Flow
-
-```
-not_started → incomplete → ready_to_submit → under_review → verified
-                                                          → rejected (can resubmit)
-```
-
-Postgres `user_kyc.status` is synced on each admin action (pending / verified / rejected) to gate withdrawals.
-
-### Admin KYC Tab
-
-- Lists all submissions with expandable rows showing all personal, address, bank data
-- **View document** buttons open signed 5-minute URLs to PAN card photo and selfie
-- **Approve** — sets Supabase `status = "verified"`, `bank_accounts.verified = true`, syncs Postgres
-- **Reject** — sets Supabase `status = "rejected"` with reason shown to host, syncs Postgres
+| `kyc_submissions` | V3 native: encrypted PAN + bank, IFSC, status, audit fields |
+| `user_kyc` | Withdrawal gate mirror: synced from both v2 and v3 on approval/rejection |
 
 ### KYC Status Effects
 
 | Status | Can withdraw? | Earnings banner |
 |---|---|---|
-| `not_started` / `incomplete` | No | Gradient "Start KYC" button linking to `/kyc` |
-| `under_review` / `pending` | No | Yellow "Under review" notice |
+| `not_started` | No | Gradient "Start KYC" button linking to `/kyc` |
+| `pending` | No | Yellow "Under review" notice |
 | `verified` | Yes | Green shield |
 | `rejected` | No | Red alert with reason + "Resubmit" button |
 
 ### API Endpoints
 
-**V2 (Supabase-backed):**
-- `GET /api/kyc/v2/status?firebaseUid=` — full status (profile, bank, docs, overallStatus)
-- `POST /api/kyc/v2/profile` — upsert personal info + address; validates PAN, age 18+, pincode
-- `POST /api/kyc/v2/bank` — upsert bank details; validates IFSC format, 9-18 digit account no.
-- `POST /api/kyc/v2/document/upload-url` — creates Supabase Storage signed upload URL (5 min TTL)
-- `POST /api/kyc/v2/document/confirm` — records upload path in `kyc_documents`
-- `POST /api/kyc/v2/submit` — validates all sections complete, sets `under_review`, syncs Postgres, fires auto-verification in background
+**V3 (Postgres-native — current frontend):**
+- `GET /api/kyc/v3/status?firebaseUid=` — check submission status from `kyc_submissions`
+- `POST /api/kyc/v3/submit` — validate + AES-256 encrypt PAN + bank → store in `kyc_submissions`, mirror to `user_kyc`
+- `GET /api/kyc/ifsc/:code` — server-side IFSC lookup (Razorpay API, 1-hour in-memory cache)
 
-**Legacy (Postgres-backed, kept for compat):**
+**V3 Admin:**
+- `GET /api/admin/kyc-submissions?adminUid=` — list all from `kyc_submissions` + joined display name/email
+- `PUT /api/admin/kyc-submissions/:id/approve` — approve + sync `user_kyc`
+- `PUT /api/admin/kyc-submissions/:id/reject` — reject with reason + sync `user_kyc`
+
+**V2 (Supabase-backed, legacy):**
+- `GET /api/kyc/v2/status`, `POST /api/kyc/v2/profile`, `POST /api/kyc/v2/bank`, `POST /api/kyc/v2/document/*`, `POST /api/kyc/v2/submit`
+
+**V2 Admin (legacy):**
+- `GET /api/admin/kyc`, `GET /api/admin/kyc/:uid/documents`, `PUT /api/admin/kyc/:uid/approve`, `PUT /api/admin/kyc/:uid/reject`
+
+**Legacy:**
 - `GET /api/kyc/status?firebaseUid=` — tries Supabase first, falls back to Postgres
-- `POST /api/kyc/submit` — writes to Postgres `user_kyc` directly
-
-**Admin:**
-- `GET /api/admin/kyc?adminUid=` — list all KYC submissions (joined bank + doc types + display names)
-- `GET /api/admin/kyc/:uid/documents?adminUid=` — signed download URLs per doc type
-- `PUT /api/admin/kyc/:uid/approve` — approve (verified + bank verified + Postgres sync)
-- `PUT /api/admin/kyc/:uid/reject` — reject with reason (Postgres sync)
+- `POST /api/kyc/submit` — writes directly to `user_kyc`
 
 ---
 
